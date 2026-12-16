@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RewindRedo · Local history</title><link rel="stylesheet" href="/style.css"><script type="module" src="/app.js"></script></head>
+<body>
+<header class="topbar"><div class="brandmark" aria-hidden="true"><svg width="36" height="32" viewBox="0 0 36 32" fill="currentColor"><path d="M16 3 1 16l15 13Z"/><path d="M19 3 34 16 19 29Z" fill="white"/><path d="M16 3 8 16l8 13Z" fill="#35b39c"/></svg></div><div><h1>RewindRedo</h1><p>LOCAL HISTORY</p></div><a class="controls-link" href="#control-state">Engine controls</a><div class="connection"><span id="status-dot" class="dot"></span><span id="status-label">Connecting</span></div></header>
+<main>
+<section class="workspace-head" aria-label="Search and filters">
+  <div class="intro"><div><p class="eyebrow">SEARCH YOUR MAC</p><h2>Pick up where you left off.</h2></div><button id="earliest" class="secondary">Earliest capture</button></div>
+  <form id="search-form"><label class="sr-only" for="query">Search screen text and transcripts</label><div class="search-wrap"><span aria-hidden="true">⌕</span><input id="query" type="search" maxlength="512" placeholder="Search screen text and transcripts…" autocomplete="off"><kbd>⌘ K</kbd></div><button type="submit" class="primary">Search history</button><button id="refresh" type="button" class="secondary">Refresh</button></form>
+  <div class="filters"><label class="all-time"><input id="all-time" type="checkbox" checked> All Time</label><div id="date-fields" hidden><label>From <input id="start" type="date"></label><label>Through <input id="end" type="date"></label><button id="apply-dates" class="secondary" type="button">Apply dates</button></div><span class="filter-spacer"></span><label class="sort">Order <select id="order"><option value="false">Newest first</option><option value="true">Oldest first</option></select></label></div>
+</section>
+<div id="error" role="alert" hidden></div>
+<section class="history-layout" aria-label="Capture history">
+  <aside class="timeline-panel"><div class="panel-title"><h2>Timeline</h2><span id="count" aria-live="polite">Loading…</span></div><div id="timeline-scroll"><ul id="timeline" role="listbox" aria-label="History timeline"></ul><div id="empty" hidden><h3>No captures found</h3><p>Try All Time, clear your search, or start the capture engine.</p></div><button id="load-more" class="secondary" hidden>Load more captures</button><p id="loading" role="status" hidden>Loading history…</p></div></aside>
+  <article id="detail" aria-label="Capture detail"><div class="detail-empty"><span aria-hidden="true">◷</span><h2>Your history, within reach.</h2><p>Select a capture to open its screenshot, screen text or audio.</p></div></article>
+</section>
+<section id="feature-gallery" class="feature-bar" aria-label="Feature previews" hidden><h3>Feature lab</h3><label>Try a feature <select id="feature-picker" aria-label="Feature preview"><option value="">Standard interface</option></select></label><p id="feature-description">Optional local previews use the same history. Nothing is sent to a cloud service.</p></section>
+<section class="control-panel" aria-label="Recording controls"><div><strong>Recording controls</strong><p id="control-state" role="status">Checking engine…</p><p id="transcription-state">Checking transcription…</p></div><div class="control-actions"><button id="start-engine" class="primary" type="button" disabled>Start recording</button><button id="browse-engine" class="secondary" type="button" disabled>Browse only</button><button id="stop-engine" class="secondary" type="button" disabled>Stop engine</button></div><p class="control-note">Recording continues when you close this page. Stop the engine to change modes. Browse only opens retained history without recording.</p></section>
+<section class="engine-info" aria-label="Engine status"><div><strong>Shared capture engine</strong><p id="health-message">Waiting for the local engine…</p><p id="permissions" hidden></p></div><div><span class="eyebrow">LOOKBACK</span><p id="retention">Checking…</p></div><div class="storage"><span class="eyebrow">CAPTURE LOCATION</span><p id="storage">Connecting…</p></div></section>
+</main>
+<footer><span>v1.4.0 · Build 9BB24794.005</span><span id="timezone"></span><span>⌘ K search · ↑ ↓ navigate · Enter open</span></footer>
+</body></html>

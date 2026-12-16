@@ -1,0 +1,20 @@
+{
+  "name": "screenpipeos-local-history",
+  "version": "1.4.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node server.mjs --dev",
+    "build": "node build.mjs",
+    "start": "node server.mjs",
+    "test": "node tests/security.mjs && node tests/browser.mjs",
+    "test:unit": "node tests/security-unit.mjs",
+    "test:ui:offline": "SCREENPIPEOS_TEST_BROWSERS=chromium SCREENPIPEOS_OFFLINE_UI=1 node tests/browser.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "playwright": "1.55.0"
+  }
+}

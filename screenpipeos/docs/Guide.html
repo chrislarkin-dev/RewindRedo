@@ -76,7 +76,7 @@
 <section id="maintenance"><h2>Update, back up or remove the app</h2>
 <ol>
 <li><strong>Before quitting</strong> save draft revisions, cancel timed resumes, stop the browser companion and choose Stop engine. Check the status. Quitting while recording leaves capture running. If you see a quit warning, select Cancel to return and stop the engine.</li>
-<li><strong>Back up privately.</strong> With the engine stopped, note the history folder under Storage &amp; login. Copy the whole folder to an encrypted destination. Include media, settings and the database. Keep the original untouched until you have checked the backup. Restoring a rule backup alone cannot restore history.</li>
+<li><strong>Back up privately.</strong> With the engine stopped, note the history folder under Storage &amp; login. Copy the whole folder to an encrypted destination. Include media, settings and the database. Keep the original untouched until you have checked the backup. Media references can contain absolute paths. Restoring to another location requires a separate path repair before playback. See the source beta recovery guide. Restoring a rule backup alone cannot restore history.</li>
 <li><strong>Update.</strong> Replace the app in your home Applications folder after quitting. Keep the previous build and a backup separately. Confirm the expected folder, permissions and rules in Browse only before recording. Copies with a different app identifier may need fresh permissions.</li>
 <li><strong>Remove.</strong> Turn off Open at login, stop the engine and browser, then quit. Move the app from <code>~/Applications</code> to Trash. Revoke its screen and microphone access in macOS Privacy &amp; Security. Your history, exports, settings, cached models and backups remain separate. Check the saved folder before deciding what to delete. Other tools may share the model cache.</li>
 </ol></section>
@@ -85,7 +85,7 @@
 <dl><dt>Direct download</dt><dd>Register the explicit ID under Certificates, Identifiers &amp; Profiles. The Account Holder can create a Developer ID Application certificate. Sign the helpers and app with hardened runtime and appropriate entitlements, notarize the disk image, staple the ticket and test on a clean Mac.</dd>
 <dt>Mac App Store</dt><dd>Plan for App Sandbox, Apple Distribution signing, permission prompts, a continuous recording indicator and review in App Store Connect. For sales, complete the Paid Apps Agreement, tax and banking steps.</dd>
 <dt>Third-party components</dt><dd>Check licenses even when the price is zero. This build excludes the optional OPF and Tinfoil text filters. It still includes a GPL build of FFmpeg. Review source, notices, models and codecs before sharing a binary. Display rules do not redact text.</dd></dl></section>
-</main><footer>RewindRedo &nbsp;·&nbsp; v2.9.0 · Build 9BB26ECF.021 &nbsp;·&nbsp; Offline user guide</footer>
+</main><footer>RewindRedo &nbsp;·&nbsp; v2.9.1 · Build 9BB26EFC.022 &nbsp;·&nbsp; Offline user guide</footer>
 <script>
 let mode='matching';
 const methods=[...document.querySelectorAll('[data-mode]')],move=document.getElementById('mail'),outside=document.getElementById('outside');

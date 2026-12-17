@@ -49,8 +49,8 @@ with tempfile.TemporaryDirectory(prefix="RewindRedo test ",dir="/private/tmp") a
                 time.sleep(.4)
         assert status["data_dir"]==str(store)
         assert status["health"]["frame_status"]==status["health"]["audio_status"]=="disabled"
-        assert status["version"]=="2.9.0" and status["build"]=="9BB26ECF.021"
-        assert "v2.9.0" in get("/").decode() and not json.loads(get("/api/history"))["items"]
+        assert status["version"]=="2.9.1" and status["build"]=="9BB26EFC.022"
+        assert "v2.9.1" in get("/").decode() and not json.loads(get("/api/history"))["items"]
         assert json.loads(get("/control/status"))["pid"]==control("status")["pid"]
         print("PASS installed runtime, isolated empty history, browser and engine agree, no audio or screen capture")
         token=sp.check_output(["target/debug/screenpipe","auth","token"],cwd=runtime,env=env,stderr=sp.DEVNULL).decode().strip()

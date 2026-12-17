@@ -16,6 +16,7 @@ swiftc -parse-as-library -D HISTORY_PROBE -target arm64-apple-macosx14.0 \
 SCREENPIPEOS_DATA_DIR="$TEMP_ROOT" "$TEMP_ROOT/check" "$APP/Contents/Resources/runtime/target/debug/libRewindRules.dylib"
 python3 screenpipeos/scripts/verify-movie.py
 python3 screenpipeos/scripts/verify-sounds.py
+python3 screenpipeos/scripts/verify-restore.py "$APP"
 python3 screenpipeos/scripts/verify-installed.py "$APP" --speech --browser
 for test in security-unit guide redo; do
   node "screenpipeos/web/tests/$test.mjs"

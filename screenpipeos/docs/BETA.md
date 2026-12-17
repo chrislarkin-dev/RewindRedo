@@ -1,6 +1,6 @@
 # RewindRedo for Mac · source beta
 
-v2.9.0 · Build 9BB26ECF.021
+v2.9.1 · Build 9BB26EFC.022
 
 This beta is for people building from source on Apple Silicon running macOS 14 or later. There is no signed public Mac download yet. Personal use is intended to stay free. [MIT](../../LICENSE.md) permits commercial use of the covered code. Future paid business tools and support are separate plans.
 
@@ -23,6 +23,22 @@ Recording requires a separate decision. A selected display includes unrelated vi
 ## Updates and support
 
 There is no automatic updater. Check [source history](https://github.com/chrislarkin-dev/RewindRedo/commits/main/), back up with the engine stopped and rebuild the version you choose. Keep a known-good backup before opening older software against a newer store. Do not bypass macOS protections. Community support is via public issues and carries no response-time commitment.
+
+## Restore a copy to another folder
+
+Media paths in the database can be absolute. Follow these steps only for your own trusted backup. Keep the original unchanged and closed. Never run path repair on a live database.
+
+1. Stop the browser companion and engine. Quit the app and any database tools. Copy the complete history folder to a separate private destination. Keep that copy out of the active settings until verification.
+2. From the repository root, replace both quoted example paths with the full absolute paths of the original history and new copy. Start with a preview.
+
+~~~sh
+python3 screenpipeos/scripts/relocate.py "/path/to/original/RewindHistory" "/path/to/copy/RewindHistory"
+~~~
+
+3. Check the number of frame, video and audio references. If anything is missing or redirected, stop and restore a complete copy. If the paths and counts are correct, run the same command with the --apply flag. It backs up the destination database first, then updates matching media path prefixes in a transaction. It leaves files and the original folder in place. Protect the database backup as carefully as the full history.
+4. Choose the copied folder under Capture settings → Storage & login. Review rules and audio settings. Start Browse only and check several known media items, search results and labels before using the copy for recording. If checks fail, stop the engine and switch back to the unchanged original.
+
+This tool cannot recover media already missing from the backup. The synthetic regression test checks all three path types, search, retrieved audio bytes and decoded snapshot and video colors with the original folder unavailable. Physical drive disconnection and recovery still require testing.
 
 ## Repeat the workspace tests
 

@@ -1,6 +1,6 @@
 # RewindRedo through 3.0
 
-v2.9.0 · Build 9BB26ECF.021
+v2.9.1 · Build 9BB26EFC.022
 
 **Development status** — The [source beta](BETA.md) adds an offline welcome demo, nested code checks and quit warnings. Local search, manual meeting links, movie drafts, playbook revisions, document previews, sound classification, rule backups, drive checks and a private support report are available in source. The first-run [community example](../../.github/CONTRIBUTING.md) uses fictional data. [Direct sync](SYNC.md) needs client registrations, implementation and consent. Apple signing, redistribution review and clean-machine acceptance remain open.
 

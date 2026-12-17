@@ -104,6 +104,7 @@ struct PlaybookControls: View {
                 TextField("Optional dry-run value for {{input}}",text:$input).textFieldStyle(.roundedBorder)
                 Text(input.isEmpty ? "File preview" : "Dry run only · Clear the value to save the template").font(.headline)
                 ScrollView { Text(verbatim:book.preview(input:input)).frame(maxWidth:.infinity,alignment:.leading).textSelection(.enabled) }
+                DocumentAction(book:book,input:input)
                 Text(message)
                 HStack {
                     Button("Back to steps") { reviewing = false }

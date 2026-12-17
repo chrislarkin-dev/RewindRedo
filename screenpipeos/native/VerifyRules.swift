@@ -75,6 +75,27 @@ import AppKit
         next.steps.append(next.steps[0])
         precondition((try? Playbook(next).encoded()) == nil)
         print("PASS playbook save, reopen, two inputs, revision, privacy and invalid duplicate source")
+        do {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:false)
+        defer { try? FileManager.default.removeItem(at:folder) }
+        for layout in PreparedDocument.Layout.allCases {
+            let plan = try PreparedDocument(book:original,layout:layout,input:"green",folder:folder)
+            precondition(!plan.collision && String(decoding:plan.content,as:UTF8.self).contains("green cover"))
+            let receipt = try plan.create()
+            precondition(plan.collision && (try? plan.create()) == nil)
+            let destination = folder.appendingPathComponent(UUID().uuidString)
+            try receipt.undo { try FileManager.default.moveItem(at:$0,to:destination) }
+            precondition(!plan.collision)
+            let replacement = try plan.create()
+            try Data("changed".utf8).write(to:plan.target)
+            do { try replacement.undo { _ in fatalError("Moved changed file") }; fatalError("Expected refusal") }
+            catch is ClientError {}
+            try plan.content.write(to:plan.target,options:.atomic)
+            precondition((try? replacement.unchanged()) == false)
+        }
+        print("PASS checklist and handoff preview, collision, simulated Trash, edited and replaced file refusal")
+        }
         let cues=ZoomAlign.parse(vtt)
         precondition(ZoomAlign.match(cues,rows).count==3)
         precondition(ZoomAlign.match(cues,rows+[rows[1]]).isEmpty)

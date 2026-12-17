@@ -43,6 +43,10 @@ pub fn limit_session_sources(input: bool, output: bool) -> Result<()> {
     SESSION_SOURCES.set((input, output)).map_err(|_| anyhow!("Audio policy already set"))
 }
 
+pub fn managed_session() -> bool {
+    SESSION_SOURCES.get().is_some_and(|&(mic, playback)| mic || playback)
+}
+
 pub fn source_allowed(direction: &DeviceType) -> bool {
     SESSION_SOURCES.get().is_none_or(|&(mic, playback)| match direction {
         DeviceType::Input => mic,

@@ -35,7 +35,7 @@ proxy holds the credential server-side; it never sends the credential to the bro
   after 15 seconds, allowing a narrower date range rather than silent truncation.
 - Record: `{id:"screen:123"|"audio:456", kind:"screen"|"audio", record_id:123,
   timestamp:"RFC3339", text:"...", app_name:"...", window_name:"...",
-  media_url:"/frames/123"|"/history/audio/456", start_time:number|null, end_time:number|null}`.
+  audio_source:"mic"|"playback"|null, zoom_label:string|null, media_url:"/frames/123"|"/history/audio/456", start_time:number|null, end_time:number|null}`.
   Audio start/end are seconds within the recording chunk. Local time is a client display concern.
 
 `GET /history/bounds` → `{earliest:Record|null, latest:Record|null}` across both types.

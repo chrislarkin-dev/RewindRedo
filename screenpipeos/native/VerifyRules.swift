@@ -28,6 +28,14 @@ import AppKit
         precondition(ZoomAlign.match(ZoomAlign.parse(vtt.replacingOccurrences(of:"14.000",with:"24.000")),rows).isEmpty)
         precondition(ZoomAlign.match(ZoomAlign.parse(vtt.replacingOccurrences(of:"Robin:",with:"<v Robin>")),rows).count==3)
         print("PASS VTT timestamps, voice tags, duplicate, unknown and overlapping cues")
+        func pipeline(_ values:[String:Int]) throws -> AudioPipeline {
+            try JSONDecoder().decode(AudioPipeline.self,from:JSONEncoder().encode(values))
+        }
+        let stalled=try pipeline(["vad_passed":1])
+        let indexed=try pipeline(["db_inserted":2])
+        let failed=try pipeline(["process_errors":1])
+        precondition(stalled.diagnostic?.contains("Speech detected")==true && indexed.diagnostic==nil && failed.diagnostic?.contains("errors")==true)
+        print("PASS waiting, indexed and failed pipeline states")
         let left = CGRect(x:-1000,y:0,width:1000,height:900)
         let right = CGRect(x:0,y:0,width:1000,height:900)
         let notes = WindowSample(owner:"Notes",bounds:left,top:true)

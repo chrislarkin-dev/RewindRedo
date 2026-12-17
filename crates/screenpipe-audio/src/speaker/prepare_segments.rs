@@ -136,9 +136,11 @@ pub async fn prepare_segments(
             embedding_manager,
         )?;
 
+        let mut emitted = false;
         for segment in segments {
             match segment {
                 Ok(segment) => {
+                    emitted = true;
                     if let Err(e) = tx.send(segment).await {
                         error!("failed to send segment: {:?}", e);
                         break;
@@ -149,6 +151,18 @@ pub async fn prepare_segments(
                     return Err(e);
                 }
             }
+        }
+        // Speaker segmentation can miss a short utterance even after VAD accepted
+        // speech. Preserve it without inventing a speaker or bypassing the VAD.
+        if !emitted && crate::core::device::managed_session() {
+            let _ = tx.send(SpeechSegment {
+                start: 0.0,
+                end: audio_data.len() as f64 / 16000.0,
+                samples: audio_data,
+                speaker: "unknown".to_owned(),
+                embedding: Vec::new(),
+                sample_rate: 16000,
+            }).await;
         }
     }
 

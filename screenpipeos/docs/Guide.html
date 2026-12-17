@@ -49,7 +49,7 @@
 <ol><li>Choose a transcript segment in the meeting. Select <strong>Match Zoom transcript…</strong> and choose the corresponding Zoom WebVTT file (UTF-8, up to 2 MB, 5,000 cues and three hours).</li>
 <li>Compare the suggested name and quoted words with the local recording. Matching requires three unique five-word phrases with consistent timing. The original file stays local.</li>
 <li>Confirm a name for one segment or remove it later. Search the name in either client. A speaker group label is a separate change across history.</li></ol>
-<p><strong>Missing speech?</strong> In Health check open streams, speech detection, empty results and errors. Stop the engine, choose Browse only and open Capture settings → Health → Find recent clips without transcripts. Retry a retained clip locally. Whisper Tiny can mistake silence for speech, so check the recording. The list shows up to 20 clips among the latest 500 IDs.</p>
+<p><strong>Missing speech?</strong> In Health check open streams, received chunks, timeouts, speech detection, empty results and errors. Speech without speaker segments can still be transcribed without a speaker label. Stop the engine, choose Browse only and open Capture settings → Health → Find recent clips without transcripts. Retry a retained clip locally. Whisper Tiny can mistake silence for speech, so check the recording. The list shows up to 20 clips among the latest 500 IDs.</p>
 <p><strong>Prepare an agent prompt.</strong> Add moments to a task draft, edit the instructions, then choose Agent prompt. Review the text and remove sensitive material before copying or saving. No commands run and no model receives your history automatically.</p></section>
 <section id="help"><h2><span class="num">06</span>Troubleshooting</h2>
 <dl><dt>History is empty</dt><dd>Confirm the folder and All Time filter. Browse only never adds records. Check the display preview, time range, blocks and permissions before starting capture.</dd>
@@ -62,7 +62,7 @@
 <dl><dt>Direct download</dt><dd>Register the explicit ID under Certificates, Identifiers &amp; Profiles. The Account Holder can create a Developer ID Application certificate. Sign the helpers and app with hardened runtime and appropriate entitlements, notarize the disk image, staple the ticket and test on a clean Mac.</dd>
 <dt>Mac App Store</dt><dd>Plan for App Sandbox, Apple Distribution signing, permission prompts, a continuous recording indicator and review in App Store Connect. For sales, complete the Paid Apps Agreement, tax and banking steps.</dd>
 <dt>Third-party components</dt><dd>Check licenses even when the price is zero. This build excludes the optional OPF and Tinfoil text filters. It still includes a GPL build of FFmpeg. Review source, notices, models and codecs before sharing a binary. Display rules do not redact text.</dd></dl></section>
-</main><footer>RewindRedo &nbsp;·&nbsp; v1.6.0 · Build 9BB26E53.007 &nbsp;·&nbsp; Offline user guide</footer>
+</main><footer>RewindRedo &nbsp;·&nbsp; v1.6.1 · Build 9BB26E9B.008 &nbsp;·&nbsp; Offline user guide</footer>
 <script>
 let mode='matching';
 const methods=[...document.querySelectorAll('[data-mode]')],move=document.getElementById('mail'),outside=document.getElementById('outside');

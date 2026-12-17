@@ -20,7 +20,7 @@ The browser companion shares the same history. Both clients let you add individu
 
 ## Build on macOS
 
-**v1.6.0 · Build 9BB26E53.007** · Apple Silicon · macOS 14 or later
+**v1.6.1 · Build 9BB26E9B.008** · Apple Silicon · macOS 14 or later
 
 This is a source build with an ad hoc signature. It requires Xcode Command Line Tools, Rust 1.93.1 via rustup, CMake, FFmpeg, and Node.js 22 or newer in `/opt/homebrew/bin` or `/usr/local/bin`. The first build and model downloads require internet access.
 

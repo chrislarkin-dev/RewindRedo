@@ -40,10 +40,22 @@ struct UIRecorder: Decodable { let configured: Bool; let running: Bool; let inpu
 struct AudioPipeline: Decodable {
     let db_inserted: Int?
     let segments_deferred: Int?
+    let chunks_received: Int?
+    let process_errors: Int?
+    let stream_timeouts: Int?
     let vad_passed: Int?
     let vad_rejected: Int?
     let transcriptions_empty: Int?
     let transcription_errors: Int?
+    var diagnostic:String? {
+        if (process_errors ?? 0)+(transcription_errors ?? 0)>0 { return "Processing errors detected. Check the local model and retry saved clips in Browse only." }
+        if (stream_timeouts ?? 0)>0 { return "An audio stream timed out. Check your devices." }
+        if (db_inserted ?? 0)>0 { return nil }
+        if (segments_deferred ?? 0)>0 {return "Audio queued for later indexing."}
+        if (vad_passed ?? 0)>0 {return "Speech detected. Waiting for the first indexed transcript."}
+        if (vad_rejected ?? 0)>0 {return "Audio arrived but speech detection skipped it. Check your input level."}
+        return "Waiting for the first audio chunk."
+    }
 }
 struct Health: Decodable {
     let audio_pipeline: AudioPipeline?
@@ -650,7 +662,7 @@ struct HistoryWindow: View {
                     if !status.storage_available { Text("Capture drive unavailable. Reconnect it and restart the engine.").foregroundStyle(.red) }
                 }
                 HStack {
-                    Text("v1.6.0 · Build 9BB26E53.007 · Times in \(TimeZone.current.identifier)").foregroundStyle(.tertiary)
+                    Text("v1.6.1 · Build 9BB26E9B.008 · Times in \(TimeZone.current.identifier)").foregroundStyle(.tertiary)
                     #if !GUEST_DEMO
                     Spacer()
                     if let path = model.process?.data_dir { Text(HistoryStorage.capacity(URL(fileURLWithPath:path))) }

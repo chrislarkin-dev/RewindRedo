@@ -273,6 +273,8 @@ struct CapturePreferences: View {
                 }
             }
             if let pipeline = model.status?.health.audio_pipeline {
+                if let note=pipeline.diagnostic { Text(note).font(.callout).foregroundStyle(.secondary) }
+                LabeledContent("Audio received",value:"\(pipeline.chunks_received ?? 0) chunks · \(pipeline.stream_timeouts ?? 0) timeouts")
                 LabeledContent("Speech detection",value:"\(pipeline.vad_passed ?? 0) passed · \(pipeline.vad_rejected ?? 0) skipped")
                 LabeledContent("Transcription results",value:"\(pipeline.transcriptions_empty ?? 0) empty · \(pipeline.transcription_errors ?? 0) errors")
                 LabeledContent("Transcripts indexed this session",value:"\(pipeline.db_inserted ?? 0)")

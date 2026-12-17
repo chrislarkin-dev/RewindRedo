@@ -14,6 +14,12 @@ https://github.com/user-attachments/assets/aa53c521-e526-4dd4-b0b2-e6bda99c6e1a
 
 [Try a fictional playbook without recording](.github/CONTRIBUTING.md) · [Share feedback](https://github.com/chrislarkin-dev/RewindRedo/issues/new/choose) · [Contribute](.github/CONTRIBUTING.md#send-a-change)
 
+## Source beta
+
+[Try the five-minute walkthrough](screenpipeos/docs/BETA.md) · [Read about privacy and updates](screenpipeos/docs/BETA.md#what-stays-on-the-mac) · [Check release readiness](screenpipeos/docs/BETA.md#checks-before-a-public-download)
+
+Build from source on Apple Silicon. A signed, notarized installer is still pending.
+
 ## Try it
 
 On the welcome screen choose **Try a fictional design review**. Choose **View source** to see why the team picked blue. In **Review playbook**, enter green to see the revised checklist. Close the preview and clear the example before working with your own history. You can do this with the engine stopped.
@@ -26,7 +32,7 @@ The browser companion shares the same history. Both clients let you add individu
 
 ## Build on macOS
 
-**v2.8.0 · Build 9BB26ECC.020** · Apple Silicon · macOS 14 or later
+**v2.9.0 · Build 9BB26ECF.021** · Apple Silicon · macOS 14 or later
 
 This is a source build with an ad hoc signature. The build runs a [local component audit](screenpipeos/docs/DISTRIBUTION.md#local-build-audit). It requires Xcode Command Line Tools, Rust 1.93.1 via rustup, CMake, FFmpeg, and Node.js 22 or newer in `/opt/homebrew/bin` or `/usr/local/bin`. The first build and model downloads require internet access.
 
@@ -58,7 +64,15 @@ A 44-second v1.7 hardware check saved three files per direction and indexed 11 m
 
 Enable **Ask** in the Mac or browser search and try `source:playback "blue cover" yesterday`. Check the matching excerpt against its original record. See [automatic sync setup](screenpipeos/docs/SYNC.md) for planned Google Calendar and Zoom access.
 
-In Browse only, choose Meetings and import a Google Calendar ICS file, Google events JSON or Zoom recordings JSON. Link a calendar occurrence to a Zoom recording after checking its time, or unlink it. Links live only in this inbox session. Select a local transcript in the event window to match a Zoom VTT. Review and confirm names per segment. A task draft can export an editable agent prompt. For a short recording, open an empty **Steps** draft → **Import screen recording**. A local MOV, MP4 or M4V up to five minutes long becomes a list of text observations with time offsets. Check each one against the movie. Replace sensitive values and correct missed actions before sharing. In **Steps**, replace a value such as “blue” with {{input}}. Select **Review playbook** and try “green”. Clear the test value to save the template as versioned JSON. Open it from an empty draft, edit one instruction and save the next revision to a new file. Review for sensitive information before sharing. Choose Checklist or Handoff to preview a plain text document in a selected folder. Existing files are protected. In an audio result, choose **Check clip for speech or music** to run a local sound classifier on the entire audio file. Starting a new recording checks for 1 GB free and verifies the external mount. Capture settings → Health → Check setup & review report gives you a local troubleshooting summary. Connected accounts remain future work. See the [roadmap through v3.0](screenpipeos/docs/ROADMAP.md).
+| Task | How to start |
+| --- | --- |
+| Compare a meeting | In Browse only, open Meetings and import individual ICS events or complete Google Calendar and Zoom JSON lists. Check overlapping times before linking. Links last for the session. Automatic account sync is pending. |
+| Review a speaker | Select a local transcript in the meeting window and compare an authorized Zoom VTT. Confirm or remove names per segment. |
+| Check sound | Choose Check clip for speech or music. It analyzes the whole file, including nearby segments. |
+| Teach a workflow | Open an empty Steps draft and import a MOV, MP4 or M4V up to five minutes long. Check two-second text samples against the original video. Replace sensitive values and correct missed actions. |
+| Reuse the steps | In Steps, use {{input}} for a variable. Review playbook previews a different value. Clear it to save a template. Save each revision in a new file. |
+| Prepare a document | Preview a Checklist or Handoff in a selected folder. The app refuses to overwrite an existing file. Review every export, including agent prompts, before sharing. |
+| Troubleshoot | Capture settings → Health → Check setup & review report. New recording starts check for 1 GB free and verify the external mount. |
 
 ## Source and license
 

@@ -6,7 +6,7 @@ import SwiftUI
 import AppKit
 import AVKit
 
-let appBuildLabel = "v2.8.0 · Build 9BB26ECC.020"
+let appBuildLabel = "v2.9.0 · Build 9BB26ECF.021"
 
 struct HistoryRecord: Codable, Identifiable, Hashable {
     let id: String
@@ -768,8 +768,16 @@ struct HistoryWindow: View {
 #if !HISTORY_PROBE
 @main struct RewindRedoApp: App {
     @StateObject private var model = HistoryModel()
+    #if !GUEST_DEMO
+    @NSApplicationDelegateAdaptor(QuitDelegate.self) private var quitDelegate
+    #endif
     var body: some Scene {
-        Window("RewindRedo", id: "history") { HistoryWindow(model: model) }.defaultSize(width: 1240, height: 800)
+        Window("RewindRedo", id: "history") {
+            HistoryWindow(model: model)
+                #if !GUEST_DEMO
+                .onAppear { quitDelegate.model = model }
+                #endif
+        }.defaultSize(width: 1240, height: 800)
             .commands {
                 CommandMenu("History") {
                     Button("Latest capture") { Task { await model.latest() } }.keyboardShortcut("n", modifiers: [.command, .shift])

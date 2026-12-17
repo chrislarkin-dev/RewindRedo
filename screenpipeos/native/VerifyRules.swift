@@ -36,6 +36,13 @@ import AppKit
     }
 
     static func main() throws {
+        let idle = QuitReview(recording:false,draft:false,paused:false,busy:false)
+        precondition(idle.warnings.isEmpty)
+        let active = QuitReview(recording:true,draft:true,paused:false,busy:false)
+        precondition(active.warnings.count == 2 && active.warnings[0].contains("Stop engine"))
+        let paused = QuitReview(recording:false,draft:false,paused:true,busy:true)
+        precondition(paused.warnings.count == 2 && paused.warnings.last!.contains("cancelled"))
+        print("PASS quit warnings for recording, draft, pause and busy engine")
         let lines=["please send the blue folder to design","today we need to review the invoice","we are ready to ship the product"]
         var vtt="WEBVTT\n\n"
         var rows=[HistoryRecord]()

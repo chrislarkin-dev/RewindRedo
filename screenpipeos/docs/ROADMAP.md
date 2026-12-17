@@ -1,8 +1,8 @@
 # RewindRedo through 3.0
 
-v2.6.0 · Build 9BB26EC8.018
+v2.9.0 · Build 9BB26ECF.021
 
-**Development status** — Local search, manual meeting links, movie drafts, playbook revisions, document previews, sound classification, rule backups, drive checks and a private support report are available in source. The first-run [community example](../../.github/CONTRIBUTING.md) uses fictional data. [Direct sync](SYNC.md) needs client registrations, implementation and consent. Apple signing, redistribution review and clean-machine acceptance remain open.
+**Development status** — The [source beta](BETA.md) adds an offline welcome demo, nested code checks and quit warnings. Local search, manual meeting links, movie drafts, playbook revisions, document previews, sound classification, rule backups, drive checks and a private support report are available in source. The first-run [community example](../../.github/CONTRIBUTING.md) uses fictional data. [Direct sync](SYNC.md) needs client registrations, implementation and consent. Apple signing, redistribution review and clean-machine acceptance remain open.
 
 The product test for 2.0 is a single request. “Find the meeting where we approved the blue cover, show the evidence, and draft the process for doing it again.” By 3.0 another Mac owner should be able to do this without a terminal, a developer account or access to our checkout.
 

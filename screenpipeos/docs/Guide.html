@@ -12,7 +12,7 @@
 <body>
 <div class="hero"><header><div><div class="small">RewindRedo &nbsp; / &nbsp; Mac guide</div><h1>Choose what to remember.</h1><p>Set boundaries for each display, find a conversation, and turn a past task into steps you can use again.</p></div>
 <svg viewBox="0 0 210 142" aria-hidden="true"><path d="M4 71 100 5v132Z" fill="#86eed5"/><path d="M4 71h96v66Z" fill="#3ab398"/><path d="m100 5 48 66-48 66Z" fill="#1a837e"/><path d="M112 5 207 71 112 137 157 71Z" fill="#fff"/><path d="m112 137 45-66h50Z" fill="#acd9e6"/></svg></header></div>
-<div class="nav"><nav aria-label="Guide"><a href="#install">Setup</a><a href="#rules">Display rules</a><a href="#control">Privacy &amp; pause</a><a href="#storage">Storage</a><a href="#find">Find &amp; redo</a><a href="#help">Troubleshooting</a><a href="#release">Distribution</a></nav></div>
+<div class="nav"><nav aria-label="Guide"><a href="#install">Setup</a><a href="#rules">Display rules</a><a href="#control">Privacy &amp; pause</a><a href="#storage">Storage</a><a href="#find">Find &amp; redo</a><a href="#help">Troubleshooting</a><a href="#maintenance">Maintenance</a><a href="#release">Distribution</a></nav></div>
 <main>
 <section id="install"><h2><span class="num">01</span>First launch</h2><ol>
 <li><strong>Install once.</strong> On an Apple Silicon Mac running macOS 14 or newer, open the disk image. In Finder press Shift-Command-H to open your home folder. Create an Applications folder there if needed. Drag RewindRedo into <code>~/Applications</code> and eject the image. If you already have RewindRedoDev, use the per-user installer to update it and launch <code>~/Applications/RewindRedoDev.app</code>.</li>
@@ -73,12 +73,19 @@
 <dt>Audio exists but a transcript is missing</dt><dd>Check Health for microphone permission, deferred chunks and indexed transcripts. Audio capture and speech indexing are separate. Silence, missing models and processing delays can leave the transcript empty.</dd>
 <dt>The drive is missing or the port is busy</dt><dd>Reconnect the selected drive. Stop any earlier RewindRedo engine from the app or terminal that launched it. The default engine and browser ports are 3030 and 3035.</dd>
 <dt>macOS cannot verify a downloaded copy</dt><dd>This local build has no distribution notarization. Use a verified build from the developer. Do not disable Gatekeeper.</dd></dl></section>
+<section id="maintenance"><h2>Update, back up or remove the app</h2>
+<ol>
+<li><strong>Before quitting</strong> save draft revisions, cancel timed resumes, stop the browser companion and choose Stop engine. Check the status. Quitting while recording leaves capture running. If you see a quit warning, select Cancel to return and stop the engine.</li>
+<li><strong>Back up privately.</strong> With the engine stopped, note the history folder under Storage &amp; login. Copy the whole folder to an encrypted destination. Include media, settings and the database. Keep the original untouched until you have checked the backup. Restoring a rule backup alone cannot restore history.</li>
+<li><strong>Update.</strong> Replace the app in your home Applications folder after quitting. Keep the previous build and a backup separately. Confirm the expected folder, permissions and rules in Browse only before recording. Copies with a different app identifier may need fresh permissions.</li>
+<li><strong>Remove.</strong> Turn off Open at login, stop the engine and browser, then quit. Move the app from <code>~/Applications</code> to Trash. Revoke its screen and microphone access in macOS Privacy &amp; Security. Your history, exports, settings, cached models and backups remain separate. Check the saved folder before deciding what to delete. Other tools may share the model cache.</li>
+</ol></section>
 <section id="release"><h2><span class="num">07</span>Signing and distribution</h2>
 <p>This is a local Apple Silicon build with an ad hoc signature. Keep the disk image for personal testing. The app ID in this build is <code>com.13to5.RewindRedo</code>. Registration in your Apple Developer team is a separate step.</p>
 <dl><dt>Direct download</dt><dd>Register the explicit ID under Certificates, Identifiers &amp; Profiles. The Account Holder can create a Developer ID Application certificate. Sign the helpers and app with hardened runtime and appropriate entitlements, notarize the disk image, staple the ticket and test on a clean Mac.</dd>
 <dt>Mac App Store</dt><dd>Plan for App Sandbox, Apple Distribution signing, permission prompts, a continuous recording indicator and review in App Store Connect. For sales, complete the Paid Apps Agreement, tax and banking steps.</dd>
 <dt>Third-party components</dt><dd>Check licenses even when the price is zero. This build excludes the optional OPF and Tinfoil text filters. It still includes a GPL build of FFmpeg. Review source, notices, models and codecs before sharing a binary. Display rules do not redact text.</dd></dl></section>
-</main><footer>RewindRedo &nbsp;·&nbsp; v2.8.0 · Build 9BB26ECC.020 &nbsp;·&nbsp; Offline user guide</footer>
+</main><footer>RewindRedo &nbsp;·&nbsp; v2.9.0 · Build 9BB26ECF.021 &nbsp;·&nbsp; Offline user guide</footer>
 <script>
 let mode='matching';
 const methods=[...document.querySelectorAll('[data-mode]')],move=document.getElementById('mail'),outside=document.getElementById('outside');

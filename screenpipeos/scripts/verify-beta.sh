@@ -1,0 +1,23 @@
+#!/bin/zsh
+# Run against a workspace bundle, never an installed copy. No live capture.
+set -euo pipefail
+cd "${0:A:h:h:h}"
+APP="$PWD/screenpipeos/dist/RewindRedo.app"
+[[ -d "$APP" && ! -L "$APP" ]] || { echo "Build the Mac app first." >&2; exit 1; }
+[[ -z "${PYTHONOPTIMIZE:-}" ]] || { echo "Python assertions must be enabled." >&2; exit 1; }
+command -v chrome-headless >/dev/null
+TEMP_ROOT=$(mktemp -d "${TMPDIR:-/tmp}/RewindRedoRules-XXXXXXXX")
+trap 'rm -rf "$TEMP_ROOT"' EXIT
+python3 screenpipeos/scripts/verify-destination.py
+python3 screenpipeos/scripts/verify-audit.py "$APP"
+swiftc -parse-as-library -D HISTORY_PROBE -target arm64-apple-macosx14.0 \
+  -module-cache-path "$PWD/screenpipeos/native/.build/ModuleCache" \
+  screenpipeos/native/Sources/*.swift screenpipeos/native/VerifyRules.swift -o "$TEMP_ROOT/check"
+SCREENPIPEOS_DATA_DIR="$TEMP_ROOT" "$TEMP_ROOT/check" "$APP/Contents/Resources/runtime/target/debug/libRewindRules.dylib"
+python3 screenpipeos/scripts/verify-movie.py
+python3 screenpipeos/scripts/verify-sounds.py
+python3 screenpipeos/scripts/verify-installed.py "$APP" --speech --browser
+for test in security-unit guide redo; do
+  node "screenpipeos/web/tests/$test.mjs"
+done
+echo "PASS workspace beta checks. Independent Mac acceptance remains separate."

@@ -1,0 +1,48 @@
+# RewindRedo for Mac · source beta
+
+v2.9.0 · Build 9BB26ECF.021
+
+This beta is for people building from source on Apple Silicon running macOS 14 or later. There is no signed public Mac download yet. Personal use is intended to stay free. [MIT](../../LICENSE.md) permits commercial use of the covered code. Future paid business tools and support are separate plans.
+
+## A five-minute test with capture off
+
+1. Use the [build instructions](../../README.md#build-on-macos) and keep just one app edition running. Launch your own build from your home Applications folder.
+2. Leave the engine stopped. Try the fictional design review. View the source for the first step. The example describes a blue cover.
+3. Choose Review playbook. Enter green. The preview changes while the original example stays blue. Clear the input before saving a revision. To test document creation, choose a disposable folder, check the file preview and create a checklist. Verify the text. From that same preview, move the unchanged file to Trash.
+4. Clear the fictional draft and reopen a saved revision. Only the instructions and reference IDs survive, without the underlying recording. Open Capture settings → Health to review the support summary.
+5. [Share feedback](https://github.com/chrislarkin-dev/RewindRedo/issues/new/choose) using invented examples. Respect [contribution privacy](../../.github/CONTRIBUTING.md).
+
+## What stays on the Mac
+
+The history folder holds sensitive data. It may contain screen images and text, audio, transcripts, timestamps, application and window names, speaker labels and local settings. Confirm the path under Capture settings → Storage & login. The default is `~/Library/Application Support/RewindRedo/RewindHistory`. Retention is indefinite by default. Do not assume the history folder is encrypted by this app. Use account access controls and encrypted storage.
+
+The local browser companion and the Mac app share one engine. The browser companion listens on loopback. First builds and speech models can require downloads. This beta has file-based calendar and Zoom import. No provider sign-in is required. The local Ask mode retrieves evidence. Agent prompts are text you review and export yourself. Review every export for private details before sharing. A folder synced by another service may upload files automatically.
+
+Recording requires a separate decision. A selected display includes unrelated visible windows. Whole-Mac audio is separate from display scope. Rules and automatic masking can miss sensitive information. Obtain permission before recording. Stop the engine before quitting, upgrading, backing up or disconnecting a drive. See the [offline guide](Guide.html#maintenance).
+
+## Updates and support
+
+There is no automatic updater. Check [source history](https://github.com/chrislarkin-dev/RewindRedo/commits/main/), back up with the engine stopped and rebuild the version you choose. Keep a known-good backup before opening older software against a newer store. Do not bypass macOS protections. Community support is via public issues and carries no response-time commitment.
+
+## Repeat the workspace tests
+
+From the checkout root, build the engine and Mac app first. The suite needs a current Python 3 with NumPy and Pillow, FFmpeg, the macOS Samantha voice, a working local Whisper Tiny setup and the Mac build dependencies. Run the browser tests with Node.js 22 or newer, Playwright from the web lockfile and a chrome-headless command whose --path flag returns the standalone chrome-headless-shell executable.
+
+~~~sh
+npm ci --prefix screenpipeos/web
+screenpipeos/scripts/verify-beta.sh
+~~~
+
+The script checks the workspace app and uses isolated temporary data. It checks the connected display and window owners for rule evaluation without storing pictures. It synthesizes audio into files without starting a live recording. Allow time for local models on first use. If a clean build reports an empty ONNX library search path, check whether CARGO_NET_OFFLINE is forcing the native library setup to skip initialization.
+
+## Checks before a public download
+
+| Area | Acceptance needed |
+| --- | --- |
+| Recording and permissions | On a clean Mac, verify deny, allow and revoke for each permission. Test the recording indicator, pause, resume, quit warning and stop from the menu bar. |
+| Recovery | Verify an upgrade and full history restore in a disposable store. Test a physical drive disconnect, low disk space, crash recovery and device changes. |
+| Privacy | Check every display mode, rule conflict, unapproved data path, deletion and background behavior. Collect no real content in issue reports. |
+| Distribution | Review model, runtime, codec and library licenses, notices and source obligations. Verify hardened code, Developer ID and the exact notarized, stapled download on an independent Mac. |
+| Release decision | Record remaining issues and get explicit approval for the binary release. A successful local build alone is insufficient. |
+
+Live provider synchronization, automatic speaker identity, song-title matching and arbitrary workflow execution are outside this beta.

@@ -71,6 +71,7 @@
 <dl><dt>History is empty</dt><dd>Confirm the folder and All Time filter. Browse only never adds records. Check the display preview, time range, blocks and permissions before starting capture.</dd>
 <dt>A selected screen is missing</dt><dd>Reconnect it and refresh Check now. Use Forget to remove its old identifier and explicitly select its replacement. Mirrored displays may appear as one screen.</dd>
 <dt>Audio exists but a transcript is missing</dt><dd>Check Health for microphone permission, deferred chunks and indexed transcripts. Audio capture and speech indexing are separate. Silence, missing models and processing delays can leave the transcript empty.</dd>
+<dt>After a restart or interrupted action</dt><dd>Reconnect the selected drive and choose Browse only to check your history. The Mac controller checks for an abandoned lock when you request an action. It leaves active controllers alone. If another action is still running, wait for it to finish before retrying. Recovery does not start recording by itself.</dd>
 <dt>The drive is missing or the port is busy</dt><dd>Reconnect the selected drive. Stop any earlier RewindRedo engine from the app or terminal that launched it. The default engine and browser ports are 3030 and 3035.</dd>
 <dt>macOS cannot verify a downloaded copy</dt><dd>This local build has no distribution notarization. Use a verified build from the developer. Do not disable Gatekeeper.</dd></dl></section>
 <section id="maintenance"><h2>Update, back up or remove the app</h2>
@@ -85,7 +86,7 @@
 <dl><dt>Direct download</dt><dd>Register the explicit ID under Certificates, Identifiers &amp; Profiles. The Account Holder can create a Developer ID Application certificate. Sign the helpers and app with hardened runtime and appropriate entitlements, notarize the disk image, staple the ticket and test on a clean Mac.</dd>
 <dt>Mac App Store</dt><dd>Plan for App Sandbox, Apple Distribution signing, permission prompts, a continuous recording indicator and review in App Store Connect. For sales, complete the Paid Apps Agreement, tax and banking steps.</dd>
 <dt>Third-party components</dt><dd>Check licenses even when the price is zero. This build excludes the optional OPF and Tinfoil text filters. It still includes a GPL build of FFmpeg. Review source, notices, models and codecs before sharing a binary. Display rules do not redact text.</dd></dl></section>
-</main><footer>RewindRedo &nbsp;·&nbsp; v2.9.1 · Build 9BB26EFC.022 &nbsp;·&nbsp; Offline user guide</footer>
+</main><footer>RewindRedo &nbsp;·&nbsp; v2.9.2 · Build 9BB29059.023 &nbsp;·&nbsp; Offline user guide</footer>
 <script>
 let mode='matching';
 const methods=[...document.querySelectorAll('[data-mode]')],move=document.getElementById('mail'),outside=document.getElementById('outside');

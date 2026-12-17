@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {createEngineControl} from '../engine-control.mjs';
 import {fileURLToPath} from 'node:url';
 import {resolve} from 'node:path';
-import {mkdir, mkdtemp} from 'node:fs/promises';
+import {mkdir, mkdtemp, writeFile} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
 import {setTimeout as delay} from 'node:timers/promises';
 
@@ -43,6 +43,9 @@ try{
   assert.equal((await control.status()).running,false);
   const started=await control.action('browse');
   assert.equal(started.mode,'browse');
+  // Interrupted after the child started and its PID was saved.
+  if (process.platform==='darwin')
+    await writeFile(resolve(dataDir,'engine-control.lock'),'',{flag:'wx',mode:0o600});
   assert.equal((await control.action('browse')).pid,started.pid);
   await checkBrowse();
   assert.equal((await control.action('stop')).running,false);

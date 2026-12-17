@@ -1,6 +1,6 @@
 # RewindRedo for Mac · source beta
 
-v2.9.1 · Build 9BB26EFC.022
+v2.9.2 · Build 9BB29059.023
 
 This beta is for people building from source on Apple Silicon running macOS 14 or later. There is no signed public Mac download yet. Personal use is intended to stay free. [MIT](../../LICENSE.md) permits commercial use of the covered code. Future paid business tools and support are separate plans.
 
@@ -19,6 +19,10 @@ The history folder holds sensitive data. It may contain screen images and text, 
 The local browser companion and the Mac app share one engine. The browser companion listens on loopback. First builds and speech models can require downloads. This beta has file-based calendar and Zoom import. No provider sign-in is required. The local Ask mode retrieves evidence. Agent prompts are text you review and export yourself. Review every export for private details before sharing. A folder synced by another service may upload files automatically.
 
 Recording requires a separate decision. A selected display includes unrelated visible windows. Whole-Mac audio is separate from display scope. Rules and automatic masking can miss sensitive information. Obtain permission before recording. Stop the engine before quitting, upgrading, backing up or disconnecting a drive. See the [offline guide](Guide.html#maintenance).
+
+## After a restart
+
+Reconnect your history drive and select Browse only. On macOS the controller checks for an abandoned action marker and clears it only when the marker is a regular, empty file owned by you and no process has it open. Active controllers and unexpected files block the action. The small engine-control.guard file can remain in place between sessions. The operating system releases its lock on process exit. No recovery action starts capture automatically.
 
 ## Updates and support
 

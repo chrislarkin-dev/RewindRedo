@@ -38,7 +38,12 @@ with tempfile.TemporaryDirectory(prefix="RewindRedo test ",dir="/private/tmp") a
         return http.open(f"http://127.0.0.1:{web}"+url,timeout=3).read()
     server=None
     try:
+        store.mkdir()
+        marker=store/"engine-control.lock"
+        marker.touch()
         assert control("browse")["mode"]=="browse"
+        assert not marker.exists()
+        print("PASS packaged controller recovers a stale lock before browse")
         server=sp.Popen(["./node","screenpipeos/web/server.mjs"],env=env,cwd=runtime)
         for attempt in range(40):
             try:
@@ -49,8 +54,8 @@ with tempfile.TemporaryDirectory(prefix="RewindRedo test ",dir="/private/tmp") a
                 time.sleep(.4)
         assert status["data_dir"]==str(store)
         assert status["health"]["frame_status"]==status["health"]["audio_status"]=="disabled"
-        assert status["version"]=="2.9.1" and status["build"]=="9BB26EFC.022"
-        assert "v2.9.1" in get("/").decode() and not json.loads(get("/api/history"))["items"]
+        assert status["version"]=="2.9.2" and status["build"]=="9BB29059.023"
+        assert "v2.9.2" in get("/").decode() and not json.loads(get("/api/history"))["items"]
         assert json.loads(get("/control/status"))["pid"]==control("status")["pid"]
         print("PASS installed runtime, isolated empty history, browser and engine agree, no audio or screen capture")
         token=sp.check_output(["target/debug/screenpipe","auth","token"],cwd=runtime,env=env,stderr=sp.DEVNULL).decode().strip()

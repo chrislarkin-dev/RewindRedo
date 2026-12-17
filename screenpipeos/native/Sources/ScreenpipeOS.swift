@@ -6,7 +6,7 @@ import SwiftUI
 import AppKit
 import AVKit
 
-let appBuildLabel = "v2.9.1 · Build 9BB26EFC.022"
+let appBuildLabel = "v2.9.2 · Build 9BB29059.023"
 
 struct HistoryRecord: Codable, Identifiable, Hashable {
     let id: String

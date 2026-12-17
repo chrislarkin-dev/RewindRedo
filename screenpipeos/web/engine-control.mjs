@@ -2,18 +2,71 @@
 import {checkVolume,recordingCapacity} from './storage.mjs';
 import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
-import { readFile, writeFile, mkdir, open, unlink, access, statfs } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, open, unlink, access, statfs, lstat } from 'node:fs/promises';
+import { constants } from 'node:fs';
 import { resolve } from 'node:path';
 import { createConnection } from 'node:net';
 const exec = promisify(execFile);
 const sleep = ms => new Promise(r=>setTimeout(r,ms));
+const busy = 'Another engine action is in progress. Wait for it to finish and retry.';
+
+// The kernel drops the advisory lock when the controller exits, even on a crash.
+// Keep the exclusive-create marker for compatibility with older Dev versions.
+export async function acquireControl(dataDir) {
+  const marker = resolve(dataDir,'engine-control.lock');
+  let guard;
+  let handle;
+  try {
+    if (process.platform === 'darwin') {
+      guard = await open(resolve(dataDir,'engine-control.guard'),
+        constants.O_RDWR | constants.O_CREAT | constants.O_NOFOLLOW,0o600);
+      const info = await guard.stat();
+      if (!info.isFile() || info.nlink !== 1) throw Error('Invalid engine control guard.');
+      // lockf acts on a duplicate of our open file description. The child exits
+      // immediately and this handle retains the lock for the full operation.
+      await new Promise((accept,reject)=>{
+        const child=spawn('/usr/bin/lockf',['-s','-t','0','3'],{stdio:['ignore','ignore','ignore',guard.fd]});
+        child.once('error',reject);
+        child.once('exit',code=>code===0 ? accept() : reject(Error(code===75 ? busy : 'Could not lock the history folder.')));
+      });
+    }
+    try { handle = await open(marker,'wx',0o600); }
+    catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+      if (!guard) throw Error(busy);
+      const before = await lstat(marker);
+      if (!before.isFile() || before.nlink !== 1 || before.size !== 0 || before.uid !== process.getuid())
+        throw Error('Unrecognized engine control file. Check the history folder.');
+      // A pre-upgrade controller may still hold the empty marker open.
+      let idle=false;
+      try { await exec('/usr/sbin/lsof',['-t',marker],{timeout:4000}); }
+      catch (e) { idle=e.code===1 && !e.stdout && !e.stderr; }
+      if (!idle) throw Error(busy);
+      const now=await lstat(marker);
+      if (now.dev!==before.dev || now.ino!==before.ino || now.size!==0) throw Error(busy);
+      await unlink(marker);
+      handle=await open(marker,'wx',0o600);
+    }
+    return async () => {
+      try {
+        const original=await handle.stat();
+        const current=await lstat(marker);
+        if (original.dev===current.dev && original.ino===current.ino) await unlink(marker);
+      } finally {
+        try { await handle.close(); } finally { await guard?.close(); }
+      }
+    };
+  } catch (error) {
+    await guard?.close();
+    throw error;
+  }
+}
 export function ownsCommand(command, binary, dataDir, port) {
   return command.trim().startsWith(`${binary} record --data-dir ${dataDir} --port ${port} `);
 }
 export function createEngineControl({repo, dataDir, port, enabled=true, capture=true}) {
   const binary=resolve(repo,'target/debug/screenpipe');
   const pidFile=resolve(dataDir,'engine.pid');
-  const lockFile=resolve(dataDir,'engine-control.lock');
   async function inspect(){
     let pid;try{pid=Number((await readFile(pidFile,'utf8')).trim());}catch{}
     if(!Number.isSafeInteger(pid)||pid<=1)return {running:false,managed:false};
@@ -37,8 +90,7 @@ export function createEngineControl({repo, dataDir, port, enabled=true, capture=
     if(!enabled)throw new Error('Process controls are disabled for this engine URL.');
     if(!['start','browse','stop'].includes(action))throw new Error('Unsupported engine action.');
     await writableStorage();
-    let lock;
-    try{lock=await open(lockFile,'wx',0o600);}catch{throw new Error('Another engine action is in progress. If interrupted, check running processes before removing engine-control.lock.');}
+    const release=await acquireControl(dataDir);
     try{
       const current=await inspect();
       if(action==='stop'){
@@ -78,7 +130,7 @@ export function createEngineControl({repo, dataDir, port, enabled=true, capture=
       await sleep(500);
       if(!(await inspect()).running)throw new Error('Engine exited during startup. Check its local log and capture drive.');
       return status();
-    }finally{await lock.close();await unlink(lockFile).catch(()=>{});}
+    }finally{await release();}
   }
   async function storage(){
     checkVolume(dataDir);

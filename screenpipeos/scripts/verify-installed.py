@@ -17,6 +17,9 @@ import urllib.request
 import urllib.error
 
 runtime = Path(sys.argv[1]).resolve() / "Contents/Resources/runtime"
+fixture = runtime.parent / "example-playbook.json"
+assert fixture.read_bytes() == (Path(__file__).resolve().parents[1] / "docs/example-playbook.json").read_bytes()
+print("PASS bundled first-run fixture matches reviewed source")
 with tempfile.TemporaryDirectory(prefix="RewindRedo test ",dir="/private/tmp") as temp:
     store = Path(temp) / "RewindHistory"
     with socket.socket() as a, socket.socket() as b:
@@ -46,8 +49,8 @@ with tempfile.TemporaryDirectory(prefix="RewindRedo test ",dir="/private/tmp") a
                 time.sleep(.4)
         assert status["data_dir"]==str(store)
         assert status["health"]["frame_status"]==status["health"]["audio_status"]=="disabled"
-        assert status["version"]=="2.6.0" and status["build"]=="9BB26EC8.018"
-        assert "v2.6.0" in get("/").decode() and not json.loads(get("/api/history"))["items"]
+        assert status["version"]=="2.7.0" and status["build"]=="9BB26ECB.019"
+        assert "v2.7.0" in get("/").decode() and not json.loads(get("/api/history"))["items"]
         assert json.loads(get("/control/status"))["pid"]==control("status")["pid"]
         print("PASS installed runtime, isolated empty history, browser and engine agree, no audio or screen capture")
         token=sp.check_output(["target/debug/screenpipe","auth","token"],cwd=runtime,env=env,stderr=sp.DEVNULL).decode().strip()

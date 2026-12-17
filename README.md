@@ -16,6 +16,8 @@ https://github.com/user-attachments/assets/aa53c521-e526-4dd4-b0b2-e6bda99c6e1a
 
 ## Try it
 
+On the welcome screen choose **Try a fictional design review**. Choose **View source** to see why the team picked blue. In **Review playbook**, enter green to see the revised checklist. Close the preview and clear the example before working with your own history. You can do this with the engine stopped.
+
 1. **Rewind.** Search for a phrase such as `Glacier`. Filter by date, screen text, or transcript. Open the screenshot to check the exact color code.
 2. **Replay.** Listen to the excerpt that mentioned the color. Label a detected speaker group and find other moments from that group.
 3. **Redo.** Select the last screen from the task. On Mac, choose **Draft the preceding 10 minutes** to collect nearby screens and transcripts in order. Edit the steps, check each source, then copy or save the result.
@@ -24,7 +26,7 @@ The browser companion shares the same history. Both clients let you add individu
 
 ## Build on macOS
 
-**v2.6.0 · Build 9BB26EC8.018** · Apple Silicon · macOS 14 or later
+**v2.7.0 · Build 9BB26ECB.019** · Apple Silicon · macOS 14 or later
 
 This is a source build with an ad hoc signature. It requires Xcode Command Line Tools, Rust 1.93.1 via rustup, CMake, FFmpeg, and Node.js 22 or newer in `/opt/homebrew/bin` or `/usr/local/bin`. The first build and model downloads require internet access.
 

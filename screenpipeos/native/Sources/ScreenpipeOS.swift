@@ -6,7 +6,7 @@ import SwiftUI
 import AppKit
 import AVKit
 
-let appBuildLabel = "v2.6.0 · Build 9BB26EC8.018"
+let appBuildLabel = "v2.7.0 · Build 9BB26ECB.019"
 
 struct HistoryRecord: Codable, Identifiable, Hashable {
     let id: String
@@ -667,6 +667,7 @@ struct HistoryWindow: View {
                     Text("Guest demo").font(.headline)
                     Text("Browse only loads a fictional design review. Explore Apple.com can save a public page to this guest. No desktop or microphone recording.")
                     #else
+                    FirstWorkflowButton(model:model)
                     Text("Choose what to capture").font(.headline)
                     Text(model.plan.summary).bold().foregroundStyle(.teal)
                     Text("Open Capture settings to choose displays, block apps or set hours. Start recording uses the saved rules. Stop the engine to change them.")

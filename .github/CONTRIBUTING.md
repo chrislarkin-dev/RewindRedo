@@ -5,7 +5,7 @@ Our goal is a Mac app that stays free forever for personal use. A useful contrib
 ## Try the app without recording
 
 1. Build the Mac app using the [README](../README.md). Keep capture off.
-2. In Steps, open [the fictional cover review](../screenpipeos/docs/example-playbook.json) from your checkout. The example references fictional sources and contains no media.
+2. Select **Try a fictional design review** on the welcome screen. You can also open [the fictional cover review](../screenpipeos/docs/example-playbook.json) in Steps from your checkout. The example references fictional sources and contains no media.
 3. Choose Review playbook. Type “green” as the test input, then try “blue”. Check that the original stays unchanged. Close without saving or creating any files.
 4. [Tell us where you got stuck](https://github.com/chrislarkin-dev/RewindRedo/issues/new/choose). Include what you tried, what happened and what you expected.
 

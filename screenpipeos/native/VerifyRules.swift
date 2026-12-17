@@ -5,6 +5,36 @@
 import AppKit
 
 @main struct VerifyRules {
+    static func verifyProviderPages() throws {
+        let event = #"{"id":"one","start":{"dateTime":"2026-12-16T09:00:00-06:00"},"end":{"dateTime":"2026-12-16T10:00:00-06:00"}}"#
+        let first = Data(#"{"items":[\#(event),\#(event)],"nextPageToken":"next"}"#.utf8)
+        var google = MeetingSnapshot(.google)
+        try google.append(first, requestedToken:nil)
+        precondition(google.nextToken == "next" && (try? google.complete()) == nil)
+        var repeated = google
+        do { try repeated.append(first, requestedToken:"next"); fatalError("Accepted token cycle") }
+        catch MeetingSnapshot.Failure.repeatedPage {}
+        precondition((try? repeated.complete()) == nil)
+        var broken = google
+        do { try broken.append(Data(#"{"items":[{}]}"#.utf8), requestedToken:"next"); fatalError("Accepted malformed event") }
+        catch MeetingSnapshot.Failure.invalidRow {}
+        precondition((try? broken.complete()) == nil)
+        var duplicate = google
+        try duplicate.append(Data(#"{"items":[\#(event)]}"#.utf8), requestedToken:"next")
+        let once = try duplicate.complete()
+        precondition(once.count == 1)
+        try google.append(Data(#"{"items":[{"id":"one","status":"cancelled"},{"id":"two","start":{"date":"2026-12-16"},"end":{"date":"2026-12-17"}}]}"#.utf8), requestedToken:"next")
+        let cancelled = try google.complete()
+        precondition(cancelled.isEmpty)
+        var zoom = MeetingSnapshot(.zoom)
+        let recording = #"{"id":1234567890,"start_time":"2026-12-16T15:05:00Z","duration":35}"#
+        try zoom.append(Data(#"{"meetings":[\#(recording)],"next_page_token":"second"}"#.utf8), requestedToken:nil)
+        try zoom.append(Data(#"{"meetings":[\#(recording)],"next_page_token":""}"#.utf8), requestedToken:"second")
+        let recordings = try zoom.complete()
+        precondition(recordings.count == 1 && recordings[0].recording)
+        print("PASS staged Google and Zoom pages, duplicates, cancellations, all-day events, incomplete, malformed and cyclic results")
+    }
+
     static func main() throws {
         let lines=["please send the blue folder to design","today we need to review the invoice","we are ready to ship the product"]
         var vtt="WEBVTT\n\n"
@@ -48,6 +78,7 @@ import AppKit
         END:VEVENT
         END:VCALENDAR
         """
+        try verifyProviderPages()
         let meetings=Meeting.calendar(calendar)
         precondition(meetings.count==1 && meetings[0].zoom=="1234567890")
         precondition(Meeting.calendar(calendar.replacingOccurrences(of:"UID:",with:"STATUS:CANCELLED\nUID:")).isEmpty)

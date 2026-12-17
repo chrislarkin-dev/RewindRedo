@@ -19,6 +19,7 @@ async function api(path,signal){
 }
 function filters(){
   const query=new URLSearchParams({q:$('query').value,ascending:$('order').value,limit:'25'});
+  if($('ask').checked && $('query').value.trim())query.set('ask','true');
   if(!$('all-time').checked){
     if(!$('start').value||!$('end').value)throw new Error('Choose both dates or use All Time.');
     const from=new Date(`${$('start').value}T00:00:00`);const through=new Date(`${$('end').value}T00:00:00`);through.setDate(through.getDate()+1);
@@ -42,6 +43,13 @@ async function load(reset=false){
     if(generation!==state.generation)return;
     const selected=state.selected;
     if(reset){state.items=[];timeline.replaceChildren();$('timeline-scroll').scrollTop=0;}
+    if(reset){
+      state.evidence=new Map();
+      const q=page.question;
+      $('ask-status').hidden=!$('ask').checked;
+      $('ask-status').textContent=q ? (page.items.length?'Matched locally · ':'No supporting evidence · ')+[...q.terms,q.person,q.app,q.source,q.day].filter(Boolean).join(' · ') : 'Try person:Robin pricing yesterday or app:Keynote "blue cover"';
+    }
+    for(const hit of page.evidence||[])state.evidence?.set(hit.id,hit);
     const seen=new Set(state.items.map(item=>item.id));
     for(const record of page.items){if(!seen.has(record.id)){state.items.push(record);appendRecord(record);seen.add(record.id);}}
     state.cursor=page.next_cursor;
@@ -49,14 +57,17 @@ async function load(reset=false){
     $('count').textContent=`${state.items.length} loaded`;$('empty').hidden=state.items.length>0;
     $('load-more').hidden=!state.cursor;
     if(reset){select(state.items.some(item=>item.id===selected)?selected:state.items[0]?.id);}
-  }catch(error){if(error.name!=='AbortError'&&generation===state.generation)showError(error.message || 'Engine offline. Check the engine and capture drive.');}
+  }catch(error){if(error.name!=='AbortError'&&generation===state.generation){
+    if(reset){state.items=[];state.cursor=null;timeline.replaceChildren();select(null);$('ask-status').hidden=true;$('count').textContent='0 loaded';$('load-more').hidden=true;}
+    showError(error.message || 'Engine offline. Check the engine and capture drive.');
+  }}
   finally{if(generation===state.generation){state.loading=false;$('loading').hidden=true;$('load-more').disabled=false;timeline.setAttribute('aria-busy','false');}}
 }
 function appendRecord(record){
   const li=element('li');li.setAttribute('role','none');
   const button=element('button','record');button.type='button';button.dataset.id=record.id;button.setAttribute('role','option');button.setAttribute('aria-selected','false');button.tabIndex=-1;
   button.append(element('span','record-top',`${record.kind==='screen'?'SCREEN':record.audio_source==='mic'?'MIC':record.audio_source==='playback'?'PLAYBACK':'AUDIO'} · ${record.app_name || 'Capture'}`));
-  button.append(element('span','record-text',record.text || 'No indexed text'));
+  button.append(element('span','record-text',state.evidence?.get(record.id)?.quote || record.text || 'No indexed text'));
   const time=element('time',null,timeFormat.format(new Date(record.timestamp)));time.dateTime=record.timestamp;button.append(time);
   button.addEventListener('click',()=>select(record.id));li.append(button);timeline.append(li);
 }
@@ -70,6 +81,12 @@ function select(id,focus=false){
   const top=element('div','detail-top');top.append(element('span','kind',record.kind==='screen'?'SCREEN CAPTURE':'AUDIO TRANSCRIPT'));
   const time=element('time',null,timeFormat.format(new Date(record.timestamp)));time.dateTime=record.timestamp;top.append(time);detail.append(top);
   detail.append(element('h2','detail-title',record.app_name || 'Capture'),element('p','window-title',record.window_name));
+  const hit=state.evidence?.get(record.id);
+  if(hit){
+    const card=element('section','evidence');
+    card.append(element('strong',null,hit.category+' · '+hit.id),element('p',null,'“'+hit.quote+'”'),element('small',null,'Owner · '+(hit.owner||'Unknown')+'    Due · '+(hit.due||'Unknown')));
+    detail.append(card);
+  }
   const mediaError=element('p','media-message','Media is missing or was deliberately evicted. The retained text remains below.');mediaError.hidden=true;
   // Never trust a record to select an arbitrary URL; derive paths from kind + ID.
   if(record.kind==='screen'){
@@ -108,6 +125,10 @@ async function refreshStatus(){
     $('permissions').textContent=messages.join(' ');$('permissions').hidden=!messages.length;
   }catch{$('transcription-state').textContent='Transcription unavailable while the engine is offline.';$('status-label').textContent='Engine offline';$('status-dot').classList.remove('good');$('health-message').textContent='Start the engine, check its port, and reconnect the capture drive. Retained history stays on disk.';}
 }
+$('ask').addEventListener('change',()=>{
+  $('query').placeholder=$('ask').checked?'What did Robin say about pricing?':'Search screen text and transcripts…';
+  load(true);
+});
 $('search-form').addEventListener('submit',event=>{event.preventDefault();load(true);});
 $('all-time').addEventListener('change',()=>{$('date-fields').hidden=$('all-time').checked;load(true);});
 $('order').addEventListener('change',()=>load(true));$('apply-dates').addEventListener('click',()=>load(true));

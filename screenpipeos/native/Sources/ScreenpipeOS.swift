@@ -34,7 +34,32 @@ struct HistoryRecord: Codable, Identifiable, Hashable {
         return precise.date(from: timestamp) ?? ISO8601DateFormatter().date(from: timestamp) ?? .distantPast
     }
 }
-struct HistoryPage: Decodable { let items: [HistoryRecord]; let next_cursor: String? }
+struct HistoryEvidence: Decodable {
+    let id:String
+    let category:String
+    let quote:String
+    let owner:String?
+    let due:String?
+    var summary:String {
+        "\(category) · \(id)\n“\(quote)”\nOwner · \(owner ?? "Unknown")     Due · \(due ?? "Unknown")"
+    }
+}
+struct QuestionDetails:Decodable {
+    let terms:[String]
+    let person:String?
+    let app:String?
+    let source:String?
+    let day:String?
+    var summary:String {
+        (terms + [person,app,source,day].compactMap{$0}).joined(separator:" · ")
+    }
+}
+struct HistoryPage: Decodable {
+    let items: [HistoryRecord]
+    let next_cursor: String?
+    let evidence:[HistoryEvidence]?
+    let question:QuestionDetails?
+}
 struct HistoryBounds: Decodable { let earliest: HistoryRecord?; let latest: HistoryRecord? }
 struct UIRecorder: Decodable { let configured: Bool; let running: Bool; let input_tap_running: Bool }
 struct AudioPipeline: Decodable {
@@ -121,6 +146,9 @@ final class EngineAPI: @unchecked Sendable {
         let (data, response) = try await session.data(for: request(path, query: query))
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
             let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+            if code==400 && query.contains(where:{$0.name=="ask"}) {
+                throw ClientError(message:"Check your topic, quotes, date and source. Use up to twelve terms.")
+            }
             throw ClientError(message: code == 403 ? "Authentication failed. Check the T9 and restart the matching engine." : code == 410 ? "Audio expired. The transcript remains available." : code == 404 ? "Media is missing or was deliberately evicted." : "Engine request failed (\(code)). Check filters and recording status.")
         }
         return data
@@ -147,6 +175,9 @@ final class EngineAPI: @unchecked Sendable {
 
 @MainActor final class HistoryModel: ObservableObject {
     @Published var query = ""
+    @Published var ask=false
+    @Published var question:QuestionDetails?
+    @Published var evidence=[String:HistoryEvidence]()
     @Published var allTime = true
     @Published var start = Calendar.current.date(byAdding: .day, value: -7, to: Date())!
     @Published var end = Date()
@@ -278,7 +309,7 @@ final class EngineAPI: @unchecked Sendable {
     func disconnect() {
         generation += 1
         loading = false; api = nil; status = nil; statusError = nil
-        selection = nil; records = []; nextCursor = nil; error = nil
+        selection = nil; records = []; nextCursor = nil; error = nil; question=nil; evidence=[:]
     }
 
     func label(_ id: Int, name: String) async throws {
@@ -335,6 +366,7 @@ final class EngineAPI: @unchecked Sendable {
         let current = generation
         let format = ISO8601DateFormatter()
         var filters = [URLQueryItem(name: "q", value: query), URLQueryItem(name: "ascending", value: ascending ? "true" : "false"), URLQueryItem(name: "limit", value: String(pageSize))]
+        if ask && !term.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty {filters.append(.init(name:"ask",value:"true"))}
         if !kind.isEmpty { filters.append(.init(name: "kind", value: kind)) }
         if let speakerID { filters.append(.init(name: "speaker_id", value: String(speakerID))) }
         if !allTime {
@@ -348,10 +380,17 @@ final class EngineAPI: @unchecked Sendable {
             guard let api else { throw ClientError(message: "Engine configuration unavailable.") }
             let page: HistoryPage = try await api.get("/history", query: filters)
             guard current == generation else { return }
-            activeFilters = filters; searchTerm = term
+            activeFilters = filters; searchTerm = page.question?.terms.first ?? term
+            question=page.question; evidence=[:]
+            for hit in page.evidence ?? [] {evidence[hit.id]=hit}
             records = page.items; nextCursor = page.next_cursor
             if !records.contains(where: { $0.id == selection }) { selection = records.first?.id }
-        } catch { if current == generation { self.error = friendly(error) } }
+        } catch {
+            if current == generation {
+                records=[]; evidence=[:]; question=nil;selection=nil;nextCursor=nil
+                self.error = friendly(error)
+            }
+        }
         if current == generation { loading = false }
     }
     func more() async {
@@ -360,6 +399,7 @@ final class EngineAPI: @unchecked Sendable {
         do {
             let page: HistoryPage = try await api.get("/history", query: activeFilters + [URLQueryItem(name: "cursor", value: cursor)])
             guard current == generation else { return }
+            for hit in page.evidence ?? [] {evidence[hit.id]=hit}
             let existing = Set(records.map(\.id))
             records.append(contentsOf: page.items.filter { !existing.contains($0.id) }); nextCursor = page.next_cursor
         } catch { if current == generation { self.error = friendly(error) } }
@@ -424,6 +464,12 @@ struct RecordDetail: View {
                     Spacer()
                     Text(record.date, format: .dateTime.year().month().day().hour().minute().second()).foregroundStyle(.secondary)
                 }.font(.subheadline)
+                if !review,let hit=model.evidence[record.id] {
+                    VStack(alignment:.leading,spacing:7) {
+                        Text(hit.summary).textSelection(.enabled)
+                        TextActions(text:hit.summary+"\n"+record.source,filename:"RewindRedo-evidence")
+                    }.padding(14).frame(maxWidth:.infinity,alignment:.leading).background(.teal.opacity(0.09),in:RoundedRectangle(cornerRadius:12))
+                }
                 Text(record.app_name.isEmpty ? "Capture" : record.app_name).font(.largeTitle.bold())
                 if !record.window_name.isEmpty { Text(record.window_name).foregroundStyle(.secondary) }
                 HStack {
@@ -543,7 +589,7 @@ struct HistoryWindow: View {
                     .disabled(model.draft.steps.isEmpty && model.draft.title.isEmpty)
                     .keyboardShortcut("d", modifiers: [.command,.shift])
                 Spacer()
-                TextField("Search screen text and transcripts", text: $model.query)
+                TextField(model.ask ? "What did Robin say about pricing?" : "Search screen text and transcripts", text: $model.query)
                     .textFieldStyle(.roundedBorder).frame(maxWidth: 420).focused($searchFocused)
                     .onSubmit { Task { await model.reload() } }.accessibilityIdentifier("history-search")
                 Button("Search") { Task { await model.reload() } }
@@ -558,6 +604,9 @@ struct HistoryWindow: View {
                 if let id = model.speakerID {
                     Button("Speaker \(id) ×") { model.speakerID = nil; Task { await model.reload() } }
                 }
+                Toggle("Ask",isOn:$model.ask).toggleStyle(.button)
+                    .help("Search across words and labels. Use person:Robin, app:Keynote, source:mic or yesterday.")
+                    .onChange(of:model.ask) { _,_ in Task {await model.reload()} }
                 Toggle("All Time", isOn: $model.allTime).toggleStyle(.checkbox)
                 if !model.allTime {
                     DatePicker("From", selection: $model.start, displayedComponents: .date)
@@ -595,6 +644,15 @@ struct HistoryWindow: View {
                     }
                 }
             }.disabled(model.busy).padding(12).background(.quaternary.opacity(0.45))
+            if model.ask {
+                HStack {
+                    Image(systemName:"text.magnifyingglass")
+                    Text(model.question.map{"Matched locally · "+$0.summary} ?? "Try person:Robin pricing yesterday   or   app:Keynote \u{22}blue cover\u{22}")
+                        .lineLimit(1).textSelection(.enabled)
+                    Spacer()
+                    Text("Quotes from history").foregroundStyle(.secondary)
+                }.padding(.horizontal).padding(.vertical,6).font(.callout)
+            }
             if let error = model.error ?? model.actionError {
                 HStack { Label(error, systemImage: "exclamationmark.triangle"); Spacer(); Button("Retry connection") { model.actionError = nil; Task { await model.update(); await model.reload() } } }.padding().background(.orange.opacity(0.1))
             }
@@ -618,13 +676,13 @@ struct HistoryWindow: View {
                 VStack(spacing: 0) {
                     HStack { Text("HISTORY").font(.caption.bold()); Spacer(); Text("\(model.records.count) loaded").font(.caption).foregroundStyle(.secondary) }.padding(12)
                     if model.records.isEmpty && !model.loading {
-                        ContentUnavailableView("No captures found", systemImage: "clock", description: Text("Try All Time, clear the search, or start recording."))
+                        ContentUnavailableView(model.question == nil ? "No captures found" : "No supporting evidence found", systemImage: "clock", description: Text("Try All Time, clear the search, or start recording."))
                     } else {
                         List(selection: $model.selection) {
                             ForEach(model.records) { record in
                                 VStack(alignment: .leading, spacing: 6) {
                                     HStack { Image(systemName: record.kind == "screen" ? "display" : "waveform"); Text(record.app_name.isEmpty ? "Capture" : record.app_name).fontWeight(.medium); Spacer() }
-                                    Text(record.text.isEmpty ? "No indexed text" : record.excerpt(matching: model.searchTerm)).lineLimit(2).font(.callout)
+                                    Text(model.evidence[record.id]?.quote ?? (record.text.isEmpty ? "No indexed text" : record.excerpt(matching: model.searchTerm))).lineLimit(2).font(.callout)
                                     if record.kind == "audio" { Text([record.channel,record.speaker].compactMap{$0}.joined(separator:" · ")).font(.caption.bold()) }
                                     Text(record.date, format: .dateTime.year().month().day().hour().minute().second()).font(.caption).foregroundStyle(.secondary)
                                 }.padding(.vertical, 7).tag(record.id)
@@ -665,7 +723,7 @@ struct HistoryWindow: View {
                     if !status.storage_available { Text("Capture drive unavailable. Reconnect it and restart the engine.").foregroundStyle(.red) }
                 }
                 HStack {
-                    Text("v1.7.0 · Build 9BB26E9E.009 · Times in \(TimeZone.current.identifier)").foregroundStyle(.tertiary)
+                    Text("v1.8.0 · Build 9BB26EAB.010 · Times in \(TimeZone.current.identifier)").foregroundStyle(.tertiary)
                     #if !GUEST_DEMO
                     Spacer()
                     if let path = model.process?.data_dir { Text(HistoryStorage.capacity(URL(fileURLWithPath:path))) }

@@ -6,6 +6,8 @@ use sqlx::{Row, SqlitePool};
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq)]
 pub struct Filter {
     #[serde(default)]
+    pub ask: bool,
+    #[serde(default)]
     pub kind: Option<String>,
     #[serde(default)]
     pub speaker_id: Option<i64>,
@@ -44,8 +46,12 @@ pub struct Record {
 
 #[derive(Debug, Serialize)]
 pub struct Page {
+    #[serde(skip_serializing_if="Vec::is_empty")]
+    pub evidence:Vec<crate::ask::Evidence>,
     pub items: Vec<Record>,
     pub next_cursor: Option<String>,
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub question: Option<crate::ask::Question>,
 }
 
 pub async fn page(
@@ -77,6 +83,8 @@ pub async fn page(
         filter.speaker_id.is_none_or(|id| id > 0),
         "invalid speaker id"
     );
+    let question=filter.ask.then(||crate::ask::Question::parse(&filter.q)).transpose()?;
+    let (conditions,params)=if let Some(q)=&question { q.conditions()? } else {("1".into(),vec![])};
     let mut tx = pool.begin().await?;
     let mut state: Cursor = if let Some(token) = cursor {
         anyhow::ensure!(token.len() <= 8192, "cursor too long");
@@ -131,6 +139,7 @@ pub async fn page(
             AND (?2 IS NULL OR julianday(timestamp) < julianday(?2))
             AND (?3 IS NULL OR (julianday(timestamp), '{kind}', id) {cmp} (?3, ?4, ?5))
             AND (?6 = '' OR {text} LIKE ?7 ESCAPE '\\' OR zoom_label LIKE ?7 ESCAPE '\\')
+            AND ({conditions})
             ORDER BY julianday(timestamp) {order}, id {order} LIMIT ?8)",
             speaker_filter = if kind == "audio" { "speaker_id = ?10" } else { "0" },
             maxid = if kind == "screen" { state.max_frame } else { state.max_audio }));
@@ -144,18 +153,19 @@ pub async fn page(
         .replace('\\', "\\\\")
         .replace('%', "\\%")
         .replace('_', "\\_");
-    let rows = sqlx::query(&sql)
+    let mut statement = sqlx::query(&sql)
         .bind(&filter.start)
         .bind(&filter.end)
         .bind(state.after.as_ref().map(|v| v.0))
         .bind(state.after.as_ref().map(|v| &v.1))
         .bind(state.after.as_ref().map(|v| v.2))
-        .bind(&filter.q)
+        .bind(if filter.ask {""} else {&filter.q})
         .bind(format!("%{literal}%"))
         .bind((limit + 1) as i64)
         .bind(&filter.kind)
-        .bind(filter.speaker_id)
-        .fetch_all(&mut *tx)
+        .bind(filter.speaker_id);
+    for param in &params {statement=statement.bind(param);}
+    let rows=statement.fetch_all(&mut *tx)
         .await?;
     tx.commit().await?;
     let more = rows.len() > limit;
@@ -185,7 +195,10 @@ pub async fn page(
             end_time: row.try_get("end_time")?,
         });
     }
+    let evidence=question.as_ref().map(|q|items.iter().filter_map(|item|q.evidence(item)).collect()).unwrap_or_default();
     Ok(Page {
+        evidence,
+        question,
         items,
         next_cursor: if more {
             Some(serde_json::to_string(&state)?)

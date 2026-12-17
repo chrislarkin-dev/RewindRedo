@@ -16,6 +16,10 @@ proxy holds the credential server-side; it never sends the credential to the bro
 
 ## History
 
+As of v1.8.0 · Build 9BB26EAB.010, pass `ask=true` and a URL-encoded `q` to search for evidence. For example, `source:playback "blue cover" yesterday` matches a phrase on the previous local calendar day. Use up to 12 terms within 512 bytes. Unquoted common question words are ignored. Every term must match the same record across text, speaker, app or window metadata. Optional filters include `person:"Robin Lee"` (confirmed Zoom label takes precedence), `app:Keynote`, `source:mic|playback|audio|screen`, and one of `today`, `yesterday` or `on:2026-12-16`.
+
+Ask returns the parsed `question` and `evidence` excerpts keyed by record ID. A mention is a keyword match. Verify the original before acting. Owner and due fields require explicit labels. Keep the same query and mode when paging. The default literal mode follows below.
+
 `GET /history?kind=&q=&start=&end=&ascending=false&limit=50&cursor=`
 
 - Omit start/end for **All Time**. Dates are RFC3339, start inclusive, end exclusive.

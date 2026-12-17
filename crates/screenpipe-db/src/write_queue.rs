@@ -1955,6 +1955,7 @@ mod tests {
 
         let result = queue
             .submit(WriteOp::InsertAudioChunkAndTranscription {
+                audio_write_id: None,
                 file_path: "/tmp/combined.wav".to_string(),
                 transcription: "test transcription".to_string(),
                 offset_index: 0,
@@ -2008,6 +2009,7 @@ mod tests {
 
         let result = queue
             .submit(WriteOp::InsertAudioChunkAndTranscription {
+                audio_write_id: None,
                 file_path: "/tmp/dup.wav".to_string(),
                 transcription: "hello".to_string(),
                 offset_index: 0,
@@ -2201,6 +2203,7 @@ mod tests {
 
         let result = queue
             .submit(WriteOp::InsertAudioChunkAndTranscription {
+                audio_write_id: None,
                 file_path: "/tmp/empty.wav".to_string(),
                 transcription: "   ".to_string(), // whitespace only
                 offset_index: 0,

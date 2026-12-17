@@ -24,6 +24,8 @@ fn error(code: StatusCode, message: &str) -> Error {
 
 #[derive(Default, Deserialize)]
 pub struct HistoryQuery {
+    #[serde(default)]
+    pub ask:bool,
     pub kind: Option<String>,
     pub speaker_id: Option<i64>,
     #[serde(default)]
@@ -40,7 +42,11 @@ pub async fn history(
     State(state): State<Arc<AppState>>,
     Query(q): Query<HistoryQuery>,
 ) -> Result<Json<screenpipe_db::history::Page>, Error> {
+    if q.ask && screenpipe_db::ask::Question::parse(&q.q).is_err() {
+        return Err(error(StatusCode::BAD_REQUEST,"Use a topic, up to 12 terms, a valid day and one value per filter."));
+    }
     let filter = screenpipe_db::history::Filter {
+        ask:q.ask,
         q: q.q,
         kind: q.kind,
         speaker_id: q.speaker_id,
@@ -101,7 +107,7 @@ pub async fn status(State(state): State<Arc<AppState>>) -> Json<Value> {
     }
     let available = crate::storage::validate_capture_directory(&state.screenpipe_dir).is_ok();
     Json(
-        json!({"version":"1.7.0", "build":"9BB26E9E.009", "data_dir":state.screenpipe_dir,
+        json!({"version":"1.8.0", "build":"9BB26EAB.010", "data_dir":state.screenpipe_dir,
         "sources":sources,"storage_available": available, "health": health, "retention":retention}),
     )
 }

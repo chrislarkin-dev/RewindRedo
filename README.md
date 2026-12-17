@@ -20,7 +20,7 @@ The browser companion shares the same history. Both clients let you add individu
 
 ## Build on macOS
 
-**v1.7.0 · Build 9BB26E9E.009** · Apple Silicon · macOS 14 or later
+**v1.8.0 · Build 9BB26EAB.010** · Apple Silicon · macOS 14 or later
 
 This is a source build with an ad hoc signature. It requires Xcode Command Line Tools, Rust 1.93.1 via rustup, CMake, FFmpeg, and Node.js 22 or newer in `/opt/homebrew/bin` or `/usr/local/bin`. The first build and model downloads require internet access.
 
@@ -48,7 +48,9 @@ For a per-user development build run `screenpipeos/scripts/install-dev.sh` after
 
 ### Verification and limits
 
-The hardware check saved microphone and playback files but no live transcript rows. The installed build transcribed synthetic speech and recovered a saved MP4 into searchable history. To retry a clip use Browse only → Capture settings → Health. Live indexing after the speech detector change needs another controlled test.
+A 44-second v1.7 hardware check saved three files per direction and indexed 11 microphone rows and one playback row. Playback matched the generated speech check. No screen frames were recorded. The disposable store was deleted. Long sessions, device reconnects and real meeting alignment still need testing. To retry a clip use Browse only → Capture settings → Health.
+
+Enable **Ask** in the Mac or browser search and try `source:playback "blue cover" yesterday`. Check the matching excerpt against its original record. See [automatic sync setup](screenpipeos/docs/SYNC.md) for planned Google Calendar and Zoom access.
 
 In Browse only, choose Meetings and import a Google Calendar ICS file, Google events JSON or Zoom recordings JSON. Select a local transcript in the event window to match a Zoom VTT. Review and confirm names per segment. A task draft can export an editable agent prompt. Movie import, automated execution and connected accounts are future work. See the [roadmap through v3.0](screenpipeos/docs/ROADMAP.md).
 

@@ -38,6 +38,35 @@ async fn all_time_cursor_handles_ties_inserts_deletes_and_filters() {
     let named = page(&pool, Filter { q:"Casey".into(), ..Default::default()}, None, 50).await.unwrap();
     assert_eq!(named.items.len(),1);
     assert_eq!(named.items[0].zoom_label.as_deref(),Some("Casey"));
+    sqlx::query("UPDATE frames SET app_name='Keynote',window_name='Budget deck' WHERE id=1").execute(&pool).await.unwrap();
+    for (query,expected) in [
+        ("What did Casey say about shared record?",1),
+        ("person:Casey source:mic 100%",1),
+        ("person:Casey source:playback",0),
+        ("source:screen app:Keynote deck shared",1),
+        ("app:Keynote on:2024-01-01",1),
+        ("source:mic on:2024-01-03",0),
+        ("source:playback missing",0),
+        ("app:Keynote %_ no",0),
+        ("source:mic shared",10),
+    ] {
+        let filter=Filter{ask:true,q:query.into(),..Default::default()};
+        let found=page(&pool,filter.clone(),None,50).await.unwrap();
+        assert_eq!(found.items.len(),expected,"{query}");
+        assert!(found.question.is_some());
+        if expected>1 {
+            let first=page(&pool,filter.clone(),None,2).await.unwrap();
+            let second=page(&pool,filter.clone(),first.next_cursor.as_deref(),2).await.unwrap();
+            assert_ne!(first.items[0].id,second.items[0].id);
+            assert!(page(&pool,Filter{ask:false,..filter},first.next_cursor.as_deref(),2).await.is_err());
+        }
+    }
+    sqlx::query("UPDATE frames SET full_text='shared 100% record. Decision approved. Owner: Casey, Due: Monday.' WHERE id=1").execute(&pool).await.unwrap();
+    let decisions=page(&pool,Filter{ask:true,q:"Who approved the decision?".into(),..Default::default()},None,10).await.unwrap();
+    assert_eq!(decisions.evidence[0].owner.as_deref(),Some("Casey"));
+    assert_eq!(decisions.evidence[0].due.as_deref(),Some("Monday"));
+    assert_eq!(decisions.evidence[0].id,"screen:1");
+    assert!(decisions.items[0].text.contains(&decisions.evidence[0].quote));
     for ascending in [true, false] {
         let filter = Filter {
             ascending,

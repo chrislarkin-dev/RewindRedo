@@ -46,8 +46,8 @@ with tempfile.TemporaryDirectory(prefix="RewindRedo test ",dir="/private/tmp") a
                 time.sleep(.4)
         assert status["data_dir"]==str(store)
         assert status["health"]["frame_status"]==status["health"]["audio_status"]=="disabled"
-        assert status["version"]=="1.7.0" and status["build"]=="9BB26E9E.009"
-        assert "v1.7.0" in get("/").decode() and not json.loads(get("/api/history"))["items"]
+        assert status["version"]=="1.8.0" and status["build"]=="9BB26EAB.010"
+        assert "v1.8.0" in get("/").decode() and not json.loads(get("/api/history"))["items"]
         assert json.loads(get("/control/status"))["pid"]==control("status")["pid"]
         print("PASS installed runtime, isolated empty history, browser and engine agree, no audio or screen capture")
         token=sp.check_output(["target/debug/screenpipe","auth","token"],cwd=runtime,env=env,stderr=sp.DEVNULL).decode().strip()
@@ -64,7 +64,7 @@ with tempfile.TemporaryDirectory(prefix="RewindRedo test ",dir="/private/tmp") a
         db=sqlite3.connect(store/"db.sqlite")
         with db:
             db.execute("INSERT INTO audio_chunks(file_path,timestamp) VALUES('synthetic.wav',?)",(stamp,))
-            db.execute("INSERT INTO audio_transcriptions(audio_chunk_id,offset_index,timestamp,transcription,device,is_input_device) VALUES(1,0,?,'A local meeting example for review','Test',0)",(stamp,))
+            db.execute("INSERT INTO audio_transcriptions(audio_chunk_id,offset_index,timestamp,transcription,device,is_input_device) VALUES(1,0,?,'A local meeting approved the blue cover. Owner: Casey, Due: Friday.','Test',0)",(stamp,))
         db.close()
         assert not json.loads(get("/api/history?kind=mic"))["items"]
         row=json.loads(get("/api/history?kind=playback"))["items"][0]
@@ -75,6 +75,14 @@ with tempfile.TemporaryDirectory(prefix="RewindRedo test ",dir="/private/tmp") a
                 headers={"Content-Type":"application/json","Authorization":"Bearer "+token})
             return http.open(req,timeout=5).status
         assert label("Robin")==200
+        hits=json.loads(get("/api/history?ask=true&q=What+did+Robin+say+about+blue+cover%3F"))
+        assert hits["evidence"][0]["id"]==row["id"]
+        assert hits["evidence"][0]["owner"]=="Casey" and hits["evidence"][0]["due"]=="Friday"
+        assert not json.loads(get("/api/history?ask=true&q=person%3ARobin+source%3Amic"))["items"]
+        assert not json.loads(get("/api/history?ask=true&q=nonexistenttopic"))["items"]
+        if "--browser" in sys.argv[2:]:
+            sp.run(["node",Path(__file__).resolve().parents[1]/"web/tests/ask.mjs",str(web)],check=True,timeout=55)
+        print("PASS evidence ID, explicit owner and due, source isolation and unknown results")
         assert json.loads(get("/api/history?q=Robin"))["items"][0]["zoom_label"]=="Robin"
         try:
             label("Conflict")

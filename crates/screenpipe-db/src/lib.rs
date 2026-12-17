@@ -5,6 +5,7 @@ pub mod audio_media;
 pub use sqlx::Error as DatabaseError;
 mod db;
 pub mod history;
+pub mod ask;
 mod migration_worker;
 mod sqlite_error;
 pub mod text_normalizer;

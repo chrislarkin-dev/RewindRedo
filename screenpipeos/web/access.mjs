@@ -28,7 +28,7 @@ export function classifyRequest(method, target, headers, port) {
   if(url.pathname.startsWith('/api/')){
     const path=url.pathname.slice(4);
     if(!/^\/(?:history(?:\/(?:bounds|status|audio-policy|audio\/[1-9]\d*))?|frames\/[1-9]\d*)$/.test(path))return reject(404,'API endpoint unavailable');
-    const allowed=path==='/history'?new Set(['q','start','end','ascending','limit','cursor','kind','speaker_id']):new Set();const seen=new Set();
+    const allowed=path==='/history'?new Set(['q','start','end','ascending','limit','cursor','kind','speaker_id','ask']):new Set();const seen=new Set();
     for(const key of url.searchParams.keys()){if(!allowed.has(key)||seen.has(key))return reject(400,'Unsupported query parameter');seen.add(key);}
     return {url,apiPath:path};
   }

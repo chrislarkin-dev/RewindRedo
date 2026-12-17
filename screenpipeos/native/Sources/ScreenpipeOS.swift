@@ -723,7 +723,7 @@ struct HistoryWindow: View {
                     if !status.storage_available { Text("Capture drive unavailable. Reconnect it and restart the engine.").foregroundStyle(.red) }
                 }
                 HStack {
-                    Text("v2.2.0 · Build 9BB26EBE.014 · Times in \(TimeZone.current.identifier)").foregroundStyle(.tertiary)
+                    Text("v2.3.0 · Build 9BB26EC2.015 · Times in \(TimeZone.current.identifier)").foregroundStyle(.tertiary)
                     #if !GUEST_DEMO
                     Spacer()
                     if let path = model.process?.data_dir { Text(HistoryStorage.capacity(URL(fileURLWithPath:path))) }

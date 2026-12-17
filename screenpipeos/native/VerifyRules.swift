@@ -176,6 +176,24 @@ import AppKit
         precondition(allowed(14,9) && !allowed(14,17) && !allowed(15,10))
         p.end=p.start;precondition(p.invalid != nil)
         print("PASS all, specific, missing, conditional, top window, overlapping block, no window data, audio and local times")
+        var profile = CapturePlan()
+        profile.blocked = "Private Example"
+        profile.hours = true
+        profile.audio = true
+        profile.audioSource = .both
+        let archive = try RuleBackup(profile).data()
+        var restored = try RuleBackup.restore(archive)
+        precondition(restored.blocked == profile.blocked && restored.hours && !restored.sound)
+        restored.blocked = ""
+        restored.hours = false
+        precondition(!restored.sound && !restored.audio)
+        precondition((try? RuleBackup.restore(Data(repeating:0,count:65537))) == nil)
+        precondition((try? RuleBackup.restore(Data("{}".utf8))) == nil)
+        profile.hours = false
+        profile.start = -1
+        let invalidArchive = try RuleBackup(profile).data()
+        precondition((try? RuleBackup.restore(invalidArchive)) == nil)
+        print("PASS rule backup, guarded audio reset, invalid times, oversize and malformed data")
         let folder = try HistoryStorage.current()
         guard HistoryStorage.overridden,folder.lastPathComponent.hasPrefix("RewindRedoRules-") else {
             throw ClientError(message:"Set SCREENPIPEOS_DATA_DIR to a temporary RewindRedoRules- store")

@@ -3,12 +3,25 @@
 set -euo pipefail
 ROOT=${0:A:h:h:h}
 SRC="$ROOT/screenpipeos/dist/RewindRedo.app"
-BASE="$HOME/Applications"
+# Refuse redirected HOME, root, system-wide or custom installation targets.
+[[ $EUID != 0 && $UID == $EUID && $# -le 1 ]] || exit 1
+case "${1:-}" in ""|--check-only|--destination) ;; *) echo "No custom destinations supported." >&2; exit 1 ;; esac
+ACCOUNT_HOME=$(/usr/bin/python3 -I -c 'import os,pwd;print(pwd.getpwuid(os.getuid()).pw_dir)')
+[[ "$ACCOUNT_HOME" == /* && "$ACCOUNT_HOME" != / && "$HOME" == "$ACCOUNT_HOME" && -O "$HOME" ]] || exit 1
+BASE="$ACCOUNT_HOME/Applications"
 DEST="$BASE/RewindRedoDev.app"
 ID=com.13to5.RewindRedo.dev
-[[ $EUID != 0 && ! -L "$BASE" && ! -L "$DEST" ]] || exit 1
-mkdir -p "$BASE"
-[[ -O "$BASE" ]] || exit 1
+check_home() {
+    [[ ! -L "$BASE" && ! -L "$DEST" && ! -L "$HOME/.Trash" &&
+       "${BASE:A}" == "${ACCOUNT_HOME:A}/Applications" &&
+       "${DEST:A}" == "${ACCOUNT_HOME:A}/Applications/RewindRedoDev.app" ]] || exit 1
+}
+check_home
+if [[ "${1:-}" == --destination ]]; then print -r -- "$DEST"; exit 0; fi
+if [[ "${1:-}" != --check-only ]]; then
+    mkdir -p "$BASE"
+    [[ -O "$BASE" ]] || exit 1
+fi
 verify_id() {
     [[ "$(plutil -extract CFBundleIdentifier raw "$1/Contents/Info.plist")" == "$2" ]] || exit 1
     codesign --verify --deep --strict "$1"
@@ -22,7 +35,12 @@ check_idle() {
 verify_id "$SRC" com.13to5.RewindRedo
 if [[ -e "$DEST" ]]; then verify_id "$DEST" "$ID"; fi
 check_idle
-STAGE=$(mktemp -d "$BASE/.rrdev-XXXXXXXX")
+if [[ "${1:-}" == --check-only ]]; then
+    STAGE=$(mktemp -d "$ROOT/screenpipeos/dist/check-XXXXXXXX")
+else
+    check_home
+    STAGE=$(mktemp -d "$BASE/.rrdev-XXXXXXXX")
+fi
 APP="$STAGE/RewindRedoDev.app"
 ditto "$SRC" "$APP"
 plutil -replace CFBundleIdentifier -string "$ID" "$APP/Contents/Info.plist"
@@ -36,6 +54,7 @@ if [[ "${1:-}" == "--check-only" ]]; then
     exit 0
 fi
 check_idle
+check_home
 if [[ -e "$DEST" ]]; then mv "$DEST" "$STAGE/previous.app"; fi
 if ! mv "$APP" "$DEST"; then
     if [[ -d "$STAGE/previous.app" ]]; then mv "$STAGE/previous.app" "$DEST"; fi

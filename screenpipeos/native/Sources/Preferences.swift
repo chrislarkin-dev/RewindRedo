@@ -243,6 +243,9 @@ struct CapturePreferences: View {
             }.disabled(locked || model.webActive || HistoryStorage.overridden)
             Text("Switching folders leaves old files in place. Stop the engine and browser companion first. An unavailable external drive never redirects capture to your internal disk.").foregroundStyle(.secondary)
             Divider()
+            RuleBackupControls(plan:$plan).disabled(locked)
+                .onChange(of:plan) { _, _ in didPreview=false; sample=nil }
+            Divider()
             Toggle("Open RewindRedo when I log in",isOn:Binding(get:{login},set:{ enabled in
                 Task { @MainActor in
                     do {

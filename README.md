@@ -20,7 +20,7 @@ The browser companion shares the same history. Both clients let you add individu
 
 ## Build on macOS
 
-**v2.2.0 · Build 9BB26EBE.014** · Apple Silicon · macOS 14 or later
+**v2.3.0 · Build 9BB26EC2.015** · Apple Silicon · macOS 14 or later
 
 This is a source build with an ad hoc signature. It requires Xcode Command Line Tools, Rust 1.93.1 via rustup, CMake, FFmpeg, and Node.js 22 or newer in `/opt/homebrew/bin` or `/usr/local/bin`. The first build and model downloads require internet access.
 
@@ -34,7 +34,7 @@ screenpipeos/scripts/build-swift.sh
 screenpipeos/scripts/package-mac.sh
 ```
 
-For a per-user development build run `screenpipeos/scripts/install-dev.sh` after building. It installs `~/Applications/RewindRedoDev.app` without administrator access. Quit Dev and stop its engine before updating. The disk image is for the standard edition. In Finder press Shift-Command-H and drag the app into the Applications folder in your home directory (create it if missing). Both use the same history location and ports, so run only one edition at a time. The app includes the engine, display rules, media tools and browser runtime. Choose **Start browser companion** and visit [127.0.0.1:3035](http://127.0.0.1:3035).
+To check the destination without installing, run `screenpipeos/scripts/install-dev.sh --destination`. For a per-user development build run `screenpipeos/scripts/install-dev.sh` after building. It installs `~/Applications/RewindRedoDev.app` without administrator access. Quit Dev and stop its engine before updating. The disk image is for the standard edition. In Finder press Shift-Command-H and drag the app into the Applications folder in your home directory (create it if missing). Both use the same history location and ports, so run only one edition at a time. The app includes the engine, display rules, media tools and browser runtime. Choose **Start browser companion** and visit [127.0.0.1:3035](http://127.0.0.1:3035).
 
 [Interactive offline guide](screenpipeos/docs/Guide.html) · [Distribution checklist](screenpipeos/docs/DISTRIBUTION.md) · [Roadmap through 3.0](screenpipeos/docs/ROADMAP.md)
 

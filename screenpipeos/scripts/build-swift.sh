@@ -16,7 +16,7 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$ROOT/screenpipeos/nat
 swiftc -parse-as-library -O -target arm64-apple-macosx14.0 -module-cache-path "$ROOT/screenpipeos/native/.build/ModuleCache" "$ROOT/screenpipeos/native/Sources/"*.swift -o "$APP/Contents/MacOS/RewindRedo"
 cat > "$APP/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict>
-<key>CFBundleExecutable</key><string>RewindRedo</string><key>CFBundleIdentifier</key><string>com.13to5.RewindRedo</string><key>CFBundleName</key><string>RewindRedo</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleShortVersionString</key><string>2.1.0</string><key>CFBundleVersion</key><string>13</string>
+<key>CFBundleExecutable</key><string>RewindRedo</string><key>CFBundleIdentifier</key><string>com.13to5.RewindRedo</string><key>CFBundleName</key><string>RewindRedo</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleShortVersionString</key><string>2.2.0</string><key>CFBundleVersion</key><string>14</string>
 <key>CFBundleIconFile</key><string>RewindRedo.icns</string>
 <key>NSMicrophoneUsageDescription</key><string>RewindRedo records audio for local transcripts when you choose Start recording.</string>
 <key>NSAudioCaptureUsageDescription</key><string>Include system audio in your local history while recording.</string>

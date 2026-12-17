@@ -512,6 +512,7 @@ struct RecordDetail: View {
                 }
                 if record.kind == "audio" && !review {
                     #if !GUEST_DEMO
+                    if let temporaryAudio, player != nil { ClipSoundCheck(url:temporaryAudio).id(temporaryAudio) }
                     Button("Match Zoom transcript…",systemImage:"person.2.wave.2"){zoomOpen=true}
                         .sheet(isPresented:$zoomOpen,onDismiss:{Task{await model.reload()}}){
                             ZoomReview(anchor:record,api:api,model:model)
@@ -722,7 +723,7 @@ struct HistoryWindow: View {
                     if !status.storage_available { Text("Capture drive unavailable. Reconnect it and restart the engine.").foregroundStyle(.red) }
                 }
                 HStack {
-                    Text("v2.1.0 · Build 9BB26EBC.013 · Times in \(TimeZone.current.identifier)").foregroundStyle(.tertiary)
+                    Text("v2.2.0 · Build 9BB26EBE.014 · Times in \(TimeZone.current.identifier)").foregroundStyle(.tertiary)
                     #if !GUEST_DEMO
                     Spacer()
                     if let path = model.process?.data_dir { Text(HistoryStorage.capacity(URL(fileURLWithPath:path))) }

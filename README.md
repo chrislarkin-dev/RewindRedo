@@ -20,7 +20,7 @@ The browser companion shares the same history. Both clients let you add individu
 
 ## Build on macOS
 
-**v2.1.0 · Build 9BB26EBC.013** · Apple Silicon · macOS 14 or later
+**v2.2.0 · Build 9BB26EBE.014** · Apple Silicon · macOS 14 or later
 
 This is a source build with an ad hoc signature. It requires Xcode Command Line Tools, Rust 1.93.1 via rustup, CMake, FFmpeg, and Node.js 22 or newer in `/opt/homebrew/bin` or `/usr/local/bin`. The first build and model downloads require internet access.
 
@@ -34,7 +34,7 @@ screenpipeos/scripts/build-swift.sh
 screenpipeos/scripts/package-mac.sh
 ```
 
-For a per-user development build run `screenpipeos/scripts/install-dev.sh` after building. It installs `~/Applications/RewindRedoDev.app` without administrator access. Quit Dev and stop its engine before updating. The disk image is for the standard edition. Both use the same history location and ports, so run only one edition at a time. The app includes the engine, display rules, media tools and browser runtime. Choose **Start browser companion** and visit [127.0.0.1:3035](http://127.0.0.1:3035).
+For a per-user development build run `screenpipeos/scripts/install-dev.sh` after building. It installs `~/Applications/RewindRedoDev.app` without administrator access. Quit Dev and stop its engine before updating. The disk image is for the standard edition. In Finder press Shift-Command-H and drag the app into the Applications folder in your home directory (create it if missing). Both use the same history location and ports, so run only one edition at a time. The app includes the engine, display rules, media tools and browser runtime. Choose **Start browser companion** and visit [127.0.0.1:3035](http://127.0.0.1:3035).
 
 [Interactive offline guide](screenpipeos/docs/Guide.html) · [Distribution checklist](screenpipeos/docs/DISTRIBUTION.md) · [Roadmap through 3.0](screenpipeos/docs/ROADMAP.md)
 
@@ -52,7 +52,7 @@ A 44-second v1.7 hardware check saved three files per direction and indexed 11 m
 
 Enable **Ask** in the Mac or browser search and try `source:playback "blue cover" yesterday`. Check the matching excerpt against its original record. See [automatic sync setup](screenpipeos/docs/SYNC.md) for planned Google Calendar and Zoom access.
 
-In Browse only, choose Meetings and import a Google Calendar ICS file, Google events JSON or Zoom recordings JSON. Select a local transcript in the event window to match a Zoom VTT. Review and confirm names per segment. A task draft can export an editable agent prompt. For a short recording, open an empty **Steps** draft → **Import screen recording**. A local MOV, MP4 or M4V up to five minutes long becomes a list of text observations with time offsets. Check each one against the movie. Replace sensitive values and correct missed actions before sharing. In **Steps**, replace a value such as “blue” with {{input}}. Select **Review playbook** and try “green”. Clear the test value to save the template as versioned JSON. Open it from an empty draft, edit one instruction and save the next revision to a new file. Review for sensitive information before sharing. Choose Checklist or Handoff to preview a plain text document in a selected folder. Existing files are protected. Connected accounts remain future work. See the [roadmap through v3.0](screenpipeos/docs/ROADMAP.md).
+In Browse only, choose Meetings and import a Google Calendar ICS file, Google events JSON or Zoom recordings JSON. Select a local transcript in the event window to match a Zoom VTT. Review and confirm names per segment. A task draft can export an editable agent prompt. For a short recording, open an empty **Steps** draft → **Import screen recording**. A local MOV, MP4 or M4V up to five minutes long becomes a list of text observations with time offsets. Check each one against the movie. Replace sensitive values and correct missed actions before sharing. In **Steps**, replace a value such as “blue” with {{input}}. Select **Review playbook** and try “green”. Clear the test value to save the template as versioned JSON. Open it from an empty draft, edit one instruction and save the next revision to a new file. Review for sensitive information before sharing. Choose Checklist or Handoff to preview a plain text document in a selected folder. Existing files are protected. In an audio result, choose **Check clip for speech or music** to run a local sound classifier on the entire audio file. Connected accounts remain future work. See the [roadmap through v3.0](screenpipeos/docs/ROADMAP.md).
 
 ## Source and license
 

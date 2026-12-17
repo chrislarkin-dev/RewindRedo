@@ -10,7 +10,16 @@ STAGE=$(mktemp -d /private/tmp/RewindRedo-package-XXXXXXXX)
 trap 'rm -rf "$STAGE"' EXIT
 mkdir "$STAGE/image"
 ditto "$APP" "$STAGE/image/RewindRedo.app"
-ln -s /Applications "$STAGE/image/Applications"
+# A disk image must be portable across accounts. Finder does not expand ~ in a symlink.
+cat > "$STAGE/image/Install in your home folder.txt" <<'INSTRUCTIONS'
+In Finder press Shift-Command-H to open your home folder.
+Create the Applications folder there if it is missing.
+Drag RewindRedo.app into that folder, then eject the disk image.
+Launch it from ~/Applications. No administrator access is needed.
+
+If you already use RewindRedoDev, update it with the per-user Dev installer
+from your source checkout instead of installing a second copy.
+INSTRUCTIONS
 cp "$APP/Contents/Resources/Guide.html" "$STAGE/image/Guide.html"
 hdiutil create -quiet -format UDZO -volname RewindRedo -srcfolder "$STAGE/image" "$STAGE/local.dmg"
 hdiutil verify -quiet "$STAGE/local.dmg"

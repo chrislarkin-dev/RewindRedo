@@ -1,12 +1,12 @@
 # RewindRedo release checklist
 
-v2.5.0 · Build 9BB26EC6.017
+v2.6.0 · Build 9BB26EC8.018
 
 **Local testing only.** This ad hoc signed Apple Silicon build contains the engine, browser companion, Node, a Swift display policy library and media tools. It has no distribution signature or notarization. The [offline guide](Guide.html) explains setup and privacy. No purchase or checkout is required to test it locally.
 
 ## Start with a direct Mac download
 
-[Apple supports selling from your own website](https://developer.apple.com/macos/distribution/). You choose the price, handle payments, receipts, applicable taxes, refunds and support, or engage a merchant of record. A one-time purchase for a tested installer, signed updates and support is one option. Keep license terms consistent with recipients’ rights to the included code. A free download carries the same redistribution review.
+[Apple supports selling from your own website](https://developer.apple.com/macos/distribution/). You choose the price, handle payments, receipts, applicable taxes, refunds and support, or engage a merchant of record. The personal app is intended to remain free forever. Optional organizational tools or support could be sold separately. The public MIT license already permits commercial use of the covered source. Keep license terms consistent with recipients’ rights to the included code. A free download carries the same redistribution review.
 
 1. Sign in to the intended Apple Developer Program team in Xcode. Under [Certificates, Identifiers & Profiles](https://developer.apple.com/help/account/identifiers/register-an-app-id/), check availability and register an explicit App ID matching `com.13to5.RewindRedo`. The plist alone does not register it.
 2. The Account Holder can [create a Developer ID Application certificate](https://developer.apple.com/help/account/certificates/create-developer-id-certificates/) using Xcode's certificate manager or a certificate signing request from Keychain Access. Install it on the Mac holding the matching private key. Confirm with `security find-identity -v -p codesigning`. Keep credentials and keys local. An Apple Development certificate is for development. Developer ID Installer is for a signed installer package if one is later added.

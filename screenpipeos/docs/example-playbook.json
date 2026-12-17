@@ -1,0 +1,10 @@
+{
+  "format": 1,
+  "revision": 1,
+  "title": "Review the {{input}} cover",
+  "steps": [
+    {"source": "audio:91001", "instruction": "Check the fictional approval note for the {{input}} cover."},
+    {"source": "screen:91002", "instruction": "Compare the {{input}} proof with the approved swatch."},
+    {"source": "screen:91003", "instruction": "List any differences and ask the reviewer before sharing."}
+  ]
+}

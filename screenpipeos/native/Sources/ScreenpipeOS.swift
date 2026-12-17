@@ -6,6 +6,8 @@ import SwiftUI
 import AppKit
 import AVKit
 
+let appBuildLabel = "v2.6.0 · Build 9BB26EC8.018"
+
 struct HistoryRecord: Codable, Identifiable, Hashable {
     let id: String
     let kind: String
@@ -723,7 +725,7 @@ struct HistoryWindow: View {
                     if !status.storage_available { Text("Capture drive unavailable. Reconnect it and restart the engine.").foregroundStyle(.red) }
                 }
                 HStack {
-                    Text("v2.5.0 · Build 9BB26EC6.017 · Times in \(TimeZone.current.identifier)").foregroundStyle(.tertiary)
+                    Text("\(appBuildLabel) · Times in \(TimeZone.current.identifier)").foregroundStyle(.tertiary)
                     #if !GUEST_DEMO
                     Spacer()
                     if let path = model.process?.data_dir { Text(HistoryStorage.capacity(URL(fileURLWithPath:path))) }

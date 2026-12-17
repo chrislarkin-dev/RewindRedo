@@ -10,6 +10,10 @@ https://github.com/user-attachments/assets/aa53c521-e526-4dd4-b0b2-e6bda99c6e1a
 
 [Find a moment](https://raw.githubusercontent.com/chrislarkin-dev/RewindRedo/main/screenpipeos/film/RewindRedo-Find.mp4) · [Reconstruct a task](https://raw.githubusercontent.com/chrislarkin-dev/RewindRedo/main/screenpipeos/film/RewindRedo-Redo.mp4) · [How we made the films](screenpipeos/film/README.md)
 
+**Our goal is to keep RewindRedo free forever for personal use.** The public code is available under the [MIT license](LICENSE.md), including for commercial use. We plan to fund development through optional business products and support. No purchase or account is required for local use.
+
+[Try a fictional playbook without recording](.github/CONTRIBUTING.md) · [Share feedback](https://github.com/chrislarkin-dev/RewindRedo/issues/new/choose) · [Contribute](.github/CONTRIBUTING.md#send-a-change)
+
 ## Try it
 
 1. **Rewind.** Search for a phrase such as `Glacier`. Filter by date, screen text, or transcript. Open the screenshot to check the exact color code.
@@ -20,7 +24,7 @@ The browser companion shares the same history. Both clients let you add individu
 
 ## Build on macOS
 
-**v2.5.0 · Build 9BB26EC6.017** · Apple Silicon · macOS 14 or later
+**v2.6.0 · Build 9BB26EC8.018** · Apple Silicon · macOS 14 or later
 
 This is a source build with an ad hoc signature. It requires Xcode Command Line Tools, Rust 1.93.1 via rustup, CMake, FFmpeg, and Node.js 22 or newer in `/opt/homebrew/bin` or `/usr/local/bin`. The first build and model downloads require internet access.
 
@@ -52,7 +56,7 @@ A 44-second v1.7 hardware check saved three files per direction and indexed 11 m
 
 Enable **Ask** in the Mac or browser search and try `source:playback "blue cover" yesterday`. Check the matching excerpt against its original record. See [automatic sync setup](screenpipeos/docs/SYNC.md) for planned Google Calendar and Zoom access.
 
-In Browse only, choose Meetings and import a Google Calendar ICS file, Google events JSON or Zoom recordings JSON. Link a calendar occurrence to a Zoom recording after checking its time, or unlink it. Links live only in this inbox session. Select a local transcript in the event window to match a Zoom VTT. Review and confirm names per segment. A task draft can export an editable agent prompt. For a short recording, open an empty **Steps** draft → **Import screen recording**. A local MOV, MP4 or M4V up to five minutes long becomes a list of text observations with time offsets. Check each one against the movie. Replace sensitive values and correct missed actions before sharing. In **Steps**, replace a value such as “blue” with {{input}}. Select **Review playbook** and try “green”. Clear the test value to save the template as versioned JSON. Open it from an empty draft, edit one instruction and save the next revision to a new file. Review for sensitive information before sharing. Choose Checklist or Handoff to preview a plain text document in a selected folder. Existing files are protected. In an audio result, choose **Check clip for speech or music** to run a local sound classifier on the entire audio file. Starting a new recording checks for 1 GB free and verifies the external mount. Connected accounts remain future work. See the [roadmap through v3.0](screenpipeos/docs/ROADMAP.md).
+In Browse only, choose Meetings and import a Google Calendar ICS file, Google events JSON or Zoom recordings JSON. Link a calendar occurrence to a Zoom recording after checking its time, or unlink it. Links live only in this inbox session. Select a local transcript in the event window to match a Zoom VTT. Review and confirm names per segment. A task draft can export an editable agent prompt. For a short recording, open an empty **Steps** draft → **Import screen recording**. A local MOV, MP4 or M4V up to five minutes long becomes a list of text observations with time offsets. Check each one against the movie. Replace sensitive values and correct missed actions before sharing. In **Steps**, replace a value such as “blue” with {{input}}. Select **Review playbook** and try “green”. Clear the test value to save the template as versioned JSON. Open it from an empty draft, edit one instruction and save the next revision to a new file. Review for sensitive information before sharing. Choose Checklist or Handoff to preview a plain text document in a selected folder. Existing files are protected. In an audio result, choose **Check clip for speech or music** to run a local sound classifier on the entire audio file. Starting a new recording checks for 1 GB free and verifies the external mount. Capture settings → Health → Check setup & review report gives you a local troubleshooting summary. Connected accounts remain future work. See the [roadmap through v3.0](screenpipeos/docs/ROADMAP.md).
 
 ## Source and license
 

@@ -1,8 +1,8 @@
 # RewindRedo through 3.0
 
-v1.8.0 · Build 9BB26EAB.010
+v2.6.0 · Build 9BB26EC8.018
 
-**Development status** — The v1.7 meeting inbox supports local file import and transcript review. A short live test indexed both audio directions. The v1.8 Ask feature retrieves local source excerpts and flags possible actions and decisions for review. It does not resolve contradictory statements. [Direct sync](SYNC.md) still needs client registrations, implementation and consent.
+**Development status** — Local search, manual meeting links, movie drafts, playbook revisions, document previews, sound classification, rule backups, drive checks and a private support report are available in source. The first-run [community example](../../.github/CONTRIBUTING.md) uses fictional data. [Direct sync](SYNC.md) needs client registrations, implementation and consent. Apple signing, redistribution review and clean-machine acceptance remain open.
 
 The product test for 2.0 is a single request. “Find the meeting where we approved the blue cover, show the evidence, and draft the process for doing it again.” By 3.0 another Mac owner should be able to do this without a terminal, a developer account or access to our checkout.
 
@@ -11,7 +11,7 @@ The product test for 2.0 is a single request. “Find the meeting where we appro
 - Build meeting recall, evidence-linked search and reusable workflows together for 2.0.
 - Integrate Google Calendar directly alongside Zoom. Keep local import available without an account.
 - Use an editable agent prompt first. Add local Shortcuts for repeatable, well-defined actions once a user has reviewed the workflow.
-- Target a polished, signed direct Mac download for 3.0. Pricing can wait. Keep App Store submission as a separate project.
+- Target a polished, signed direct Mac download for 3.0. Keep personal use free forever. Explore paid organizational tools and support while preserving MIT rights to the public code. Keep App Store submission as a separate project.
 
 ## Proposed sequence
 
@@ -19,7 +19,7 @@ These are working weeks for planning, subject to the checks below and provider r
 
 | When | Milestone | Working demo and release check |
 | --- | --- | --- |
-| Now | 1.6 · Audio review | Filter mic and playback, retry an unindexed MP4, compare a Zoom VTT, confirm or remove a name, export a reviewed prompt. Live indexing remains open. |
+| Now | 1.6 · Audio review | Filter mic and playback, retry an unindexed MP4, compare a Zoom VTT, confirm or remove a name, export a reviewed prompt. A brief test indexed both sources. Long sessions remain unverified. |
 | Week 1 | 1.6.1 · Capture confidence | Trace speech through detection, segmentation, transcription and database write. Test synthetic speech, silence, speaker echo and headphones, then a separately approved hardware run. Both sources must be searchable after restart. Unplug devices and verify a disabled source stays off. Test a T9 disconnect, pause, display changes and migration from a synthetic 1.5 store. |
 | Week 1–2 | 1.7 · Meeting inbox | Pair Google Calendar occurrences with Zoom recordings and nearby captures. Show match evidence, attendee list separately from speakers, time conflicts and missing permissions. Confirm, unlink, reconnect and delete imported metadata. Ship a fixture demo before connecting accounts. |
 | Week 2 | 1.8 · Ask your history | Search by person, date, topic, source and app. Start with local retrieval. Every proposed answer, decision, action, owner and due date links to a replayable moment or says unknown. Evaluate with known answers, conflicting dates and absent evidence. |
@@ -46,4 +46,4 @@ Match on meeting ID plus event occurrence and time overlap. A recurring join URL
 1. After 1.7, pick ten real questions that would justify using RewindRedo every day. Use fictional equivalents for regression tests.
 2. After 1.8, choose the first recorded workflow to teach and decide whether local-only inference meets the accuracy target.
 3. After 2.0, select the first approved Shortcut and decide which features need to work without internet. Keep cross-meeting voice enrollment and online song matching optional and separately reviewed.
-4. After beta, decide free versus paid distribution and what support and update commitments are sustainable.
+4. After beta, identify which business needs justify a separate license or service, such as managed deployment or administrative controls. Keep personal use free.

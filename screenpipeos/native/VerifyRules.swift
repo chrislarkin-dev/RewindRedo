@@ -55,6 +55,9 @@ import AppKit
         workflow.title = "Prepare {{input}} cover"
         workflow.steps[0].instruction = "Check approval for {{input}} cover with robin@example.test"
         workflow.steps[1].instruction = "Review the proof"
+        let example = try Playbook.read(URL(fileURLWithPath:"screenpipeos/docs/example-playbook.json"))
+        precondition(example.preview(input:"green").contains("green cover") && example.steps.count == 3)
+        print("PASS fictional first-run playbook imports and previews offline")
         let original = Playbook(workflow)
         let bytes = try original.encoded()
         let raw = String(decoding:bytes,as:UTF8.self)
@@ -106,6 +109,18 @@ import AppKit
         func pipeline(_ values:[String:Int]) throws -> AudioPipeline {
             try JSONDecoder().decode(AudioPipeline.self,from:JSONEncoder().encode(values))
         }
+        var sensitive = CapturePlan()
+        sensitive.blocked = "Confidential App"
+        let fake = ProcessStatus(running:true,managed:true,mode:"record",data_dir:"Confidential Folder",pid:123)
+        let state = EngineStatus(sources:["mic":SourceHealth(enabled:true,devices:1,last_transcript:"Confidential date")],
+            data_dir:"Confidential Path",storage_available:true,
+            health:Health(audio_pipeline:try pipeline(["db_inserted":4]),status:"Confidential status",frame_status:"",audio_status:"",
+                          message:"Confidential transcript",verbose_instructions:"Confidential error",ui_recorder:nil),retention:nil)
+        let report = SupportReport(process:fake,status:state,plan:sensitive,screenAllowed:false,micAllowed:false,driveAvailable:false,version:appBuildLabel)
+        precondition(report.text.contains("Indexed segments · 4") && report.text.contains("Recording mode"))
+        precondition(!report.text.contains("Confidential") && !report.checks.joined().contains("Confidential"))
+        precondition(report.checks.contains { $0.contains("Reconnect") } && report.checks.contains { $0.contains("Privacy") })
+        print("PASS support report excludes paths, app names, timestamps and freeform engine data")
         let stalled=try pipeline(["vad_passed":1])
         let indexed=try pipeline(["db_inserted":2])
         let failed=try pipeline(["process_errors":1])

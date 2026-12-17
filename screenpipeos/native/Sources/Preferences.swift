@@ -111,6 +111,7 @@ struct CapturePreferences: View {
     @State private var tab = 0
     @State private var login = SMAppService.mainApp.status == .enabled
     @State private var loginNote = ""
+    @State private var reviewingSupport = false
     @State private var free = ""
     private var locked: Bool { model.process?.running == true || model.busy || model.resumeAt != nil || model.external }
     private var names: [String] { Array(Set((sample ?? []).map(\.owner))).sorted() }
@@ -287,7 +288,16 @@ struct CapturePreferences: View {
             if model.process?.mode=="browse",let api=model.api {
                 MissingAudio(model:model,api:api)
             } else { Text("To retry missing transcripts, switch to Browse only.").font(.caption) }
-            Button("Refresh status"){free=HistoryStorage.capacity(folder);Task{await model.update()}}
+            HStack {
+                Button("Refresh status"){free=HistoryStorage.capacity(folder);Task{await model.update()}}
+                Button("Check setup & review report…"){reviewingSupport = true}
+                    .sheet(isPresented:$reviewingSupport) {
+                        SupportReview(report:SupportReport(process:model.process,status:model.status,plan:model.plan,
+                            screenAllowed:CGPreflightScreenCaptureAccess(),micAllowed:mic == .authorized,
+                            driveAvailable:(try? HistoryStorage.current().resourceValues(forKeys:[.isDirectoryKey]).isDirectory) == true,
+                            version:appBuildLabel))
+                    }
+            }
         }
     }
     var body: some View {

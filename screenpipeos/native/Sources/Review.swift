@@ -110,6 +110,7 @@ struct TaskEditor: View {
             Text("Edit the suggested steps in time order. Check each source before using it. Nothing runs automatically.")
             if !model.draft.scope.isEmpty { Text(model.draft.scope).font(.caption) }
             TextField("Task name", text: $model.draft.title).textFieldStyle(.roundedBorder)
+            if model.draft.steps.isEmpty { MovieImport(model:model) }
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     ForEach($model.draft.steps) { $step in
@@ -153,7 +154,7 @@ struct TaskEditor: View {
         }
         .sheet(item: $model.inspect) { record in
             VStack {
-                if let api = model.api { RecordDetail(record: record, api: api, model: model, review: true) }
+                if record.kind != "movie", let api = model.api { RecordDetail(record: record, api: api, model: model, review: true) }
                 else { ScrollView { Text(record.evidence).textSelection(.enabled) } }
                 Button("Back to steps") { model.inspect = nil }.keyboardShortcut(.cancelAction)
             }.padding().frame(width: 720, height: 560)

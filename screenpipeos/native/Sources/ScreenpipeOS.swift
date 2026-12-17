@@ -586,7 +586,6 @@ struct HistoryWindow: View {
                 Button("Guide",systemImage:"book") { model.guideOpen=true }
                 #endif
                 Button("Steps (\(model.draft.steps.count))") { model.editing = true }
-                    .disabled(model.draft.steps.isEmpty && model.draft.title.isEmpty)
                     .keyboardShortcut("d", modifiers: [.command,.shift])
                 Spacer()
                 TextField(model.ask ? "What did Robin say about pricing?" : "Search screen text and transcripts", text: $model.query)
@@ -723,7 +722,7 @@ struct HistoryWindow: View {
                     if !status.storage_available { Text("Capture drive unavailable. Reconnect it and restart the engine.").foregroundStyle(.red) }
                 }
                 HStack {
-                    Text("v1.8.0 · Build 9BB26EAB.010 · Times in \(TimeZone.current.identifier)").foregroundStyle(.tertiary)
+                    Text("v1.9.0 · Build 9BB26EB6.011 · Times in \(TimeZone.current.identifier)").foregroundStyle(.tertiary)
                     #if !GUEST_DEMO
                     Spacer()
                     if let path = model.process?.data_dir { Text(HistoryStorage.capacity(URL(fileURLWithPath:path))) }

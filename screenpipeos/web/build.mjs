@@ -4,4 +4,4 @@ const root = new URL('./',import.meta.url);
 await mkdir(new URL('dist/',root),{recursive:true});
 for(const name of ['index.html','app.js','style.css','features.js'])await copyFile(new URL(`public/${name}`,root),new URL(`dist/${name}`,root));
 await copyFile(new URL('../../LICENSE.md',root),new URL('dist/LICENSE.md',root));
-console.log(`Built v1.8.0 · Build 9BB26EAB.010 at ${fileURLToPath(new URL('dist/',root))}`);
+console.log(`Built v1.9.0 · Build 9BB26EB6.011 at ${fileURLToPath(new URL('dist/',root))}`);

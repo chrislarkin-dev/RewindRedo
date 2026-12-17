@@ -43,3 +43,21 @@ assert.equal(test('POST','/api/history/audio-policy').status,403);
 assert.equal(test('POST','/api/history/audio-policy',{...labelHeaders,origin:'https://evil.test'}).status,403);
 assert.ok(test('POST','/api/history/audio-policy?enabled=true',labelHeaders).error);
 console.log('PASS optional audio policy: explicit same-origin change, no query mutation');
+
+const {checkVolume,recordingCapacity}=await import('../storage.mjs');
+const dir=dev=>({dev,isDirectory:()=>true});
+const parent=()=>dir(1);
+const volume='/Volumes/Fixture/RewindHistory';
+checkVolume(volume,parent,()=>dir(2));
+checkVolume('/tmp/history',()=>assert.fail());
+assert.throws(()=>checkVolume(volume,parent,()=>dir(1)),/Reconnect/);
+assert.throws(()=>checkVolume(volume,parent,()=>{throw Error();}),/Reconnect/);
+assert.throws(()=>checkVolume(volume,parent,p=>p===volume?dir(3):dir(2)),/Reconnect/);
+assert.throws(()=>checkVolume(volume,parent,()=>({isDirectory:()=>false})),/Reconnect/);
+checkVolume(volume,parent,p=>{
+  if(p===volume)throw Object.assign(Error(),{code:'ENOENT'});
+  return dir(2);
+});
+assert.equal(recordingCapacity({bavail:1e6,bsize:1000}),1e9);
+for(const bavail of [0,-1,999999,NaN])assert.throws(()=>recordingCapacity({bavail,bsize:1000}),/1 GB/);
+console.log('PASS unmounted folder, volume crossing, missing directory, symlink and low-space checks');

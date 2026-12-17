@@ -1,4 +1,5 @@
 // Local process lifecycle only. Never accepts an executable, path, port or shell command from HTTP.
+import {checkVolume,recordingCapacity} from './storage.mjs';
 import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import { readFile, writeFile, mkdir, open, unlink, access, statfs } from 'node:fs/promises';
@@ -23,7 +24,7 @@ export function createEngineControl({repo, dataDir, port, enabled=true, capture=
     }catch{return {running:false,managed:false};}
   }
   async function writableStorage(){
-    if(dataDir.startsWith('/Volumes/'))await access('/'+dataDir.split('/').slice(1,3).join('/'));
+    checkVolume(dataDir);
     await mkdir(dataDir,{recursive:true,mode:0o700});
   }
   async function portBusy(){return new Promise(resolveBusy=>{
@@ -56,6 +57,7 @@ export function createEngineControl({repo, dataDir, port, enabled=true, capture=
       if(await portBusy())throw new Error('Engine port is already in use. No second engine was started.');
       await access(binary);
       if (!browse) {
+        recordingCapacity(await statfs(dataDir));
         const rules=resolve(dataDir,'rewindredo-rules.json');
         try { await access(rules); } catch {
           throw Error('Open Capture settings in RewindRedo and save your rules before recording.');
@@ -66,6 +68,7 @@ export function createEngineControl({repo, dataDir, port, enabled=true, capture=
       const log=await open(resolve(dataDir,'logs/engine-launch.log'),'a',0o600);
       let child;
       try{
+        checkVolume(dataDir);
         child=spawn(binary,['record','--data-dir',dataDir,'--port',String(port),'--disable-telemetry','--audio-transcription-engine','whisper-tiny','--transcription-mode','realtime','--disable-keyboard-capture','--disable-clipboard-capture',...(browse?['--browse-only']:[])],{
           detached:true,stdio:['ignore',log.fd,log.fd],env:{...process.env,REWINDREDO_REQUIRE_RULES:'1',SCREENPIPE_DATA_DIR:dataDir,RUST_LOG:'error',SCREENPIPE_LOG:'error',SCREENPIPE_NO_REMINDERS:'1',SCREENPIPE_NO_UPDATE_CHECK:'1'}
         });
@@ -78,7 +81,7 @@ export function createEngineControl({repo, dataDir, port, enabled=true, capture=
     }finally{await lock.close();await unlink(lockFile).catch(()=>{});}
   }
   async function storage(){
-    if(dataDir.startsWith('/Volumes/'))await access('/'+dataDir.split('/').slice(1,3).join('/'));
+    checkVolume(dataDir);
     const fs=await statfs(dataDir);return {free_bytes:fs.bavail*fs.bsize,total_bytes:fs.blocks*fs.bsize,checked_at:new Date().toISOString(),data_dir:dataDir};
   }
   return {status,action,storage};

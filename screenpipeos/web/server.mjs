@@ -1,5 +1,4 @@
-import {existsSync} from 'node:fs';
-import {storagePath} from './storage.mjs';
+import {storagePath,checkVolume} from './storage.mjs';
 import http from 'node:http';
 import { createEngineControl } from './engine-control.mjs';
 import { classifyRequest, securityHeaders } from './access.mjs';
@@ -20,8 +19,8 @@ const control=createEngineControl({repo,dataDir,port:Number(origin.port||80),ena
 let token = process.env.SCREENPIPEOS_API_KEY || '';
 function refreshToken() {
 if (!token) {
-  if(dataDir.startsWith('/Volumes/')&&!existsSync('/Volumes/'+dataDir.split('/')[2]))return;
   try {
+    checkVolume(dataDir);
     token = execFileSync(resolve(repo,'target/debug/screenpipe'), ['auth','token'], {encoding:'utf8', timeout:10000, stdio:['ignore','pipe','ignore'], env:{...process.env, SCREENPIPE_DATA_DIR:dataDir}}).trim();
   } catch { console.error('Engine credential unavailable. Start the engine, then restart this web server.'); }
 }

@@ -36,6 +36,28 @@ import AppKit
         let failed=try pipeline(["process_errors":1])
         precondition(stalled.diagnostic?.contains("Speech detected")==true && indexed.diagnostic==nil && failed.diagnostic?.contains("errors")==true)
         print("PASS waiting, indexed and failed pipeline states")
+        let calendar="""
+        BEGIN:VCALENDAR
+        BEGIN:VEVENT
+        UID:review
+        SUMMARY:Design review
+        DTSTART;TZID=America/Chicago:20261216T090000
+        DTEND;TZID=America/Chicago:20261216T100000
+        LOCATION:https://us02web.zoom.us/j/12345
+         67890?pwd=ignored
+        END:VEVENT
+        END:VCALENDAR
+        """
+        let meetings=Meeting.calendar(calendar)
+        precondition(meetings.count==1 && meetings[0].zoom=="1234567890")
+        precondition(Meeting.calendar(calendar.replacingOccurrences(of:"UID:",with:"STATUS:CANCELLED\nUID:")).isEmpty)
+        precondition(Meeting.calendar(calendar.replacingOccurrences(of:"UID:",with:"RRULE:FREQ=WEEKLY\nUID:")).isEmpty)
+        let google=try Meeting.json(Data(#"{"items":[{"id":"one","start":{"dateTime":"2026-12-16T09:00:00-06:00"},"end":{"dateTime":"2026-12-16T10:00:00-06:00"},"conferenceData":{"entryPoints":[{"uri":"https://zoom.us/j/1234567890"}]}}]}"#.utf8))
+        let zoom=try Meeting.json(Data(#"{"meetings":[{"id":1234567890,"start_time":"2026-12-16T15:05:00Z","duration":35},{"id":1234567890,"start_time":"2026-12-17T15:05:00Z","duration":35}]}"#.utf8))
+        precondition(google.first?.start==meetings.first?.start)
+        precondition(meetings[0].candidates(in:zoom).count==1 && google[0].candidates(in:zoom).count==1)
+        precondition(Meeting.number("https://fakezoom.us/j/1234567890")==nil)
+        print("PASS ICS, folded URL, time zones, Google events, recurring Zoom ID, cancelled and recurring exclusions")
         let left = CGRect(x:-1000,y:0,width:1000,height:900)
         let right = CGRect(x:0,y:0,width:1000,height:900)
         let notes = WindowSample(owner:"Notes",bounds:left,top:true)

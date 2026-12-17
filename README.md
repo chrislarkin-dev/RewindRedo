@@ -20,7 +20,7 @@ The browser companion shares the same history. Both clients let you add individu
 
 ## Build on macOS
 
-**v1.6.1 · Build 9BB26E9B.008** · Apple Silicon · macOS 14 or later
+**v1.7.0 · Build 9BB26E9E.009** · Apple Silicon · macOS 14 or later
 
 This is a source build with an ad hoc signature. It requires Xcode Command Line Tools, Rust 1.93.1 via rustup, CMake, FFmpeg, and Node.js 22 or newer in `/opt/homebrew/bin` or `/usr/local/bin`. The first build and model downloads require internet access.
 
@@ -34,7 +34,7 @@ screenpipeos/scripts/build-swift.sh
 screenpipeos/scripts/package-mac.sh
 ```
 
-For local testing, drag RewindRedo from the disk image in `screenpipeos/dist` into Applications. The app includes the engine, display rules, media tools and browser runtime. Choose **Start browser companion** and visit [127.0.0.1:3035](http://127.0.0.1:3035).
+For a per-user development build run `screenpipeos/scripts/install-dev.sh` after building. It installs `~/Applications/RewindRedoDev.app` without administrator access. Quit Dev and stop its engine before updating. The disk image is for the standard edition. Both use the same history location and ports, so run only one edition at a time. The app includes the engine, display rules, media tools and browser runtime. Choose **Start browser companion** and visit [127.0.0.1:3035](http://127.0.0.1:3035).
 
 [Interactive offline guide](screenpipeos/docs/Guide.html) · [Distribution checklist](screenpipeos/docs/DISTRIBUTION.md) · [Roadmap through 3.0](screenpipeos/docs/ROADMAP.md)
 
@@ -50,7 +50,7 @@ For local testing, drag RewindRedo from the disk image in `screenpipeos/dist` in
 
 The hardware check saved microphone and playback files but no live transcript rows. The installed build transcribed synthetic speech and recovered a saved MP4 into searchable history. To retry a clip use Browse only → Capture settings → Health. Live indexing after the speech detector change needs another controlled test.
 
-Choose a transcript in the Mac app to match a Zoom VTT. Review and confirm names per segment. A task draft can export an editable agent prompt. Movie import, automated execution and connected accounts are future work. See the [roadmap through v3.0](screenpipeos/docs/ROADMAP.md).
+In Browse only, choose Meetings and import a Google Calendar ICS file, Google events JSON or Zoom recordings JSON. Select a local transcript in the event window to match a Zoom VTT. Review and confirm names per segment. A task draft can export an editable agent prompt. Movie import, automated execution and connected accounts are future work. See the [roadmap through v3.0](screenpipeos/docs/ROADMAP.md).
 
 ## Source and license
 

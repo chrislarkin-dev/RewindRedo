@@ -1,6 +1,8 @@
 # RewindRedo through 3.0
 
-v1.6.0 · Build 9BB26E53.007
+v1.7.0 · Build 9BB26E9E.009
+
+**Development status** — 1.6.1 passed synthetic speech indexing for mic and playback. Physical capture and reconnect tests remain open. The 1.7.0 local meeting inbox supports file import and time-bounded transcript review. Live sync still requires project-owned OAuth registrations and an approved connection. The next integration checkpoint is provider authentication, incremental sync and revocation.
 
 The product test for 2.0 is a single request. “Find the meeting where we approved the blue cover, show the evidence, and draft the process for doing it again.” By 3.0 another Mac owner should be able to do this without a terminal, a developer account or access to our checkout.
 

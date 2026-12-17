@@ -527,6 +527,7 @@ struct HistoryWindow: View {
     @FocusState private var searchFocused: Bool
     @State private var exploring = false
     @State private var confirmCapture = false
+    @State private var meetingsOpen=false
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 14) {
@@ -534,6 +535,8 @@ struct HistoryWindow: View {
                 Text("RewindRedo").font(.title2.bold())
                 #if !GUEST_DEMO
                 Button("Capture settings",systemImage:"slider.horizontal.3") { model.settingsOpen=true }.keyboardShortcut(",")
+                Button("Meetings",systemImage:"calendar"){meetingsOpen=true}.disabled(model.api==nil)
+                    .sheet(isPresented:$meetingsOpen){MeetingInbox(model:model)}
                 Button("Guide",systemImage:"book") { model.guideOpen=true }
                 #endif
                 Button("Steps (\(model.draft.steps.count))") { model.editing = true }
@@ -662,7 +665,7 @@ struct HistoryWindow: View {
                     if !status.storage_available { Text("Capture drive unavailable. Reconnect it and restart the engine.").foregroundStyle(.red) }
                 }
                 HStack {
-                    Text("v1.6.1 · Build 9BB26E9B.008 · Times in \(TimeZone.current.identifier)").foregroundStyle(.tertiary)
+                    Text("v1.7.0 · Build 9BB26E9E.009 · Times in \(TimeZone.current.identifier)").foregroundStyle(.tertiary)
                     #if !GUEST_DEMO
                     Spacer()
                     if let path = model.process?.data_dir { Text(HistoryStorage.capacity(URL(fileURLWithPath:path))) }

@@ -44,6 +44,9 @@
 <li><strong>Replay.</strong> Check the audio before labeling a detected speaker group. Find speaker searches that group across history. Save an empty label to remove the name.</li>
 <li><strong>Redo.</strong> Choose the task’s last moment and select Draft the preceding 10 minutes. This includes up to 100 nearby results across filters. Remove irrelevant steps, inspect each source and save the text. Drafts live in memory. They never run actions.</li></ol>
 <p class="fine" style="margin-top:18px"><strong>Browser companion.</strong> Choose Start browser companion, then enter <code>http://127.0.0.1:3035</code> in a browser on this Mac. Search with <kbd>⌘ K</kbd> and add steps manually. The bundled companion closes when you quit the app. It uses the same engine and saved rules.</p></section>
+<section id="meetings"><h2>Meeting inbox</h2>
+<p>Choose Browse only, then Meetings. Import a Google Calendar .ics file or a Google events list in JSON. You can also import a Zoom recordings list in JSON. No provider is contacted. Calendar lists are discarded when you close the inbox. Select a timed event to see the first 100 local transcript segments in its time range. A matching Zoom number and overlapping time suggest the same meeting. Neither proves who attended.</p>
+<p>Click a segment to compare a local Zoom .vtt file. Suggestions stay inside the selected time window. The importer skips all-day events, cancelled events, floating times and unexpanded recurring calendar rules. Use individual occurrences for repeating meetings. Clear the list before importing a replacement export.</p></section>
 <section id="audio"><h2>Review audio and Zoom meetings</h2>
 <p>Filter by Microphone or Mac playback. A microphone can hear your speakers. Mac playback can include meetings, podcasts and music. These labels describe the device. They cannot identify a person or a song.</p>
 <ol><li>Choose a transcript segment in the meeting. Select <strong>Match Zoom transcript…</strong> and choose the corresponding Zoom WebVTT file (UTF-8, up to 2 MB, 5,000 cues and three hours).</li>
@@ -62,7 +65,7 @@
 <dl><dt>Direct download</dt><dd>Register the explicit ID under Certificates, Identifiers &amp; Profiles. The Account Holder can create a Developer ID Application certificate. Sign the helpers and app with hardened runtime and appropriate entitlements, notarize the disk image, staple the ticket and test on a clean Mac.</dd>
 <dt>Mac App Store</dt><dd>Plan for App Sandbox, Apple Distribution signing, permission prompts, a continuous recording indicator and review in App Store Connect. For sales, complete the Paid Apps Agreement, tax and banking steps.</dd>
 <dt>Third-party components</dt><dd>Check licenses even when the price is zero. This build excludes the optional OPF and Tinfoil text filters. It still includes a GPL build of FFmpeg. Review source, notices, models and codecs before sharing a binary. Display rules do not redact text.</dd></dl></section>
-</main><footer>RewindRedo &nbsp;·&nbsp; v1.6.1 · Build 9BB26E9B.008 &nbsp;·&nbsp; Offline user guide</footer>
+</main><footer>RewindRedo &nbsp;·&nbsp; v1.7.0 · Build 9BB26E9E.009 &nbsp;·&nbsp; Offline user guide</footer>
 <script>
 let mode='matching';
 const methods=[...document.querySelectorAll('[data-mode]')],move=document.getElementById('mail'),outside=document.getElementById('outside');

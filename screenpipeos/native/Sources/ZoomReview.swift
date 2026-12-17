@@ -95,7 +95,7 @@ extension EngineAPI {
             throw ClientError(message:"Segment unavailable or changed. Refresh history and retry.")
         }
     }
-    func suggestions(_ url:URL, near:Date) async throws -> [ZoomSuggestion] {
+    func suggestions(_ url:URL, near:Date, window:DateInterval?) async throws -> [ZoomSuggestion] {
         let access=url.startAccessingSecurityScopedResource()
         defer { if access { url.stopAccessingSecurityScopedResource() } }
         guard url.pathExtension.lowercased()=="vtt",let size=try url.resourceValues(forKeys:[.fileSizeKey]).fileSize,size<=2_000_000 else {
@@ -105,8 +105,8 @@ extension EngineAPI {
         guard let duration=cues.last?.end,cues.count<=5000 else { throw ClientError(message:"Use a timestamped Zoom VTT with up to 5,000 cues.") }
         let fmt=ISO8601DateFormatter()
         var query=[URLQueryItem(name:"kind",value:"audio"),.init(name:"ascending",value:"true"),.init(name:"limit",value:"100"),
-                   .init(name:"start",value:fmt.string(from:near.addingTimeInterval(-duration-60))),
-                   .init(name:"end",value:fmt.string(from:near.addingTimeInterval(duration+60)))]
+                   .init(name:"start",value:fmt.string(from:window?.start ?? near.addingTimeInterval(-duration-60))),
+                   .init(name:"end",value:fmt.string(from:window?.end ?? near.addingTimeInterval(duration+60)))]
         var records=[HistoryRecord]()
         while true {
             try Task.checkCancellation()
@@ -125,6 +125,7 @@ struct ZoomReview: View {
     let anchor:HistoryRecord
     let api:EngineAPI
     @ObservedObject var model:HistoryModel
+    var window:DateInterval? = nil
     @Environment(\.dismiss) var dismiss
     @State private var importing=false
     @State private var busy=false
@@ -184,7 +185,7 @@ struct ZoomReview: View {
             Task {
                 defer {busy=false}
                 do {
-                    results=try await api.suggestions(url,near:anchor.date)
+                    results=try await api.suggestions(url,near:anchor.date,window:window)
                     for item in results {saved[item.id]=item.record.zoom_label}
                     selected=results.first?.id
                     message=results.isEmpty ? "No reliable alignment. Check meeting, speaker names and local transcripts." : "\(results.count) possible matches. Listen before confirming. A suggestion can be wrong."

@@ -107,7 +107,7 @@ pub async fn status(State(state): State<Arc<AppState>>) -> Json<Value> {
     }
     let available = crate::storage::validate_capture_directory(&state.screenpipe_dir).is_ok();
     Json(
-        json!({"version":"1.9.0", "build":"9BB26EB6.011", "data_dir":state.screenpipe_dir,
+        json!({"version":"2.0.0", "build":"9BB26EBA.012", "data_dir":state.screenpipe_dir,
         "sources":sources,"storage_available": available, "health": health, "retention":retention}),
     )
 }

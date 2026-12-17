@@ -51,6 +51,30 @@ import AppKit
         precondition(prompt.contains("Step 1 [audio:0]") && prompt.contains("Step 2 [audio:1]"))
         precondition(prompt.contains("Stop for approval") && !prompt.contains(lines[0]))
         print("PASS agent prompt ordering, editable observations, IDs and approval boundary")
+        var workflow = draft
+        workflow.title = "Prepare {{input}} cover"
+        workflow.steps[0].instruction = "Check approval for {{input}} cover with robin@example.test"
+        workflow.steps[1].instruction = "Review the proof"
+        let original = Playbook(workflow)
+        let bytes = try original.encoded()
+        let raw = String(decoding:bytes,as:UTF8.self)
+        precondition(!raw.contains("robin@example.test") && !raw.contains(lines[0]) && !raw.contains(lines[1]))
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at:file) }
+        try bytes.write(to:file,options:.withoutOverwriting)
+        let loaded = try Playbook.read(file)
+        precondition(loaded == original && loaded.revision == 1)
+        precondition(loaded.preview(input:"blue").contains("blue cover"))
+        precondition(loaded.preview(input:"green").contains("green cover"))
+        precondition(loaded.preview(input:"").contains("{{input}}"))
+        var next = loaded.draft
+        next.steps[1].instruction = "Verify final proof"
+        let revised = Playbook(next)
+        precondition(revised.revision == 2 && revised.steps[1].source == original.steps[1].source)
+        precondition(revised.steps[1] != original.steps[1])
+        next.steps.append(next.steps[0])
+        precondition((try? Playbook(next).encoded()) == nil)
+        print("PASS playbook save, reopen, two inputs, revision, privacy and invalid duplicate source")
         let cues=ZoomAlign.parse(vtt)
         precondition(ZoomAlign.match(cues,rows).count==3)
         precondition(ZoomAlign.match(cues,rows+[rows[1]]).isEmpty)

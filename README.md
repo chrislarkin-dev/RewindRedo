@@ -20,7 +20,7 @@ The browser companion shares the same history. Both clients let you add individu
 
 ## Build on macOS
 
-**v1.9.0 · Build 9BB26EB6.011** · Apple Silicon · macOS 14 or later
+**v2.0.0 · Build 9BB26EBA.012** · Apple Silicon · macOS 14 or later
 
 This is a source build with an ad hoc signature. It requires Xcode Command Line Tools, Rust 1.93.1 via rustup, CMake, FFmpeg, and Node.js 22 or newer in `/opt/homebrew/bin` or `/usr/local/bin`. The first build and model downloads require internet access.
 
@@ -52,7 +52,7 @@ A 44-second v1.7 hardware check saved three files per direction and indexed 11 m
 
 Enable **Ask** in the Mac or browser search and try `source:playback "blue cover" yesterday`. Check the matching excerpt against its original record. See [automatic sync setup](screenpipeos/docs/SYNC.md) for planned Google Calendar and Zoom access.
 
-In Browse only, choose Meetings and import a Google Calendar ICS file, Google events JSON or Zoom recordings JSON. Select a local transcript in the event window to match a Zoom VTT. Review and confirm names per segment. A task draft can export an editable agent prompt. For a short recording, open an empty **Steps** draft → **Import screen recording**. A local MOV, MP4 or M4V up to five minutes long becomes a list of text observations with time offsets. Check each one against the movie. Replace sensitive values and correct missed actions before sharing. Automated execution and connected accounts remain future work. See the [roadmap through v3.0](screenpipeos/docs/ROADMAP.md).
+In Browse only, choose Meetings and import a Google Calendar ICS file, Google events JSON or Zoom recordings JSON. Select a local transcript in the event window to match a Zoom VTT. Review and confirm names per segment. A task draft can export an editable agent prompt. For a short recording, open an empty **Steps** draft → **Import screen recording**. A local MOV, MP4 or M4V up to five minutes long becomes a list of text observations with time offsets. Check each one against the movie. Replace sensitive values and correct missed actions before sharing. In **Steps**, replace a value such as “blue” with {{input}}. Select **Review playbook** and try “green”. Clear the test value to save the template as versioned JSON. Open it from an empty draft, edit one instruction and save the next revision to a new file. Review for sensitive information before sharing. Automatic execution and connected accounts remain future work. See the [roadmap through v3.0](screenpipeos/docs/ROADMAP.md).
 
 ## Source and license
 

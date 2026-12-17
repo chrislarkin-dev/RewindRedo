@@ -42,6 +42,7 @@ struct DraftStep: Identifiable {
 }
 
 struct TaskDraft {
+    var revision = 0
     var title = ""
     var scope = ""
     var steps: [DraftStep] = []
@@ -110,6 +111,7 @@ struct TaskEditor: View {
             Text("Edit the suggested steps in time order. Check each source before using it. Nothing runs automatically.")
             if !model.draft.scope.isEmpty { Text(model.draft.scope).font(.caption) }
             TextField("Task name", text: $model.draft.title).textFieldStyle(.roundedBorder)
+            PlaybookControls(model:model)
             if model.draft.steps.isEmpty { MovieImport(model:model) }
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
@@ -128,7 +130,7 @@ struct TaskEditor: View {
                     }
                 }
             }
-            Text("Save before quitting. This draft lives in memory only.").foregroundStyle(.secondary)
+            Text("Save a revision before quitting. Unsaved changes live in memory only.").foregroundStyle(.secondary)
             HStack {
                 TextActions(text: model.draft.text, filename: "RewindRedo-steps").disabled(model.draft.steps.isEmpty)
                 Button("Agent prompt…"){preview=model.draft.agentBrief;brief=true}.disabled(model.draft.steps.isEmpty)
@@ -136,7 +138,7 @@ struct TaskEditor: View {
                 Spacer()
                 Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
             }
-        }.padding(24).frame(width: 780, height: 560)
+        }.padding(24).frame(width: 780, height: 620)
         .confirmationDialog("Discard all draft steps and edits?", isPresented: $confirmClear) {
             Button("Discard", role: .destructive) { model.draft = TaskDraft(); dismiss() }
         }
@@ -154,7 +156,7 @@ struct TaskEditor: View {
         }
         .sheet(item: $model.inspect) { record in
             VStack {
-                if record.kind != "movie", let api = model.api { RecordDetail(record: record, api: api, model: model, review: true) }
+                if !["movie","playbook"].contains(record.kind), let api = model.api { RecordDetail(record: record, api: api, model: model, review: true) }
                 else { ScrollView { Text(record.evidence).textSelection(.enabled) } }
                 Button("Back to steps") { model.inspect = nil }.keyboardShortcut(.cancelAction)
             }.padding().frame(width: 720, height: 560)

@@ -61,3 +61,11 @@ checkVolume(volume,parent,p=>{
 assert.equal(recordingCapacity({bavail:1e6,bsize:1000}),1e9);
 for(const bavail of [0,-1,999999,NaN])assert.throws(()=>recordingCapacity({bavail,bsize:1000}),/1 GB/);
 console.log('PASS unmounted folder, volume crossing, missing directory, symlink and low-space checks');
+
+const {resolveStartup}=await import('../storage.mjs');
+const disk='/Volumes/Fixture/RewindHistory', local='local';
+assert.equal(resolveStartup(disk,local,false,()=>{throw Object.assign(Error(),{code:'ENOENT'})}),local);
+assert.equal(resolveStartup(disk,local,false,path=>({isDirectory:()=>true,dev:path==='/Volumes'?1:2})),disk);
+assert.equal(resolveStartup(disk,local,true),local);
+assert.throws(()=>resolveStartup(disk,local,false,()=>{throw Object.assign(Error(),{code:'EACCES'})}));
+console.log('PASS preferred volume and local fallback at browser startup');

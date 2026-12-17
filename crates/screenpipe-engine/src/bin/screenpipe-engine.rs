@@ -859,8 +859,13 @@ async fn main() -> anyhow::Result<()> {
         {
             use cidre::av;
 
-            // Trigger native prompts for undetermined permissions
-            if need_screen {
+            // The Mac UI owns the single request after explicit confirmation.
+            // Never launch a prompt or enter the legacy polling loop on denial.
+            if need_screen && local_edition {
+                anyhow::ensure!(permissions::check_screen_recording().is_granted(),
+                    "Screen access unavailable. Review Screen & System Audio Recording and reopen RewindRedo.");
+            }
+            if need_screen && !local_edition {
                 #[link(name = "CoreGraphics", kind = "framework")]
                 extern "C" {
                     fn CGRequestScreenCaptureAccess() -> bool;
@@ -894,6 +899,9 @@ async fn main() -> anyhow::Result<()> {
                 let screen_ok = !need_screen || perms.screen_recording.is_granted();
                 let audio_ok = !need_audio || perms.microphone.is_granted();
 
+                if local_edition && !screen_ok {
+                    anyhow::bail!("Screen access changed during startup. Recording stopped.");
+                }
                 if screen_ok && audio_ok {
                     if need_screen {
                         eprintln!("  screen recording: ok");

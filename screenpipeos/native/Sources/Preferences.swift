@@ -113,6 +113,8 @@ struct CapturePreferences: View {
     @State private var loginNote = ""
     @State private var reviewingSupport = false
     @State private var free = ""
+    @State private var fallback = false
+    @State private var keepPreferred = false
     private var locked: Bool { model.process?.running == true || model.busy || model.resumeAt != nil || model.external }
     private var names: [String] { Array(Set((sample ?? []).map(\.owner))).sorted() }
     private func preview() {
@@ -122,6 +124,7 @@ struct CapturePreferences: View {
         free = HistoryStorage.capacity(folder)
     }
     private func choose(_ url: URL) {
+        keepPreferred = false
         folder = url
         free = HistoryStorage.capacity(folder)
         error = ""
@@ -242,7 +245,14 @@ struct CapturePreferences: View {
                 }
                 Button("Use Application Support"){choose(HistoryStorage.defaultURL)}
             }.disabled(locked || model.webActive || HistoryStorage.overridden)
-            Text("Switching folders leaves old files in place. Stop the engine and browser companion first. An unavailable external drive never redirects capture to your internal disk.").foregroundStyle(.secondary)
+            if folder.path.hasPrefix("/Volumes/") {
+                Toggle("Use Application Support if the drive is missing at launch", isOn:$fallback)
+                    .disabled(locked || model.webActive || HistoryStorage.overridden)
+            }
+            if keepPreferred, let saved = try? HistoryStorage.choice() {
+                Text("Using local history. To return to " + saved.path + ", stop the engine, reconnect the drive and relaunch.").foregroundStyle(.orange)
+            }
+            Text("Each folder has separate history and capture rules. Switching does not copy or merge recordings. Disconnecting a drive stops capture.").font(.callout).foregroundStyle(.secondary)
             Divider()
             RuleBackupControls(plan:$plan).disabled(locked)
                 .onChange(of:plan) { _, _ in didPreview=false; sample=nil }
@@ -326,7 +336,7 @@ struct CapturePreferences: View {
                     Button("Save settings") {
                         do {
                             if plan.guarded { plan.audio=false;plan.audioSource = .off }
-                            try HistoryStorage.save(plan,to:folder)
+                            try HistoryStorage.save(plan,to:folder,fallback:keepPreferred ? nil : fallback)
                             model.plan=plan;model.actionError=nil
                             model.disconnect()
                             Task { await model.update() }
@@ -338,7 +348,11 @@ struct CapturePreferences: View {
         }.padding(22).frame(width:690,height:590)
         .onAppear {
             screens = DisplayChoice.connected()
-            do { choose(try HistoryStorage.current()) } catch { self.error=error.localizedDescription }
+            do {
+                choose(try HistoryStorage.current())
+                fallback = try HistoryStorage.choice().fallback == true
+                keepPreferred = HistoryStorage.usingFallback
+            } catch { self.error=error.localizedDescription }
         }
         .onReceive(NotificationCenter.default.publisher(for:NSApplication.didChangeScreenParametersNotification)) { _ in
             screens=DisplayChoice.connected();didPreview=false;sample=nil

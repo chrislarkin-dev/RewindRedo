@@ -213,10 +213,11 @@ mod macos_screen_recording {
     }
 }
 
-/// CLI: always uses `preflight() || capture_probe()` on every macOS version.
+/// Managed Mac sessions must never try taking a picture to check permission.
 #[cfg(target_os = "macos")]
 pub fn check_screen_recording() -> PermissionStatus {
-    if macos_screen_recording::preflight() || macos_screen_recording::capture_probe() {
+    let managed = std::env::var_os("REWINDREDO_REQUIRE_RULES").is_some();
+    if macos_screen_recording::preflight() || (!managed && macos_screen_recording::capture_probe()) {
         PermissionStatus::Granted
     } else {
         PermissionStatus::Denied

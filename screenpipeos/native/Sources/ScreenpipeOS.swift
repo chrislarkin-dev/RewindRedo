@@ -6,7 +6,7 @@ import SwiftUI
 import AppKit
 import AVKit
 
-let appBuildLabel = "v3.0.1 · Build 9BB2922D.026"
+let appBuildLabel = "v3.1.0 · Build 9BB293BE.027"
 
 struct HistoryRecord: Codable, Identifiable, Hashable {
     let id: String
@@ -175,7 +175,18 @@ final class EngineAPI: @unchecked Sendable {
     }
 }
 
+struct ScreenAccess {
+    private var requested = false
+    mutating func allowed(manual: Bool, check: () -> Bool, request: () -> Bool) -> Bool {
+        if check() { return true }
+        guard manual, !requested else { return false }
+        requested = true
+        return request() && check()
+    }
+}
+
 @MainActor final class HistoryModel: ObservableObject {
+    private var screenAccess = ScreenAccess()
     @Published var query = ""
     @Published var ask=false
     @Published var question:QuestionDetails?
@@ -254,7 +265,7 @@ final class EngineAPI: @unchecked Sendable {
         return process == nil ? "Checking engine…" : "Engine stopped"
     }
 
-    func update(_ action: EngineAction = .status) async {
+    func update(_ action: EngineAction = .status, manual: Bool = false) async {
         if busy || (checking && action == .status) { return }
         controlGeneration += 1
         let current = controlGeneration
@@ -271,6 +282,9 @@ final class EngineAPI: @unchecked Sendable {
                 }
                 if !FileManager.default.fileExists(atPath:location.appendingPathComponent(CapturePlan.filename).path) {
                     try HistoryStorage.save(plan,to:location)
+                }
+                guard screenAccess.allowed(manual:manual, check:CGPreflightScreenCaptureAccess, request:CGRequestScreenCaptureAccess) else {
+                    throw ClientError(message:"Recording has not started. Check RewindRedoDev in System Settings → Privacy & Security → Screen & System Audio Recording. Quit and reopen after granting access.")
                 }
             }
             #endif
@@ -729,9 +743,11 @@ struct HistoryWindow: View {
                     if !status.storage_available { Text("Capture drive unavailable. Reconnect it and restart the engine.").foregroundStyle(.red) }
                 }
                 HStack {
-                    Text("\(appBuildLabel) · Times in \(TimeZone.current.identifier)").foregroundStyle(.tertiary)
+                    Text(appBuildLabel).font(.caption.weight(.semibold)).monospacedDigit().foregroundStyle(.primary).textSelection(.enabled)
+                    Text("· Times in \(TimeZone.current.identifier)").foregroundStyle(.secondary)
                     #if !GUEST_DEMO
                     Spacer()
+                    if HistoryStorage.usingFallback { Label("Local fallback", systemImage:"internaldrive").bold() }
                     if let path = model.process?.data_dir { Text(HistoryStorage.capacity(URL(fileURLWithPath:path))) }
                     if model.webActive { Text("http://127.0.0.1:3035").textSelection(.enabled) }
                     Button(model.webActive ? "Stop browser companion" : "Start browser companion") { Task { await model.toggleWeb() } }
@@ -752,10 +768,10 @@ struct HistoryWindow: View {
         .sheet(isPresented: $model.editing) { TaskEditor(model: model) }
         .alert("Start recording this Mac?", isPresented: $confirmCapture) {
             Button("Cancel", role: .cancel) {}
-            Button("Start recording") { Task { await model.update(.start) } }
+            Button("Start recording") { Task { await model.update(.start,manual:true) } }
         } message: {
             #if !GUEST_DEMO
-            Text(model.plan.summary + "\nEntire qualifying displays are captured." + (model.plan.sound ? " Audio applies to this whole Mac." : "") + " Recording continues after you quit. Choose Stop engine to end it.")
+            Text((HistoryStorage.usingFallback ? "Using local Application Support and its capture rules.\n" : "") + model.plan.summary + "\nEntire qualifying displays are captured." + (model.plan.sound ? " Audio applies to this whole Mac." : "") + " Recording continues after you quit. Choose Stop engine to end it.")
             #endif
         }
         .task {

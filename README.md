@@ -36,7 +36,7 @@ The browser companion shares the same history. Both clients let you add individu
 
 ## Build on macOS
 
-**v3.0.1 · Build 9BB2922D.026** · Apple Silicon · macOS 14 or later
+**v3.1.0 · Build 9BB293BE.027** · Apple Silicon · macOS 14 or later
 
 This is a source build with an ad hoc signature. The build runs a [local component audit](screenpipeos/docs/DISTRIBUTION.md#local-build-audit). It requires Xcode Command Line Tools, Rust 1.93.1 via rustup, CMake and Node.js 22 or newer in `/opt/homebrew/bin` or `/usr/local/bin`. The first build and model downloads require internet access.
 
@@ -59,7 +59,7 @@ To check the destination without installing, run `screenpipeos/scripts/install-d
 - **Start recording** asks for confirmation. Screen, microphone and system audio capture depend on macOS permissions. Record only where you have permission to do so.
 - **Stop engine** ends recording. Closing the app or browser leaves the engine running. Stop it before disconnecting an external drive.
 - **Capture settings** supports all displays, specific displays or displays with matching apps. A qualifying display includes other visible content. Blocked apps and time limits take priority. Audio starts off and stays off under app conditions, blocks or schedules.
-- History defaults to `~/Library/Application Support/RewindRedo/RewindHistory`. Choose another folder under Storage & login. Retention is indefinite by default. Keep the store private and monitor disk space. The optional one-hour audio loop starts off.
+- History defaults to `~/Library/Application Support/RewindRedo/RewindHistory`. Choose another folder under Storage & login. For external drives, you can opt into local Application Support at launch when the drive is absent. Each folder keeps separate history and rules. Stop the engine and browser companion and relaunch after reconnecting. No automatic merge or restart occurs. Retention is indefinite by default. Keep the store private and monitor disk space. The optional one-hour audio loop starts off.
 
 For a full store copied to another location, follow the [recovery guide](screenpipeos/docs/BETA.md#restore-a-copy-to-another-folder) before switching history folders.
 

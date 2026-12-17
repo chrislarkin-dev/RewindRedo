@@ -239,6 +239,20 @@ import AppKit
         let invalidArchive = try RuleBackup(profile).data()
         precondition((try? RuleBackup.restore(invalidArchive)) == nil)
         print("PASS rule backup, guarded audio reset, invalid times, oversize and malformed data")
+        var access = ScreenAccess()
+        var prompts = 0
+        func denied() -> Bool { prompts += 1; return false }
+        precondition(!access.allowed(manual:false,check:{false},request:denied) && prompts == 0)
+        for _ in 0..<4 { precondition(!access.allowed(manual:true,check:{false},request:denied)) }
+        precondition(access.allowed(manual:true,check:{true},request:denied) && prompts == 1)
+        print("PASS no automatic screen prompt, single manual request and granted retry")
+        let external = HistoryStorage.Choice(path:"/Volumes/Fixture/RewindHistory",fallback:true)
+        precondition(HistoryStorage.resolve(external,mounted:false,localRunning:false) == HistoryStorage.defaultURL)
+        precondition(HistoryStorage.resolve(external,mounted:true,localRunning:false).path == external.path)
+        precondition(HistoryStorage.resolve(external,mounted:true,localRunning:true) == HistoryStorage.defaultURL)
+        let old = try JSONDecoder().decode(HistoryStorage.Choice.self,from:Data(#"{"path":"/Volumes/Fixture/RewindHistory"}"#.utf8))
+        precondition(HistoryStorage.resolve(old,mounted:false,localRunning:false).path == old.path)
+        print("PASS external preference, opt-in startup fallback, local session continuity, legacy settings")
         let folder = try HistoryStorage.current()
         guard HistoryStorage.overridden,folder.lastPathComponent.hasPrefix("RewindRedoRules-") else {
             throw ClientError(message:"Set SCREENPIPEOS_DATA_DIR to a temporary RewindRedoRules- store")

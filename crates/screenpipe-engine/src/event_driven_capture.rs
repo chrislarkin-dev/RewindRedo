@@ -681,7 +681,8 @@ pub async fn event_driven_capture_loop(
     // Skip if screen is locked — avoids storing black frames from sleep/lock.
     // Pre-capture DRM gate: skip if DRM content is focused (AX-only, no SCK).
     // Skip if outside work-hours schedule.
-    if !crate::sleep_monitor::screen_is_locked()
+    if crate::rewind_rules::allowed(monitor_id)
+        && !crate::sleep_monitor::screen_is_locked()
         && !crate::drm_detector::pre_capture_drm_check(pause_on_drm_content, None)
         && !crate::schedule_monitor::schedule_paused()
     {
@@ -775,11 +776,24 @@ pub async fn event_driven_capture_loop(
     // reader for the entire pause window — defeating the whole point of
     // pausing for battery / lock-screen / DRM reasons.
     let mut was_in_pause_state = false;
+    let mut last_policy_check = Instant::now().checked_sub(Duration::from_secs(1)).unwrap();
+    let mut blocked = false;
 
     loop {
         if stop_signal.load(Ordering::Relaxed) {
             info!("event-driven capture stopping for monitor {}", monitor_id);
             break;
+        }
+
+        if crate::rewind_rules::managed() && last_policy_check.elapsed() >= Duration::from_millis(250) {
+            last_policy_check = Instant::now();
+            let allowed = crate::rewind_rules::allowed(monitor_id);
+            if !allowed && !blocked { monitor.release_capture_stream(); }
+            blocked = !allowed;
+        }
+        if blocked {
+            tokio::time::sleep(Duration::from_millis(250)).await;
+            continue;
         }
 
         // Focus-aware gating — always on. Skips or pauses capture on
@@ -796,7 +810,12 @@ pub async fn event_driven_capture_loop(
         let mut warm_trigger_override: Option<CaptureTrigger> = None;
         {
             use crate::focus_aware_controller::CaptureState;
-            let capture_state = focus_controller.state_for_monitor(&monitor);
+            let capture_state = if crate::rewind_rules::managed() {
+                // Background windows count too, even when the cursor is on another display.
+                CaptureState::Active
+            } else {
+                focus_controller.state_for_monitor(&monitor)
+            };
 
             // Fires exactly once per focus-away transition, not every Cold
             // loop iteration, so the log line is meaningful and we don't
@@ -1176,7 +1195,7 @@ pub async fn event_driven_capture_loop(
             last_visual_check.elapsed(),
             visual_check_interval,
             activity_feed.keyboard_idle_ms(),
-        ) {
+        ) && crate::rewind_rules::allowed(monitor_id) {
             last_visual_check = Instant::now();
             let vc_filters = WindowFilters::new(
                 &capture_params.tree_walker_config.ignored_windows,
@@ -1763,6 +1782,12 @@ async fn do_capture(
     excluded_ids.sort_unstable();
     excluded_ids.dedup();
 
+    if !crate::rewind_rules::allowed(params.monitor_id) {
+        params.monitor.release_capture_stream();
+        return Ok(CaptureOutput {
+            image: image::DynamicImage::new_rgb8(1, 1), result: None, elements_deduped: false,
+        });
+    }
     // Take screenshot (with ignored windows excluded at the OS level)
     let (image, capture_dur) = capture_monitor_image(params.monitor, &excluded_ids).await?;
     debug!(
@@ -1891,6 +1916,9 @@ async fn do_capture(
     }
 
     let tree_snapshot = match tree_walk_result {
+        // Keep existing private-window skip decisions, but never index global
+        // focused-window text or metadata from an unrelated display.
+        TreeWalkResult::Found(_) if crate::rewind_rules::restricted() => None,
         TreeWalkResult::Found(snap) => Some(snap),
         TreeWalkResult::Skipped(reason) => {
             debug!(
@@ -1965,7 +1993,11 @@ async fn do_capture(
     // Use tree metadata by default, but for focus-change triggers prefer the
     // event payload when the tree lags or reports the wrong frontmost target.
     let (app_name_owned, window_name_owned, browser_url_owned, document_path_owned) =
-        resolve_capture_metadata(tree_snapshot.as_ref(), trigger, trigger_app.as_deref());
+        if crate::rewind_rules::restricted() {
+            (None, None, None, None)
+        } else {
+            resolve_capture_metadata(tree_snapshot.as_ref(), trigger, trigger_app.as_deref())
+        };
 
     // Skip lock screen / screensaver — these waste disk and pollute timeline.
     // Also update the global SCREEN_IS_LOCKED flag so subsequent loop iterations
@@ -2049,6 +2081,10 @@ async fn do_capture(
         });
     }
 
+    if !crate::rewind_rules::allowed(params.monitor_id) {
+        params.monitor.release_capture_stream();
+        return Ok(CaptureOutput { result: None, image, elements_deduped: false });
+    }
     let ctx = CaptureContext {
         db: params.db,
         snapshot_writer: params.snapshot_writer,

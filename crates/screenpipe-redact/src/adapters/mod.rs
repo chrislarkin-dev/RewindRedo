@@ -40,7 +40,9 @@
 
 pub mod national_id;
 pub mod regex;
+#[cfg(feature = "tinfoil-client")]
 pub mod tinfoil;
+#[cfg(feature = "tinfoil-client")]
 pub mod tinfoil_image;
 
 #[cfg(feature = "onnx-cpu")]

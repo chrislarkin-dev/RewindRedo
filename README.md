@@ -20,7 +20,7 @@ The browser companion shares the same history. Both clients let you add individu
 
 ## Build on macOS
 
-**v1.4.0 · Build 9BB24794.005** · Apple Silicon · macOS 14 or later
+**v1.6.0 · Build 9BB26E53.007** · Apple Silicon · macOS 14 or later
 
 This is a source build with an ad hoc signature. It requires Xcode Command Line Tools, Rust 1.93.1 via rustup, CMake, FFmpeg, and Node.js 22 or newer in `/opt/homebrew/bin` or `/usr/local/bin`. The first build and model downloads require internet access.
 
@@ -31,21 +31,26 @@ rustup toolchain install 1.93.1 --profile minimal
 cargo +1.93.1 build --locked -p screenpipe-engine --bin screenpipe \
   --no-default-features --features metal,redact-onnx-cpu
 screenpipeos/scripts/build-swift.sh
-node screenpipeos/web/build.mjs
+screenpipeos/scripts/package-mac.sh
 ```
 
-In Finder, double-click **`screenpipeos/dist/RewindRedo.app`**. Keep the checkout in place after building. The app uses the local engine and scripts there. For the optional browser companion, run `screenpipeos/scripts/web.sh` and visit [127.0.0.1:3035](http://127.0.0.1:3035).
+For local testing, drag RewindRedo from the disk image in `screenpipeos/dist` into Applications. The app includes the engine, display rules, media tools and browser runtime. Choose **Start browser companion** and visit [127.0.0.1:3035](http://127.0.0.1:3035).
+
+[Interactive offline guide](screenpipeos/docs/Guide.html) · [Distribution checklist](screenpipeos/docs/DISTRIBUTION.md) · [Roadmap through 3.0](screenpipeos/docs/ROADMAP.md)
 
 ## Recording and privacy
 
 - **Browse only** opens saved history without recording. A new store starts empty. The movie uses sample records.
 - **Start recording** asks for confirmation. Screen, microphone and system audio capture depend on macOS permissions. Record only where you have permission to do so.
 - **Stop engine** ends recording. Closing the app or browser leaves the engine running. Stop it before disconnecting an external drive.
-- History defaults to `.screenpipeos-data/` in your checkout. Retention is indefinite by default. Keep the store private and monitor disk space. The optional one-hour audio loop starts off.
+- **Capture settings** supports all displays, specific displays or displays with matching apps. A qualifying display includes other visible content. Blocked apps and time limits take priority. Audio starts off and stays off under app conditions, blocks or schedules.
+- History defaults to `~/Library/Application Support/RewindRedo/RewindHistory`. Choose another folder under Storage & login. Retention is indefinite by default. Keep the store private and monitor disk space. The optional one-hour audio loop starts off.
 
 ### Verification and limits
 
-The Mac and browser clients opened the same old and new records. A short hardware test saved screen frames and microphone audio. Local Whisper Tiny transcribed a generated speech clip. Continuous live transcription and system audio capture still need verification.
+The hardware check saved microphone and playback files but no live transcript rows. The installed build transcribed synthetic speech and recovered a saved MP4 into searchable history. To retry a clip use Browse only → Capture settings → Health. Live indexing after the speech detector change needs another controlled test.
+
+Choose a transcript in the Mac app to match a Zoom VTT. Review and confirm names per segment. A task draft can export an editable agent prompt. Movie import, automated execution and connected accounts are future work. See the [roadmap through v3.0](screenpipeos/docs/ROADMAP.md).
 
 ## Source and license
 

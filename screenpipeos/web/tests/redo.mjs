@@ -13,6 +13,10 @@ try {
   const {rows}=await offlineUI(page);
   const button=name=>page.getByRole('button',{name,exact:true});
   await page.goto('http://127.0.0.1:3035/');
+  for(const [key,count] of [['mic',11],['playback',10]]){
+    await page.locator('#media-type').selectOption(key);
+    await page.waitForFunction(n=>document.querySelectorAll('.record').length===n,count);
+  }
   await page.locator('#media-type').selectOption('audio');
   await page.waitForFunction(()=>document.querySelectorAll('.record').length===21);
   await page.locator('audio').evaluate(el=>{el.muted=true;});

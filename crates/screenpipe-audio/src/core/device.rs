@@ -35,6 +35,21 @@ pub enum DeviceType {
     Output,
 }
 
+// A managed local session fixes the allowed directions before device discovery.
+// Every path, including recovery and API starts, must respect this restriction.
+static SESSION_SOURCES: OnceLock<(bool, bool)> = OnceLock::new();
+
+pub fn limit_session_sources(input: bool, output: bool) -> Result<()> {
+    SESSION_SOURCES.set((input, output)).map_err(|_| anyhow!("Audio policy already set"))
+}
+
+pub fn source_allowed(direction: &DeviceType) -> bool {
+    SESSION_SOURCES.get().is_none_or(|&(mic, playback)| match direction {
+        DeviceType::Input => mic,
+        DeviceType::Output => playback,
+    })
+}
+
 impl From<screenpipe_db::DeviceType> for DeviceType {
     fn from(device_type: screenpipe_db::DeviceType) -> Self {
         match device_type {

@@ -549,6 +549,17 @@ pub(crate) async fn search(
     // Redact PII on the final item set (post-dedup, pre-frame-extract) so we
     // don't pay for Tinfoil calls on entries we're about to discard or on
     // binary frame data. Fail closed — return 503 rather than leak raw text.
+    #[cfg(not(feature = "ai-text-redaction"))]
+    if query.filter_pii {
+        return Err((
+            StatusCode::SERVICE_UNAVAILABLE,
+            JsonResponse(json!({
+                "error": "privacy_filter_unavailable",
+                "message": "This build excludes the optional AI text filter.",
+            })),
+        ));
+    }
+    #[cfg(feature = "ai-text-redaction")]
     if query.filter_pii {
         let filter = crate::privacy_filter::global();
 

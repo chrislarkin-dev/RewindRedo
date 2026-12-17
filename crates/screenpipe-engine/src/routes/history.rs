@@ -86,10 +86,23 @@ pub async fn status(State(state): State<Arc<AppState>>) -> Json<Value> {
         .await
         .ok()
         .map(|v| v.0);
+    use screenpipe_audio::core::device::{source_allowed, DeviceType};
+    let active = state.audio_manager.current_devices();
+    let mut sources = serde_json::Map::new();
+    for (name, kind) in [("mic", DeviceType::Input), ("playback", DeviceType::Output)] {
+        let last = sqlx::query_scalar::<_, String>(
+            "SELECT timestamp FROM audio_transcriptions WHERE is_input_device=? ORDER BY id DESC LIMIT 1"
+        ).bind(kind == DeviceType::Input).fetch_optional(&state.db.pool).await.ok().flatten();
+        sources.insert(name.into(), json!({
+            "enabled": source_allowed(&kind) && health.audio_status != "disabled",
+            "devices": active.iter().filter(|d| d.device_type == kind).count(),
+            "last_transcript": last,
+        }));
+    }
     let available = crate::storage::validate_capture_directory(&state.screenpipe_dir).is_ok();
     Json(
-        json!({"version":"1.4.0", "build":"9BB24794.005", "data_dir":state.screenpipe_dir,
-        "storage_available": available, "health": health, "retention":retention}),
+        json!({"version":"1.6.0", "build":"9BB26E53.007", "data_dir":state.screenpipe_dir,
+        "sources":sources,"storage_available": available, "health": health, "retention":retention}),
     )
 }
 
@@ -253,4 +266,94 @@ pub async fn label_speaker(
         return Err(error(StatusCode::NOT_FOUND, "Speaker group unavailable"));
     }
     Ok(Json(json!({"speaker_id":id,"name":name})))
+}
+
+#[derive(Deserialize)]
+pub struct ZoomLabel {
+    name: String,
+    timestamp: String,
+    previous: Option<String>,
+}
+
+/// Optimistic update on a single local segment. The meeting file never leaves Swift.
+pub async fn label_segment(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<i64>,
+    Json(body): Json<ZoomLabel>,
+) -> Result<Json<Value>, Error> {
+    let name = body.name.trim();
+    if id <= 0 || name.chars().count() > 80 || name.chars().any(char::is_control)
+        || body.timestamp.len() > 64 {
+        return Err(error(StatusCode::BAD_REQUEST, "Invalid segment or label"));
+    }
+    let saved = sqlx::query(
+        "UPDATE audio_transcriptions SET zoom_label=NULLIF(?, '') WHERE id=? AND timestamp=? AND zoom_label IS ?"
+    ).bind(name).bind(id).bind(body.timestamp).bind(body.previous)
+        .execute(&state.db.pool).await.map_err(|_| error(StatusCode::SERVICE_UNAVAILABLE, "Segment unavailable"))?;
+    if saved.rows_affected() != 1 {
+        return Err(error(StatusCode::CONFLICT, "Segment changed. Refresh the meeting."));
+    }
+    Ok(Json(json!({"id":id})))
+}
+
+// Manual recovery is local, one retained clip at a time, with recording stopped.
+fn direction(path: &str) -> Option<bool> {
+    let name = std::path::Path::new(path).file_name()?.to_str()?;
+    let (device, _) = name.rsplit_once(")_")?;
+    if device.ends_with("(input") { Some(true) }
+    else if device.ends_with("(output") { Some(false) } else { None }
+}
+
+pub async fn missing_audio(State(state): State<Arc<AppState>>) -> Result<Json<Value>, Error> {
+    if !state.audio_disabled || !state.vision_disabled {
+        return Err(error(StatusCode::CONFLICT,"Use Browse only"));
+    }
+    let rows = sqlx::query_as::<_,(i64,String,String)>(
+        "SELECT id,timestamp,file_path FROM audio_chunks c WHERE evicted_at IS NULL
+         AND id>(SELECT COALESCE(MAX(id),0)-500 FROM audio_chunks)
+         AND NOT EXISTS(SELECT 1 FROM audio_transcriptions WHERE audio_chunk_id=c.id)
+         ORDER BY id DESC"
+    ).fetch_all(&state.db.pool).await.map_err(|_| error(StatusCode::SERVICE_UNAVAILABLE,"History unavailable"))?;
+    let clips:Vec<_>=rows.into_iter().filter_map(|(id,timestamp,path)| {
+        let input=direction(&path)?;
+        Some(json!({"id":id,"timestamp":timestamp,"input":input}))
+    }).take(20).collect();
+    Ok(Json(json!(clips)))
+}
+
+pub async fn recover_audio(State(state): State<Arc<AppState>>,Path(id):Path<i64>) -> Result<Json<Value>,Error> {
+    use screenpipe_audio::{core::engine::AudioTranscriptionEngine,transcription::engine::TranscriptionEngine,utils::ffmpeg::read_audio_from_file};
+    static SLOT: tokio::sync::Semaphore=tokio::sync::Semaphore::const_new(1);
+    let _permit=SLOT.try_acquire().map_err(|_|error(StatusCode::CONFLICT,"Retry already running"))?;
+    let unavailable=||error(StatusCode::CONFLICT,"Clip unavailable or already indexed");
+    let failed=|_|error(StatusCode::SERVICE_UNAVAILABLE,"Local transcription unavailable");
+    if !state.audio_disabled || !state.vision_disabled {return Err(unavailable())}
+    let path=sqlx::query_scalar::<_,String>("SELECT file_path FROM audio_chunks WHERE id=? AND evicted_at IS NULL AND NOT EXISTS(SELECT 1 FROM audio_transcriptions WHERE audio_chunk_id=?)")
+        .bind(id).bind(id).fetch_optional(&state.db.pool).await.map_err(|_|unavailable())?.ok_or_else(unavailable)?;
+    let input=direction(&path).ok_or_else(unavailable)?;
+    let file=std::path::Path::new(&path).canonicalize().map_err(|_|unavailable())?;
+    let root=state.screenpipe_dir.canonicalize().map_err(|_|unavailable())?.join("data");
+    if !file.starts_with(root) || file.extension().and_then(|s|s.to_str())!=Some("mp4") ||
+        !file.metadata().is_ok_and(|m|m.is_file() && m.len()<=32_000_000) {return Err(unavailable())}
+    let (samples,rate)=tokio::task::spawn_blocking(move||read_audio_from_file(&file)).await
+        .map_err(|_|unavailable())?.map_err(|_|unavailable())?;
+    if samples.is_empty() || samples.len()>rate as usize*120 {return Err(unavailable())}
+    let manager=&state.audio_manager;
+    let engine=TranscriptionEngine::new(Arc::new(AudioTranscriptionEngine::WhisperTiny),
+        manager.deepgram_config().await,manager.openai_compatible_config().await,manager.languages().await,vec![]).await.map_err(failed)?;
+    let mut session=engine.create_session().map_err(failed)?;
+    let text=session.transcribe(&samples,rate,"local-retry").await.map_err(failed)?;
+    let text=text.trim();
+    if text.is_empty() {return Err(error(StatusCode::UNPROCESSABLE_ENTITY,"No speech detected"))}
+    let mut tx=state.db.pool.begin().await.map_err(|_|unavailable())?;
+    let count=sqlx::query("INSERT INTO audio_transcriptions(audio_chunk_id,offset_index,timestamp,transcription,device,is_input_device,transcription_engine,text_length)
+        SELECT id,0,timestamp,?,?,?,'WhisperTiny',? FROM audio_chunks c WHERE id=? AND file_path=? AND evicted_at IS NULL
+        AND NOT EXISTS(SELECT 1 FROM audio_transcriptions WHERE audio_chunk_id=c.id)")
+        .bind(text).bind(if input {"Microphone"} else {"Mac playback"}).bind(input).bind(text.chars().count() as i64).bind(id).bind(path)
+        .execute(&mut *tx).await.map_err(|_|unavailable())?.rows_affected();
+    if count!=1 {return Err(unavailable())}
+    sqlx::query("UPDATE audio_chunks SET transcription_status='transcribed', transcription_failure_reason=NULL WHERE id=?")
+        .bind(id).execute(&mut *tx).await.map_err(|_|unavailable())?;
+    tx.commit().await.map_err(|_|unavailable())?;
+    Ok(Json(json!({"indexed":id})))
 }

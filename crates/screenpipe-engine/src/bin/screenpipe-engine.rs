@@ -473,14 +473,41 @@ async fn main() -> anyhow::Result<()> {
         .into_recording_config(local_data_dir.clone(), &record_arg_sources)
         .await?;
 
+    #[cfg(not(feature = "ai-text-redaction"))]
+    anyhow::ensure!(
+        record_args.browse_only || !config.async_pii_redaction,
+        "Recording refused. This build excludes the requested AI text redaction worker."
+    );
+
     // Apply *after* saved device preferences. Browsing must never request
     // recording permissions, schedule capture, or start the UI event tap.
     if record_args.browse_only {
+        screenpipe_audio::core::device::limit_session_sources(false, false)?;
         config.disable_audio = true;
         config.disable_vision = true;
         config.disable_snapshot_compaction = true;
         config.schedule_enabled = false;
         config.enable_workflow_events = false;
+    }
+    #[cfg(target_os = "macos")]
+    if !record_args.browse_only {
+        if let Some((mic, playback, turbo)) = screenpipe_engine::rewind_rules::load(&local_data_dir)? {
+            screenpipe_audio::core::device::limit_session_sources(mic, playback)?;
+            config.disable_audio = !mic && !playback;
+            config.audio_devices.clear();
+            config.use_system_default_audio = true;
+            use screenpipe_audio::core::engine::AudioTranscriptionEngine;
+            config.audio_transcription_engine = if turbo {
+                AudioTranscriptionEngine::WhisperLargeV3TurboQuantized
+            } else {
+                AudioTranscriptionEngine::WhisperTiny
+            };
+            config.disable_vision = record_args.disable_vision;
+            config.use_all_monitors = true; // the native UUID policy gates every display
+            config.monitor_ids.clear();
+            config.schedule_enabled = false; // the session policy handles local time
+            config.enable_workflow_events = false;
+        }
     }
     anyhow::ensure!(config.listen_address.is_loopback(),
         "ScreenpipeOS only permits loopback API access; disable listenOnLan in this data directory's settings");
@@ -803,7 +830,8 @@ async fn main() -> anyhow::Result<()> {
         use screenpipe_core::permissions;
 
         let need_screen = !config.disable_vision;
-        let need_audio = !config.disable_audio;
+        let need_audio = !config.disable_audio
+            && screenpipe_audio::core::device::source_allowed(&screenpipe_audio::core::device::DeviceType::Input);
 
         eprintln!("checking permissions...");
 
@@ -1022,7 +1050,11 @@ async fn main() -> anyhow::Result<()> {
     let ignored_windows_clone = config.ignored_windows.clone();
     let included_windows_clone = config.included_windows.clone();
     // Create UI recorder config early before cli is moved
-    let ui_recorder_config = config.to_ui_recorder_config();
+    let mut ui_recorder_config = config.to_ui_recorder_config();
+    if screenpipe_engine::rewind_rules::managed() || record_args.browse_only {
+        // The global event tap is not scoped to display boundaries.
+        ui_recorder_config.enabled = false;
+    }
 
     // Meeting detection uses app focus + audio RMS only (no transcription needed).
     // It still needs audio capture enabled; otherwise the UI scanner has no useful
@@ -1905,6 +1937,7 @@ async fn main() -> anyhow::Result<()> {
              Toggle via Settings → Privacy → AI PII removal."
         );
     }
+    #[cfg(feature = "ai-text-redaction")]
     if config.async_pii_redaction {
         use screenpipe_redact::{
             adapters::{

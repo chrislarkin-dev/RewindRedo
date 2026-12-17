@@ -1,3 +1,5 @@
+import {existsSync} from 'node:fs';
+import {storagePath} from './storage.mjs';
 import http from 'node:http';
 import { createEngineControl } from './engine-control.mjs';
 import { classifyRequest, securityHeaders } from './access.mjs';
@@ -13,12 +15,14 @@ const port = Number(process.env.SCREENPIPEOS_WEB_PORT || 3035);
 if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error('Choose a local port from 1024 to 65535');
 const origin = new URL(process.env.SCREENPIPEOS_API_URL || `http://127.0.0.1:${process.env.SCREENPIPEOS_PORT || 3030}`);
 if (origin.protocol !== 'http:' || !['127.0.0.1','localhost','[::1]'].includes(origin.hostname) || origin.username || origin.password || origin.search || origin.hash || origin.pathname !== '/') throw new Error('Engine URL must be an HTTP loopback origin');
-const control=createEngineControl({repo,dataDir:resolve(process.env.SCREENPIPEOS_DATA_DIR||resolve(repo,'.screenpipeos-data')),port:Number(origin.port||80),enabled:origin.hostname==='127.0.0.1'&&process.env.SCREENPIPEOS_CONTROLS!=='0'});
+const dataDir=storagePath();
+const control=createEngineControl({repo,dataDir,port:Number(origin.port||80),enabled:origin.hostname==='127.0.0.1'&&process.env.SCREENPIPEOS_CONTROLS!=='0'});
 let token = process.env.SCREENPIPEOS_API_KEY || '';
 function refreshToken() {
 if (!token) {
+  if(dataDir.startsWith('/Volumes/')&&!existsSync('/Volumes/'+dataDir.split('/')[2]))return;
   try {
-    token = execFileSync(resolve(repo,'target/debug/screenpipe'), ['auth','token'], {encoding:'utf8', timeout:10000, stdio:['ignore','pipe','ignore'], env:{...process.env, SCREENPIPE_DATA_DIR:process.env.SCREENPIPEOS_DATA_DIR || resolve(repo,'.screenpipeos-data')}}).trim();
+    token = execFileSync(resolve(repo,'target/debug/screenpipe'), ['auth','token'], {encoding:'utf8', timeout:10000, stdio:['ignore','pipe','ignore'], env:{...process.env, SCREENPIPE_DATA_DIR:dataDir}}).trim();
   } catch { console.error('Engine credential unavailable. Start the engine, then restart this web server.'); }
 }
 }
@@ -86,3 +90,8 @@ server.requestTimeout=25000;server.headersTimeout=10000;
 server.on('error',()=>{console.error('Cannot bind local web port. Check for another instance.');process.exitCode=1;});
 server.listen(port,'127.0.0.1',()=>console.log(`RewindRedo: http://127.0.0.1:${port} · loopback only`));
 for(const signal of ['SIGTERM','SIGINT'])process.on(signal,()=>server.close(()=>process.exit(0)));
+// The optional bundled web companion belongs to the app session. Capture is independent.
+const parent=Number(process.env.SCREENPIPEOS_APP_PID);
+if(Number.isSafeInteger(parent)&&parent>1)setInterval(()=>{
+  if(process.ppid!==parent)server.close(()=>process.exit(0));
+},2000).unref();

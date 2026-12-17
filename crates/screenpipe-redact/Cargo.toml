@@ -34,7 +34,7 @@ thiserror = "1"
 # redaction service. See adapters/tinfoil.rs for the threat model
 # (without this a compromised CA can still observe unredacted text in
 # transit even though the enclave itself is honest).
-tinfoil = { git = "https://github.com/tinfoilsh/tinfoil-rs", rev = "82143d767b540195dea265df0b01c4b4fc93c424" }
+tinfoil = { optional = true, git = "https://github.com/tinfoilsh/tinfoil-rs", rev = "82143d767b540195dea265df0b01c4b4fc93c424" }
 tokio = { workspace = true }
 tracing = { workspace = true }
 
@@ -56,7 +56,8 @@ required-features = ["onnx-cpu"]
 #   - `opf-text` for the TEXT PII path (OPF v3 in pure-Rust candle, via
 #     the local `opf-rs` crate at ../../../opf-rs)
 [features]
-default = []
+default = ["tinfoil-client"]
+tinfoil-client = ["dep:tinfoil"]
 
 # Enable the ONNX-based image redactor (rfdetr) AND the v45 phase 3
 # text redactor (xlm-roberta-base BIO token classifier). CPU baseline.

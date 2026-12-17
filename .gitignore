@@ -83,6 +83,8 @@ apps/screenpipe-app-tauri/src-tauri/mlx.metallib
 
 # ScreenpipeOS local capture and build artifacts
 .screenpipeos-data/
+RewindHistory/
+rewindredo-rules.json
 .screenpipeos-test/
 screenpipeos/dist/
 screenpipeos/native/.build/

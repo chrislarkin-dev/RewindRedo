@@ -9,7 +9,7 @@ async fn all_time_cursor_handles_ties_inserts_deletes_and_filters() {
         .await
         .unwrap();
     pool.execute("CREATE TABLE frames(id INTEGER PRIMARY KEY AUTOINCREMENT,timestamp TEXT,full_text TEXT,accessibility_text TEXT,app_name TEXT,window_name TEXT);
-        CREATE TABLE audio_transcriptions(id INTEGER PRIMARY KEY AUTOINCREMENT,timestamp TEXT,transcription TEXT,device TEXT,start_time REAL,end_time REAL,speaker_id INTEGER);
+        CREATE TABLE audio_transcriptions(id INTEGER PRIMARY KEY AUTOINCREMENT,timestamp TEXT,transcription TEXT,device TEXT,start_time REAL,end_time REAL,speaker_id INTEGER,is_input_device INTEGER,zoom_label TEXT);
         CREATE TABLE speakers(id INTEGER PRIMARY KEY, name TEXT);
         INSERT INTO speakers VALUES(1, 'Review speaker');
         CREATE INDEX f_time ON frames(julianday(timestamp),id);
@@ -28,6 +28,16 @@ async fn all_time_cursor_handles_ties_inserts_deletes_and_filters() {
             sqlx::query("INSERT INTO audio_transcriptions(timestamp,transcription) VALUES(?, 'shared 100% record')").bind(date).execute(&pool).await.unwrap();
         }
     }
+    sqlx::query("UPDATE audio_transcriptions SET is_input_device=id%2 WHERE id<21").execute(&pool).await.unwrap();
+    sqlx::query("UPDATE audio_transcriptions SET zoom_label='Casey' WHERE id=1").execute(&pool).await.unwrap();
+    for kind in ["mic", "playback"] {
+        let result = page(&pool, Filter {kind:Some(kind.into()), ..Default::default()}, None, 50).await.unwrap();
+        assert_eq!(result.items.len(), 10);
+        assert!(result.items.iter().all(|item| item.kind=="audio" && item.audio_source.as_deref()==Some(kind)));
+    }
+    let named = page(&pool, Filter { q:"Casey".into(), ..Default::default()}, None, 50).await.unwrap();
+    assert_eq!(named.items.len(),1);
+    assert_eq!(named.items[0].zoom_label.as_deref(),Some("Casey"));
     for ascending in [true, false] {
         let filter = Filter {
             ascending,

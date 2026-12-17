@@ -1007,6 +1007,9 @@ impl SCServer {
                     }
                 }),
             )
+            .route("/history/missing-audio", get(crate::routes::history::missing_audio))
+            .route("/history/missing-audio/:id", axum::routing::post(crate::routes::history::recover_audio))
+            .route("/history/audio/:id/zoom-label", axum::routing::post(crate::routes::history::label_segment))
             .route("/history/speakers/:id/label", axum::routing::post(crate::routes::history::label_speaker))
             .route("/history/audio-policy", get(crate::audio_ring::status).post(crate::audio_ring::configure))
             .route("/history", get(crate::routes::history::history))

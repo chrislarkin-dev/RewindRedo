@@ -19,6 +19,16 @@ struct HistoryRecord: Codable, Identifiable, Hashable {
     let end_time: Double?
     let speaker_id: Int?
     let speaker_name: String?
+    let zoom_label: String?
+    let audio_source: String?
+    var channel: String {
+        switch audio_source { case "mic": return "Microphone"; case "playback": return "Mac playback"; default: return "Audio" }
+    }
+    static func preciseDate(_ stamp:String) -> Date? {
+        let format=ISO8601DateFormatter()
+        format.formatOptions=[.withInternetDateTime,.withFractionalSeconds]
+        return format.date(from:stamp)
+    }
     var date: Date {
         let precise = ISO8601DateFormatter(); precise.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         return precise.date(from: timestamp) ?? ISO8601DateFormatter().date(from: timestamp) ?? .distantPast
@@ -30,6 +40,10 @@ struct UIRecorder: Decodable { let configured: Bool; let running: Bool; let inpu
 struct AudioPipeline: Decodable {
     let db_inserted: Int?
     let segments_deferred: Int?
+    let vad_passed: Int?
+    let vad_rejected: Int?
+    let transcriptions_empty: Int?
+    let transcription_errors: Int?
 }
 struct Health: Decodable {
     let audio_pipeline: AudioPipeline?
@@ -38,7 +52,19 @@ struct Health: Decodable {
     let ui_recorder: UIRecorder?
 }
 struct Retention: Decodable { let enabled: Bool; let retention_days: Int; let mode: String; let last_error: String? }
-struct EngineStatus: Decodable { let data_dir: String; let storage_available: Bool; let health: Health; let retention: Retention? }
+struct SourceHealth: Decodable {
+    let enabled: Bool
+    let devices: Int
+    let last_transcript: String?
+    var description: String {
+        let state = !enabled ? "Off" : (devices == 0 ? "No stream" : "Stream open")
+        guard let stamp=last_transcript, let date=ISO8601DateFormatter().date(from:stamp) ?? HistoryRecord.preciseDate(stamp) else {
+            return state + " · No transcript yet"
+        }
+        return state + " · Last transcript " + date.formatted(date:.abbreviated,time:.shortened)
+    }
+}
+struct EngineStatus: Decodable { let sources: [String:SourceHealth]?; let data_dir: String; let storage_available: Bool; let health: Health; let retention: Retention? }
 
 struct ClientError: LocalizedError {
     let message: String
@@ -132,11 +158,50 @@ final class EngineAPI: @unchecked Sendable {
     @Published var inspect: HistoryRecord?
     @Published var searchTerm = ""
     let engine = LocalEngine()
+    #if !GUEST_DEMO
+    @Published var plan = (try? HistoryStorage.readPlan(HistoryStorage.current())) ?? CapturePlan()
+    @Published var settingsOpen = false
+    @Published var guideOpen = false
+    @Published var webActive = false
+    @Published var resumeAt: Date?
+    private var timer: Task<Void,Never>?
+    func toggleWeb() async {
+        do { webActive = try await engine.toggleWeb(!webActive); actionError = nil }
+        catch { actionError = error.localizedDescription }
+    }
+    func cancelTimer() {
+        timer?.cancel(); timer=nil;resumeAt=nil
+    }
+    func pause(minutes: Int) async {
+        guard process?.mode == "record", !busy else { return }
+        let approved = plan
+        guard let location = try? HistoryStorage.current() else { return }
+        await update(.stop)
+        guard process?.running == false && actionError == nil else { return }
+        resumeAt = Date().addingTimeInterval(Double(minutes * 60))
+        timer = Task { [weak self] in
+            do { try await Task.sleep(for:.seconds(minutes * 60)) } catch { return }
+            guard let self, !Task.isCancelled else { return }
+            self.resumeAt=nil
+            guard let saved = try? HistoryStorage.readPlan(location), saved == approved,
+                  (try? HistoryStorage.current()) == location,
+                  FileManager.default.fileExists(atPath:location.appendingPathComponent(CapturePlan.filename).path),
+                  self.process?.running == false else {
+                self.actionError="History location or rules changed. Automatic resume cancelled."
+                return
+            }
+            await self.update(.start)
+        }
+    }
+    #endif
     private var checking = false
     private var controlGeneration = 0
     var external: Bool { engine.direct || (engine.env["SCREENPIPEOS_API_KEY"] != nil && process?.running != true && engine.env["SCREENPIPEOS_API_URL"] != nil) }
     var modeTitle: String {
         if busy { return "Updating engine…" }
+        #if !GUEST_DEMO
+        if let resumeAt { return "Paused until " + resumeAt.formatted(date:.omitted,time:.shortened) }
+        #endif
         if process?.mode == "browse" { return "Browse only · recording off" }
         if process?.running == true { return status == nil ? "Waiting for recording permissions or startup…" : "Recording mode" }
         if external { return "External connection" }
@@ -151,11 +216,27 @@ final class EngineAPI: @unchecked Sendable {
         if action != .status { busy = true; actionError = nil }
         defer { if current == controlGeneration { checking = false; busy = false } }
         do {
+            #if !GUEST_DEMO
+            if action != .status { cancelTimer() }
+            if action == .start {
+                let location = try HistoryStorage.current()
+                guard try HistoryStorage.readPlan(location) == plan else {
+                    throw ClientError(message:"Rules changed. Open Capture settings and review before recording.")
+                }
+                if !FileManager.default.fileExists(atPath:location.appendingPathComponent(CapturePlan.filename).path) {
+                    try HistoryStorage.save(plan,to:location)
+                }
+            }
+            #endif
             let previous = process?.pid
             if !engine.direct {
                 let result = try await engine.control(action)
                 guard current == controlGeneration else { return }
                 process = result
+                #if !GUEST_DEMO
+                if result.running && resumeAt != nil { cancelTimer() }
+                if webActive { webActive = await engine.webRunning() }
+                #endif
             }
             if process?.running != true && (action == .stop || !external) {
                 disconnect()
@@ -321,11 +402,13 @@ struct RecordDetail: View {
     @State private var mediaError: String?
     @State private var mediaLoading = false
     @State private var temporaryAudio: URL?
+    @State private var zoomOpen=false
+    @State private var labelError=""
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 HStack {
-                    Label(record.kind == "screen" ? "Screen capture" : "Audio transcript", systemImage: record.kind == "screen" ? "display" : "waveform")
+                    Label(record.kind == "screen" ? "Screen capture" : record.channel + " transcript", systemImage: record.kind == "screen" ? "display" : "waveform")
                     Spacer()
                     Text(record.date, format: .dateTime.year().month().day().hour().minute().second()).foregroundStyle(.secondary)
                 }.font(.subheadline)
@@ -369,7 +452,25 @@ struct RecordDetail: View {
                         }
                     }
                 }
-                if record.kind == "audio" && !review { SpeakerReview(record: record, model: model) }
+                if record.kind == "audio" && !review {
+                    #if !GUEST_DEMO
+                    Button("Match Zoom transcript…",systemImage:"person.2.wave.2"){zoomOpen=true}
+                        .sheet(isPresented:$zoomOpen,onDismiss:{Task{await model.reload()}}){
+                            ZoomReview(anchor:record,api:api,model:model)
+                        }
+                    if let name=record.zoom_label {
+                        Text("Zoom · "+name).bold()
+                        Button("Remove segment label") {
+                            Task {
+                                do {try await api.segment(record,name:"",previous:name);await model.reload()}
+                                catch {labelError=error.localizedDescription}
+                            }
+                        }
+                        if !labelError.isEmpty {Text(labelError).foregroundStyle(.orange)}
+                    }
+                    #endif
+                    SpeakerReview(record: record, model: model)
+                }
                 if let mediaError { Label(mediaError, systemImage: "exclamationmark.triangle").foregroundStyle(.orange) }
                 Divider()
                 Text(record.kind == "screen" ? "Screen text" : "Transcript").font(.headline)
@@ -419,6 +520,10 @@ struct HistoryWindow: View {
             HStack(spacing: 14) {
                 Image(systemName: "backward.end.fill").font(.title2)
                 Text("RewindRedo").font(.title2.bold())
+                #if !GUEST_DEMO
+                Button("Capture settings",systemImage:"slider.horizontal.3") { model.settingsOpen=true }.keyboardShortcut(",")
+                Button("Guide",systemImage:"book") { model.guideOpen=true }
+                #endif
                 Button("Steps (\(model.draft.steps.count))") { model.editing = true }
                     .disabled(model.draft.steps.isEmpty && model.draft.title.isEmpty)
                     .keyboardShortcut("d", modifiers: [.command,.shift])
@@ -433,7 +538,7 @@ struct HistoryWindow: View {
                 Picker("Show", selection: Binding(get: { model.kind }, set: { kind in
                     model.kind = kind; model.speakerID = nil; Task { await model.reload() }
                 })) {
-                    Text("All captures").tag(""); Text("Screens").tag("screen"); Text("Transcripts").tag("audio")
+                    Text("All captures").tag(""); Text("Screens").tag("screen"); Text("Transcripts").tag("audio"); Text("Microphone").tag("mic"); Text("Mac playback").tag("playback")
                 }.labelsHidden().frame(width: 138).accessibilityLabel("Capture type")
                 if let id = model.speakerID {
                     Button("Speaker \(id) ×") { model.speakerID = nil; Task { await model.reload() } }
@@ -453,12 +558,19 @@ struct HistoryWindow: View {
                 Label(model.modeTitle, systemImage: model.process?.mode == "record" ? "record.circle" : "clock")
                     .fontWeight(.semibold)
                 Spacer()
+                #if !GUEST_DEMO
+                if model.resumeAt != nil {
+                    Button("Stay stopped"){model.cancelTimer()}
+                } else if model.process?.mode == "record" {
+                    PauseMenu(model:model)
+                }
+                #endif
                 if !model.engine.direct {
                     if model.process?.managed == true {
                         #if GUEST_DEMO
                         Button("Explore Apple.com") { exploring = true }.disabled(model.status == nil)
                         #endif
-                        Text("Quitting leaves the engine running.").foregroundStyle(.secondary)
+                        Text("Quitting leaves the engine running.").foregroundStyle(.secondary).lineLimit(1)
                         Button("Stop engine") { Task { await model.update(.stop) } }
                     } else if !model.external {
                         Button("Browse only") { Task { await model.update(.browse) } }
@@ -480,8 +592,9 @@ struct HistoryWindow: View {
                     Text("Guest demo").font(.headline)
                     Text("Browse only loads a fictional design review. Explore Apple.com can save a public page to this guest. No desktop or microphone recording.")
                     #else
-                    Text("Start recording").font(.headline)
-                    Text("Capture your screen, microphone and system audio. Allow Screen Recording and Microphone in System Settings. Recording continues if you close this window.")
+                    Text("Choose what to capture").font(.headline)
+                    Text(model.plan.summary).bold().foregroundStyle(.teal)
+                    Text("Open Capture settings to choose displays, block apps or set hours. Start recording uses the saved rules. Stop the engine to change them.")
                     #endif
                     if let path = model.process?.data_dir { Text(path).font(.caption.monospaced()).textSelection(.enabled) }
                 }.frame(maxWidth: 530, maxHeight: .infinity, alignment: .leading).padding(36)
@@ -497,7 +610,7 @@ struct HistoryWindow: View {
                                 VStack(alignment: .leading, spacing: 6) {
                                     HStack { Image(systemName: record.kind == "screen" ? "display" : "waveform"); Text(record.app_name.isEmpty ? "Capture" : record.app_name).fontWeight(.medium); Spacer() }
                                     Text(record.text.isEmpty ? "No indexed text" : record.excerpt(matching: model.searchTerm)).lineLimit(2).font(.callout)
-                                    if let speaker = record.speaker { Text(speaker).font(.caption.bold()) }
+                                    if record.kind == "audio" { Text([record.channel,record.speaker].compactMap{$0}.joined(separator:" · ")).font(.caption.bold()) }
                                     Text(record.date, format: .dateTime.year().month().day().hour().minute().second()).font(.caption).foregroundStyle(.secondary)
                                 }.padding(.vertical, 7).tag(record.id)
                             }
@@ -536,7 +649,15 @@ struct HistoryWindow: View {
                     if let retentionError = status.retention?.last_error { Text(retentionError).foregroundStyle(.orange) }
                     if !status.storage_available { Text("Capture drive unavailable. Reconnect it and restart the engine.").foregroundStyle(.red) }
                 }
-                Text("v1.4.0 · Build 9BB24794.005 · Times in \(TimeZone.current.identifier)").foregroundStyle(.tertiary)
+                HStack {
+                    Text("v1.6.0 · Build 9BB26E53.007 · Times in \(TimeZone.current.identifier)").foregroundStyle(.tertiary)
+                    #if !GUEST_DEMO
+                    Spacer()
+                    if let path = model.process?.data_dir { Text(HistoryStorage.capacity(URL(fileURLWithPath:path))) }
+                    if model.webActive { Text("http://127.0.0.1:3035").textSelection(.enabled) }
+                    Button(model.webActive ? "Stop browser companion" : "Start browser companion") { Task { await model.toggleWeb() } }
+                    #endif
+                }
             }.font(.caption).padding(10).frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(minWidth: 1000, minHeight: 650)
@@ -545,13 +666,18 @@ struct HistoryWindow: View {
         .onChange(of: model.ascending) { _, _ in Task { await model.reload() } }
         #if GUEST_DEMO
         .sheet(isPresented: $exploring) { GuestExplorer(model:model) }
+        #else
+        .sheet(isPresented: $model.settingsOpen) { CapturePreferences(model:model) }
+        .sheet(isPresented: $model.guideOpen) { GuideSheet() }
         #endif
         .sheet(isPresented: $model.editing) { TaskEditor(model: model) }
         .alert("Start recording this Mac?", isPresented: $confirmCapture) {
             Button("Cancel", role: .cancel) {}
             Button("Start recording") { Task { await model.update(.start) } }
         } message: {
-            Text("Screen content, microphone, system audio and permitted app activity will be indexed on the configured drive. Recording continues after you quit. Choose Stop engine to end it.")
+            #if !GUEST_DEMO
+            Text(model.plan.summary + "\nEntire qualifying displays are captured." + (model.plan.sound ? " Audio applies to this whole Mac." : "") + " Recording continues after you quit. Choose Stop engine to end it.")
+            #endif
         }
         .task {
             guard observeEngine else { return }
@@ -576,6 +702,11 @@ struct HistoryWindow: View {
                     Button("Load more") { Task { await model.more() } }.keyboardShortcut("l", modifiers: [.command, .shift])
                 }
             }
+        #if !GUEST_DEMO
+        MenuBarExtra("RewindRedo",systemImage:model.resumeAt != nil ? "pause.circle" : model.process?.mode == "record" ? "record.circle.fill" : "backward.end.fill") {
+            TrayControls(model:model)
+        }
+        #endif
     }
 }
 

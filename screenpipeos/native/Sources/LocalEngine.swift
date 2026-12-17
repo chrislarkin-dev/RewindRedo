@@ -14,8 +14,7 @@ struct ProcessStatus: Decodable, Sendable {
 
 enum EngineAction: String { case status, start, browse, stop }
 
-// The app is built for this checkout. Finder supplies a minimal PATH. Use the
-// build-time source location, never a command or executable from an API response.
+// Installed copies carry their own runtime. Source probes use the checkout.
 actor LocalEngine {
     #if GUEST_DEMO
     private let repo = Bundle.main.resourceURL!.appendingPathComponent("runtime")
@@ -32,12 +31,51 @@ actor LocalEngine {
         _ = try run(node, ["--disable-warning=ExperimentalWarning","guest-data.mjs","page",file,title,path])
     }
     #else
-    private let repo = URL(fileURLWithPath: #filePath)
-        .deletingLastPathComponent().deletingLastPathComponent()
-        .deletingLastPathComponent().deletingLastPathComponent()
-    nonisolated let env = ProcessInfo.processInfo.environment
-
+    private let repo: URL = {
+        if let resources = Bundle.main.resourceURL, Bundle.main.bundleURL.pathExtension == "app" {
+            return resources.appendingPathComponent("runtime")
+        }
+        return URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+    }()
+    nonisolated var env: [String:String] {
+        var settings = ProcessInfo.processInfo.environment
+        if let location = try? HistoryStorage.current() { settings["SCREENPIPEOS_DATA_DIR"] = location.path }
+        return settings
+    }
+    private var node: URL {
+        let bundled = repo.appendingPathComponent("node")
+        if FileManager.default.isExecutableFile(atPath:bundled.path) { return bundled }
+        return URL(fileURLWithPath: FileManager.default.isExecutableFile(atPath:"/usr/local/bin/node") ? "/usr/local/bin/node" : "/opt/homebrew/bin/node")
+    }
+    private var web: Process?
+    func toggleWeb(_ start: Bool) async throws -> Bool {
+        if !start { if web?.isRunning == true { web?.terminate() }; web=nil; return false }
+        if web?.isRunning == true { return true }
+        let folder = try HistoryStorage.current()
+        try HistoryStorage.prepare(folder)
+        let task = Process()
+        task.currentDirectoryURL = repo
+        task.executableURL = node
+        task.arguments = ["screenpipeos/web/server.mjs"]
+        var settings = env
+        settings["PATH"] = runtimePath
+        settings["SCREENPIPEOS_APP_PID"] = String(ProcessInfo.processInfo.processIdentifier)
+        settings["SCREENPIPEOS_DATA_DIR"] = folder.path
+        task.environment = settings
+        task.standardOutput = FileHandle.nullDevice
+        task.standardError = FileHandle.nullDevice
+        task.standardInput = FileHandle.nullDevice
+        try task.run()
+        web = task
+        try await Task.sleep(for:.seconds(1))
+        guard task.isRunning else { throw ClientError(message:"Browser companion could not start. Check port 3035.") }
+        return true
+    }
+    func webRunning() -> Bool { web?.isRunning == true }
     #endif
+    private var runtimePath: String { repo.appendingPathComponent("target/debug").path + ":/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin" }
     nonisolated var direct: Bool {
         guard let url = env["SCREENPIPEOS_API_URL"] else { return false }
         return url != "http://127.0.0.1:" + (env["SCREENPIPEOS_PORT"] ?? "3030")
@@ -51,7 +89,7 @@ actor LocalEngine {
         var settings = env
         settings["HOME"] = FileManager.default.homeDirectoryForCurrentUser.path
         settings["TMPDIR"] = FileManager.default.temporaryDirectory.path
-        settings["PATH"] = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+        settings["PATH"] = runtimePath
         settings["SCREENPIPE_DATA_DIR"] = env["SCREENPIPEOS_DATA_DIR"] ?? repo.appendingPathComponent(".screenpipeos-data").path
         settings["SCREENPIPE_NO_REMINDERS"] = "1"
         settings["SCREENPIPE_NO_UPDATE_CHECK"] = "1"
@@ -78,7 +116,9 @@ actor LocalEngine {
         guard action != .start else { throw ClientError(message:"Guest demo cannot record desktop activity.") }
         let bytes = try run(node, ["screenpipeos/scripts/control.mjs",action.rawValue])
         #else
-        let paths = ["/usr/local/bin/node", "/opt/homebrew/bin/node"]
+        let location = try HistoryStorage.current()
+        if action == .start || action == .browse { try HistoryStorage.prepare(location) }
+        let paths = [node.path]
         guard let node = paths.first(where: FileManager.default.isExecutableFile(atPath:)) else {
             throw ClientError(message: "Install Node 22 or later at /usr/local/bin or /opt/homebrew/bin.")
         }
@@ -89,6 +129,9 @@ actor LocalEngine {
 
     func connect() throws -> EngineAPI {
         if direct || env["SCREENPIPEOS_API_KEY"] != nil { return try EngineAPI() }
+        #if !GUEST_DEMO
+        try HistoryStorage.prepare(HistoryStorage.current())
+        #endif
         let bytes = try run(repo.appendingPathComponent("target/debug/screenpipe"), ["auth","token"], secret: true)
         let token = String(decoding: bytes, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !token.isEmpty else { throw ClientError(message: "Missing local engine credential.") }

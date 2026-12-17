@@ -55,12 +55,19 @@ export function createEngineControl({repo, dataDir, port, enabled=true, capture=
       }
       if(await portBusy())throw new Error('Engine port is already in use. No second engine was started.');
       await access(binary);
+      if (!browse) {
+        const rules=resolve(dataDir,'rewindredo-rules.json');
+        try { await access(rules); } catch {
+          throw Error('Open Capture settings in RewindRedo and save your rules before recording.');
+        }
+        await access(resolve(repo,'target/debug/libRewindRules.dylib'));
+      }
       await mkdir(resolve(dataDir,'logs'),{recursive:true,mode:0o700});
       const log=await open(resolve(dataDir,'logs/engine-launch.log'),'a',0o600);
       let child;
       try{
         child=spawn(binary,['record','--data-dir',dataDir,'--port',String(port),'--disable-telemetry','--audio-transcription-engine','whisper-tiny','--transcription-mode','realtime','--disable-keyboard-capture','--disable-clipboard-capture',...(browse?['--browse-only']:[])],{
-          detached:true,stdio:['ignore',log.fd,log.fd],env:{...process.env,SCREENPIPE_DATA_DIR:dataDir,RUST_LOG:'error',SCREENPIPE_LOG:'error',SCREENPIPE_NO_REMINDERS:'1',SCREENPIPE_NO_UPDATE_CHECK:'1'}
+          detached:true,stdio:['ignore',log.fd,log.fd],env:{...process.env,REWINDREDO_REQUIRE_RULES:'1',SCREENPIPE_DATA_DIR:dataDir,RUST_LOG:'error',SCREENPIPE_LOG:'error',SCREENPIPE_NO_REMINDERS:'1',SCREENPIPE_NO_UPDATE_CHECK:'1'}
         });
         await new Promise((ok,bad)=>{child.once('spawn',ok);child.once('error',bad);});
         await writeFile(pidFile,String(child.pid)+'\n',{mode:0o600});child.unref();

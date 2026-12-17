@@ -28,6 +28,8 @@ pub struct Cursor {
 pub struct Record {
     pub speaker_id: Option<i64>,
     pub speaker_name: Option<String>,
+    pub zoom_label: Option<String>,
+    pub audio_source: Option<String>,
     pub id: String,
     pub kind: String,
     pub record_id: i64,
@@ -68,7 +70,7 @@ pub async fn page(
         filter
             .kind
             .as_deref()
-            .is_none_or(|k| matches!(k, "screen" | "audio")),
+            .is_none_or(|k| matches!(k, "screen" | "audio" | "mic" | "playback")),
         "invalid kind"
     );
     anyhow::ensure!(
@@ -109,7 +111,7 @@ pub async fn page(
             "COALESCE(full_text, accessibility_text, '')",
             "COALESCE(app_name,'')",
             "COALESCE(window_name,'')",
-            "NULL AS start_time, NULL AS end_time, NULL AS speaker_id, NULL AS speaker_name",
+            "NULL AS start_time, NULL AS end_time, NULL AS speaker_id, NULL AS speaker_name, NULL AS zoom_label, NULL AS audio_source",
         ),
         (
             "audio_transcriptions",
@@ -117,18 +119,18 @@ pub async fn page(
             "COALESCE(transcription,'')",
             "COALESCE(device,'')",
             "''",
-            "start_time, end_time, speaker_id, (SELECT name FROM speakers WHERE speakers.id = audio_transcriptions.speaker_id) AS speaker_name",
+            "start_time, end_time, speaker_id, (SELECT name FROM speakers WHERE speakers.id = audio_transcriptions.speaker_id) AS speaker_name, zoom_label, CASE is_input_device WHEN 1 THEN 'mic' WHEN 0 THEN 'playback' END AS audio_source",
         ),
     ] {
         branches.push(format!("SELECT * FROM (SELECT id AS record_id, '{kind}' AS kind, timestamp, julianday(timestamp) AS sort_time, {text} AS text, {app} AS app_name, {window} AS window_name, {extra}
             FROM {table} WHERE id <= {maxid}
-            AND (?9 IS NULL OR ?9 = '{kind}')
+            AND (?9 IS NULL OR ?9 = '{kind}' OR ?9 = audio_source)
             AND (?10 IS NULL OR {speaker_filter})
             AND julianday(timestamp) IS NOT NULL
             AND (?1 IS NULL OR julianday(timestamp) >= julianday(?1))
             AND (?2 IS NULL OR julianday(timestamp) < julianday(?2))
             AND (?3 IS NULL OR (julianday(timestamp), '{kind}', id) {cmp} (?3, ?4, ?5))
-            AND (?6 = '' OR {text} LIKE ?7 ESCAPE '\\')
+            AND (?6 = '' OR {text} LIKE ?7 ESCAPE '\\' OR zoom_label LIKE ?7 ESCAPE '\\')
             ORDER BY julianday(timestamp) {order}, id {order} LIMIT ?8)",
             speaker_filter = if kind == "audio" { "speaker_id = ?10" } else { "0" },
             maxid = if kind == "screen" { state.max_frame } else { state.max_audio }));
@@ -165,6 +167,8 @@ pub async fn page(
         items.push(Record {
             speaker_id: row.try_get("speaker_id")?,
             speaker_name: row.try_get("speaker_name")?,
+            zoom_label: row.try_get("zoom_label")?,
+            audio_source: row.try_get("audio_source")?,
             id: format!("{kind}:{id}"),
             media_url: if kind == "screen" {
                 format!("/frames/{id}")

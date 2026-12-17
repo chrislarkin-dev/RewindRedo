@@ -16,7 +16,7 @@ export function installFeatures({$, element, load, showError, state}) {
   const kind = element('select');
   kind.id = 'media-type';
   kind.setAttribute('aria-label','Capture type');
-  for (const [value, title] of [['','All captures'],['screen','Screens'],['audio','Transcripts']]) {
+  for (const [value, title] of [['','All captures'],['screen','Screens'],['audio','Transcripts'],['mic','Microphone'],['playback','Mac playback']]) {
     kind.add(new Option(title,value));
   }
   filters.prepend(kind);
@@ -32,7 +32,7 @@ export function installFeatures({$, element, load, showError, state}) {
 
   function source(r) {
     const group = r.speaker_id ? 'Speaker '+r.speaker_id+(r.speaker_name?' · '+r.speaker_name:'') : '';
-    return [r.id,r.timestamp,r.app_name,r.window_name,group].filter(Boolean).join(' | ');
+    return [r.id,r.timestamp,r.app_name,r.window_name,r.audio_source,r.zoom_label?'Zoom · '+r.zoom_label:group].filter(Boolean).join(' | ');
   }
   function excerpt(r) {
     const text = r.text.trim().replace(/\s+/g,' ');
@@ -86,6 +86,7 @@ export function installFeatures({$, element, load, showError, state}) {
   }
 
   function speakerTools(row,r) {
+    if(r.zoom_label) row.append(element('strong',null,'Zoom · '+r.zoom_label+' (this segment)'));
     if(!r.speaker_id){row.append(element('span',null,'No speaker group detected'));return;}
     const id=r.speaker_id;
     const field=element('input');field.value=r.speaker_name||'';field.maxLength=80;

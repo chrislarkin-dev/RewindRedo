@@ -39,9 +39,9 @@ pub async fn prepare_segments(
     // On Windows, WASAPI delivers lower audio levels than CoreAudio, so we
     // must feed Silero at its native frame size to preserve its LSTM temporal
     // state — using 1600 caused 68ms gaps that broke speech detection.
-    #[cfg(target_os = "windows")]
+    #[cfg(any(target_os = "windows", target_os = "macos"))]
     let frame_size = 512;
-    #[cfg(not(target_os = "windows"))]
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
     let frame_size = 1600;
     let vad_engine = vad_engine.clone();
 
@@ -69,6 +69,8 @@ pub async fn prepare_segments(
             Ok(VadStatus::Speech) => {
                 if let Ok(processed_audio) = spectral_subtraction(chunk, noise) {
                     new_chunk = processed_audio;
+                    // The FFT zero-pads to 1600. Padding must not shift speaker timestamps.
+                    new_chunk.truncate(chunk.len());
                     speech_frame_count += 1;
                 }
             }

@@ -55,7 +55,7 @@ async function load(reset=false){
 function appendRecord(record){
   const li=element('li');li.setAttribute('role','none');
   const button=element('button','record');button.type='button';button.dataset.id=record.id;button.setAttribute('role','option');button.setAttribute('aria-selected','false');button.tabIndex=-1;
-  button.append(element('span','record-top',`${record.kind==='screen'?'SCREEN':'AUDIO'} · ${record.app_name || 'Capture'}`));
+  button.append(element('span','record-top',`${record.kind==='screen'?'SCREEN':record.audio_source==='mic'?'MIC':record.audio_source==='playback'?'PLAYBACK':'AUDIO'} · ${record.app_name || 'Capture'}`));
   button.append(element('span','record-text',record.text || 'No indexed text'));
   const time=element('time',null,timeFormat.format(new Date(record.timestamp)));time.dateTime=record.timestamp;button.append(time);
   button.addEventListener('click',()=>select(record.id));li.append(button);timeline.append(li);
@@ -93,6 +93,10 @@ async function refreshStatus(){
     $('status-dot').classList.toggle('good',status.health.status==='healthy'&&status.storage_available);
     $('health-message').textContent=`${status.health.message} Screen: ${status.health.frame_status}. Audio: ${status.health.audio_status}.`;
     $('storage').textContent=status.data_dir;
+    for(const [key,label] of [['mic','Microphone'],['playback','Mac playback']]){
+      const source=status.sources?.[key];
+      if(source) $('health-message').textContent+=' '+label+' · '+(!source.enabled?'off':source.devices?'stream open':'no stream')+(source.last_transcript?' · last transcript '+timeFormat.format(new Date(source.last_transcript)):' · no transcript yet')+'.';
+    }
     const pipeline=status.health.audio_pipeline;
     $('transcription-state').textContent=pipeline ? `Transcription: ${pipeline.transcription_mode || 'mode unavailable'} · ${pipeline.db_inserted ?? 0} transcript segments indexed this session · ${pipeline.segments_deferred ?? 0} deferred chunks this session. A recorded chunk is not yet a transcript.` : 'Transcription status unavailable or audio disabled.';
     $('retention').textContent=status.retention?(status.retention.enabled?`${status.retention.retention_days} days · ${status.retention.mode}`:'Indefinite'):'Status unavailable';
@@ -128,7 +132,7 @@ async function refreshControls(){
   }catch{$('control-state').textContent='Recording controls unavailable. Restart the local web server.';}
 }
 for(const action of ['start','browse','stop'])$(action+'-engine').addEventListener('click',async()=>{
-  if(action==='start'&&!confirm('Record this Mac’s screen, microphone and system audio? Recording continues after you close this page.'))return;
+  if(action==='start'&&!confirm('Start recording with the display, app and audio settings saved in RewindRedo? Check Capture settings in the Mac app first. Recording continues after you close this page.'))return;
   $('browse-engine').disabled=$('start-engine').disabled=true;$('stop-engine').disabled=true;
   $('control-state').textContent=action==='stop'?'Stopping engine…':'Starting engine…';
   try{

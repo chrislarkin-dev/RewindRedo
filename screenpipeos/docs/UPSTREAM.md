@@ -4,4 +4,4 @@ This is a standalone source snapshot of RewindRedo for Apple Silicon. Its engine
 
 The snapshot includes the Rust workspace, Swift client, browser companion, local control and build scripts, and fictional demo films. It omits enterprise code, upstream desktop applications, CI workflows, upstream media fixtures, Git LFS model pointers, and the development checkout’s experimental branches. Some upstream tests and examples expect those optional fixtures. The engine can download models when needed.
 
-See the [dependency inventory](THIRD_PARTY.json) for recorded license metadata. Each third-party dependency retains its own license. The source build uses the installed FFmpeg. No prebuilt app or third-party runtime is distributed here.
+See the [dependency inventory](THIRD_PARTY.json) for recorded license metadata. Each third-party dependency retains its own license. The local build copies installed FFmpeg and its libraries into the app. Review DISTRIBUTION.md before sharing binaries. No prebuilt app or third-party runtime is distributed here.

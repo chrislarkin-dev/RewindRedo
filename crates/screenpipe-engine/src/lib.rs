@@ -17,6 +17,7 @@ pub mod core;
 pub mod crash_log;
 pub mod drm_detector;
 pub mod event_driven_capture;
+pub mod rewind_rules;
 pub mod external_memory_sync;
 pub mod focus_aware_controller;
 pub mod focus_tracker;
@@ -37,6 +38,7 @@ pub mod pipe_permissions_middleware;
 pub mod pipe_store;
 pub mod pipes_api;
 pub mod power;
+#[cfg(feature = "ai-text-redaction")]
 pub mod privacy_filter;
 pub mod recording_config;
 mod resource_monitor;

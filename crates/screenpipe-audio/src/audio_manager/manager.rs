@@ -582,6 +582,9 @@ impl AudioManager {
     }
 
     pub async fn start_device(&self, device: &AudioDevice) -> Result<()> {
+        if !crate::core::device::source_allowed(&device.device_type) {
+            return Ok(());
+        }
         // Don't restart devices that are paused due to DRM content detection.
         // The monitor watcher will call start_output_devices() when DRM clears.
         if self

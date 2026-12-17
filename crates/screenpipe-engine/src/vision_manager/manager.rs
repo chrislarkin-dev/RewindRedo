@@ -210,6 +210,9 @@ impl VisionManager {
     /// Uses prefix matching (name + resolution) so that position changes after
     /// reconnect don't break the filter.
     pub fn is_monitor_allowed(&self, monitor: &screenpipe_screen::monitor::SafeMonitor) -> bool {
+        if crate::rewind_rules::managed() {
+            return crate::rewind_rules::selected(monitor.id());
+        }
         if self
             .stale_allowlist_fallback
             .load(std::sync::atomic::Ordering::Relaxed)
@@ -268,6 +271,10 @@ impl VisionManager {
         }
 
         let mut task_count = self.recording_tasks.len();
+        if task_count == 0 && crate::rewind_rules::managed() {
+            info!("No selected display present, waiting for a matching connection");
+            return Ok(());
+        }
         if task_count == 0 && total_monitors > 0 && !self.config.use_all_monitors {
             warn!(
                 "VisionManager: allowlist {:?} matched 0/{} display(s) — \
@@ -369,6 +376,7 @@ impl VisionManager {
 
     /// Start recording on a specific monitor
     pub async fn start_monitor(&self, monitor_id: u32) -> Result<()> {
+        anyhow::ensure!(crate::rewind_rules::selected(monitor_id), "Display not selected");
         // Check if already recording
         if self.recording_tasks.contains_key(&monitor_id) {
             debug!("Monitor {} is already recording", monitor_id);
@@ -510,7 +518,7 @@ impl VisionManager {
         // CFR H.264 chunk with NO OCR (the event loop above keeps indexing
         // sparsely). Shares the same Arc<SafeMonitor> + HighFpsController; runs
         // on its own task, aborted in `stop_monitor`.
-        {
+        if !crate::rewind_rules::managed() {
             let hd_config = crate::hd_recorder::HdRecorderConfig {
                 ignored_windows: self.config.ignored_windows.clone(),
                 included_windows: self.config.included_windows.clone(),

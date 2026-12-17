@@ -61,6 +61,10 @@ impl DeviceManager {
     }
 
     pub async fn start_device(&self, device: &AudioDevice) -> Result<()> {
+        anyhow::ensure!(
+            crate::core::device::source_allowed(&device.device_type),
+            "Audio source excluded by the session"
+        );
         if !self.devices().await.contains(device) {
             return Err(anyhow!("device {device} not found"));
         }

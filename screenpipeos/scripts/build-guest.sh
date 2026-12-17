@@ -11,7 +11,7 @@ cp screenpipeos/dist/RewindRedo.app/Contents/Resources/{RewindRedo.icns,LICENSE.
 plutil -replace CFBundleIdentifier -string local.rewindredo.guest.demo "$APP/Contents/Info.plist"
 plutil -replace CFBundleName -string 'RewindRedo Guest' "$APP/Contents/Info.plist"
 cp screenpipeos/scripts/control.mjs "$R/screenpipeos/scripts/"
-cp screenpipeos/web/engine-control.mjs "$R/screenpipeos/web/"
+cp screenpipeos/web/{engine-control,storage}.mjs "$R/screenpipeos/web/"
 cp screenpipeos/native/guest-data.mjs "$R"
 cp target/debug/screenpipe "$R/target/debug/"
 lipo /usr/local/bin/node -thin arm64 -output "$R/node"

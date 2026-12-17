@@ -4,7 +4,7 @@
 
 // The regular client combines retrieval, speaker review and a session-only draft.
 // Feature lab URLs replace this module with the selected historical preview.
-export function installFeatures({$, element, load, showError, state}) {
+export function installFeatures({$, highlighted, element, load, showError, state}) {
   function button(parent, title, action) {
     const b = element('button','secondary',title);
     b.type = 'button';
@@ -86,7 +86,7 @@ export function installFeatures({$, element, load, showError, state}) {
   }
 
   function speakerTools(row,r) {
-    if(r.zoom_label) row.append(element('strong',null,'Zoom · '+r.zoom_label+' (this segment)'));
+    if(r.zoom_label) row.append(highlighted('strong',null,'Zoom · '+r.zoom_label+' (this segment)'));
     if(!r.speaker_id){row.append(element('span',null,'No speaker group detected'));return;}
     const id=r.speaker_id;
     const field=element('input');field.value=r.speaker_name||'';field.maxLength=80;
@@ -132,12 +132,6 @@ export function installFeatures({$, element, load, showError, state}) {
       }
       const row=element('div','source-actions');
       audio.after(row);speakerTools(row,r);
-    }
-    const q=state.filters?.get('q');
-    if(q){
-      const node=$('detail').querySelector('.capture-text');
-      const i=r.text.toLowerCase().indexOf(q.toLowerCase());
-      if(i>=0)node.replaceChildren(r.text.slice(0,i),element('mark',null,r.text.slice(i,i+q.length)),r.text.slice(i+q.length));
     }
   });
 }

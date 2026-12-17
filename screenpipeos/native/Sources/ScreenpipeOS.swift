@@ -6,7 +6,7 @@ import SwiftUI
 import AppKit
 import AVKit
 
-let appBuildLabel = "v3.0.0 · Build 9BB29112.025"
+let appBuildLabel = "v3.0.1 · Build 9BB2922D.026"
 
 struct HistoryRecord: Codable, Identifiable, Hashable {
     let id: String
@@ -202,6 +202,7 @@ final class EngineAPI: @unchecked Sendable {
     @Published var reconstructing = false
     @Published var inspect: HistoryRecord?
     @Published var searchTerm = ""
+    @Published var highlights = SearchHighlights([])
     let engine = LocalEngine()
     #if !GUEST_DEMO
     @Published var plan = (try? HistoryStorage.readPlan(HistoryStorage.current())) ?? CapturePlan()
@@ -383,6 +384,7 @@ final class EngineAPI: @unchecked Sendable {
             let page: HistoryPage = try await api.get("/history", query: filters)
             guard current == generation else { return }
             activeFilters = filters; searchTerm = page.question?.terms.first ?? term
+            highlights = SearchHighlights(page.question.map { $0.terms + [$0.person, $0.app].compactMap { $0 } } ?? [term])
             question=page.question; evidence=[:]
             for hit in page.evidence ?? [] {evidence[hit.id]=hit}
             records = page.items; nextCursor = page.next_cursor
@@ -456,6 +458,7 @@ struct RecordDetail: View {
     @State private var mediaError: String?
     @State private var mediaLoading = false
     @State private var temporaryAudio: URL?
+    private var highlights: SearchHighlights { review ? SearchHighlights([]) : model.highlights }
     @State private var zoomOpen=false
     @State private var labelError=""
     var body: some View {
@@ -468,12 +471,12 @@ struct RecordDetail: View {
                 }.font(.subheadline)
                 if !review,let hit=model.evidence[record.id] {
                     VStack(alignment:.leading,spacing:7) {
-                        Text(hit.summary).textSelection(.enabled)
+                        Text(highlights.styled(hit.summary)).textSelection(.enabled)
                         TextActions(text:hit.summary+"\n"+record.source,filename:"RewindRedo-evidence")
                     }.padding(14).frame(maxWidth:.infinity,alignment:.leading).background(.teal.opacity(0.09),in:RoundedRectangle(cornerRadius:12))
                 }
-                Text(record.app_name.isEmpty ? "Capture" : record.app_name).font(.largeTitle.bold())
-                if !record.window_name.isEmpty { Text(record.window_name).foregroundStyle(.secondary) }
+                Text(highlights.styled(record.app_name.isEmpty ? "Capture" : record.app_name)).font(.largeTitle.bold())
+                if !record.window_name.isEmpty { Text(highlights.styled(record.window_name)).foregroundStyle(.secondary) }
                 HStack {
                     TextActions(text: record.evidence, filename: "RewindRedo-\(record.kind)-\(record.record_id)")
                     if !review {
@@ -492,7 +495,7 @@ struct RecordDetail: View {
                     .help("Add up to 100 nearby screens and transcripts across all apps, including this moment. Review before sharing.")
                 }
                 if mediaLoading { ProgressView("Loading retained media…") }
-                if let image { Image(nsImage: image).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 10)).accessibilityLabel("Screenshot from \(record.date.formatted())") }
+                if let image { SearchScreenshot(image: image, matches: highlights).clipShape(RoundedRectangle(cornerRadius: 10)).accessibilityLabel("Screenshot from \(record.date.formatted())") }
                 if let player {
                     NativeAudioPlayer(player: player).frame(height: 68)
                     HStack {
@@ -520,7 +523,7 @@ struct RecordDetail: View {
                             ZoomReview(anchor:record,api:api,model:model)
                         }
                     if let name=record.zoom_label {
-                        Text("Zoom · "+name).bold()
+                        Text(highlights.styled("Zoom · "+name)).bold()
                         Button("Remove segment label") {
                             Task {
                                 do {try await api.segment(record,name:"",previous:name);await model.reload()}
@@ -535,7 +538,7 @@ struct RecordDetail: View {
                 if let mediaError { Label(mediaError, systemImage: "exclamationmark.triangle").foregroundStyle(.orange) }
                 Divider()
                 Text(record.kind == "screen" ? "Screen text" : "Transcript").font(.headline)
-                Text(record.text.isEmpty ? "No text was indexed for this capture." : record.text).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+                Text(record.text.isEmpty ? AttributedString("No text was indexed for this capture.") : highlights.styled(record.text)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
                 Text("\(record.id) · \(TimeZone.current.identifier)").font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
             }.padding(28)
         }
@@ -684,9 +687,9 @@ struct HistoryWindow: View {
                         List(selection: $model.selection) {
                             ForEach(model.records) { record in
                                 VStack(alignment: .leading, spacing: 6) {
-                                    HStack { Image(systemName: record.kind == "screen" ? "display" : "waveform"); Text(record.app_name.isEmpty ? "Capture" : record.app_name).fontWeight(.medium); Spacer() }
-                                    Text(model.evidence[record.id]?.quote ?? (record.text.isEmpty ? "No indexed text" : record.excerpt(matching: model.searchTerm))).lineLimit(2).font(.callout)
-                                    if record.kind == "audio" { Text([record.channel,record.speaker].compactMap{$0}.joined(separator:" · ")).font(.caption.bold()) }
+                                    HStack { Image(systemName: record.kind == "screen" ? "display" : "waveform"); Text(model.highlights.styled(record.app_name.isEmpty ? "Capture" : record.app_name)).fontWeight(.medium); Spacer() }
+                                    Text(model.highlights.styled(model.evidence[record.id]?.quote ?? (record.text.isEmpty ? "No indexed text" : record.excerpt(matching: model.searchTerm)))).lineLimit(2).font(.callout)
+                                    if record.kind == "audio" { Text(model.highlights.styled([record.channel,record.speaker].compactMap{$0}.joined(separator:" · "))).font(.caption.bold()) }
                                     Text(record.date, format: .dateTime.year().month().day().hour().minute().second()).font(.caption).foregroundStyle(.secondary)
                                 }.padding(.vertical, 7).tag(record.id)
                             }

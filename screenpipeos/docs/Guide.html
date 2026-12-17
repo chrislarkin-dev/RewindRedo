@@ -43,7 +43,7 @@
 <p>Save settings before recording. Switching folders leaves earlier history where it was. Select the original folder containing <code>db.sqlite</code> to revisit it. Do not move a live database. A missing external drive stops recording without switching to internal storage.</p>
 <p>Keep this folder private. It can contain images, recordings, transcript text, logs and local credentials. The default retention period is indefinite. Check free space under Health. Existing explicit retention settings stay in effect.</p></section>
 <section id="find"><h2><span class="num">05</span>Find, replay, repeat</h2>
-<ol><li><strong>Search</strong> <kbd>⌘ F</kbd>. Enter a phrase, then narrow by date, Screens or Transcripts. Choose a moment and use Copy or Save text to retain the source ID and timestamp.</li>
+<ol><li><strong>Search</strong> <kbd>⌘ F</kbd>. Enter a phrase, then narrow by date, Screens or Transcripts. Matching text is highlighted in the results and detail. On Mac, Apple Vision also outlines words it can locate in the selected screenshot. Recognition can miss words. The original image and copied text stay unchanged. Choose a moment and use Copy or Save text to retain the source ID and timestamp.</li>
 <li><strong>Replay.</strong> Check the audio before labeling a detected speaker group. Find speaker searches that group across history. Save an empty label to remove the name.</li>
 <li><strong>Redo.</strong> Choose the task’s last moment and select Draft the preceding 10 minutes. This includes up to 100 nearby results across filters. Remove irrelevant steps, inspect each source and save the text. Drafts live in memory. They never run actions.</li></ol>
 <p class="fine" style="margin-top:18px"><strong>Browser companion.</strong> Choose Start browser companion, then enter <code>http://127.0.0.1:3035</code> in a browser on this Mac. Search with <kbd>⌘ K</kbd> and add steps manually. The bundled companion closes when you quit the app. It uses the same engine and saved rules.</p></section>
@@ -88,7 +88,7 @@
 <dl><dt>Direct download</dt><dd>Register the explicit ID under Certificates, Identifiers &amp; Profiles. The Account Holder can create a Developer ID Application certificate. Sign the helpers and app with hardened runtime and appropriate entitlements, notarize the disk image, staple the ticket and test on a clean Mac.</dd>
 <dt>Mac App Store</dt><dd>Plan for App Sandbox, Apple Distribution signing, permission prompts, a continuous recording indicator and review in App Store Connect. For sales, complete the Paid Apps Agreement, tax and banking steps.</dd>
 <dt>Third-party components</dt><dd>Check licenses even when the price is zero. This build excludes the optional OPF and Tinfoil text filters. Apple frameworks handle media. No FFmpeg or LAME installation is needed. Only record with permission and follow service and workplace rules. Stop capture for protected or private material. Display rules do not redact text.</dd></dl></section>
-</main><footer>RewindRedo &nbsp;·&nbsp; v3.0.0 · Build 9BB29112.025 &nbsp;·&nbsp; Offline user guide</footer>
+</main><footer>RewindRedo &nbsp;·&nbsp; v3.0.1 · Build 9BB2922D.026 &nbsp;·&nbsp; Offline user guide</footer>
 <script>
 let mode='matching';
 const methods=[...document.querySelectorAll('[data-mode]')],move=document.getElementById('mail'),outside=document.getElementById('outside');

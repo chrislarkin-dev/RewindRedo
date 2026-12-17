@@ -18,6 +18,10 @@ try{
   await page.locator('.evidence').waitFor({timeout:6000});
   assert.match(await page.locator('.evidence').innerText(),/Casey.*Friday/);
   assert.match(await page.locator('.evidence').innerText(),/audio:\d+/);
+  for(const area of ['.capture-text','.evidence','.record-text']){
+    const words=(await page.locator(area+' mark').allTextContents()).join(' ').toLowerCase();
+    assert.match(words,/blue cover/);
+  }
   await page.setViewportSize({width:390,height:850});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await search('madeupterm');

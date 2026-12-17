@@ -88,6 +88,14 @@ with tempfile.TemporaryDirectory(prefix="RewindRestore-") as folder:
                 db.execute("INSERT INTO audio_chunks(file_path,timestamp) VALUES(?,?)",(str(old/media),stamp))
                 db.execute("INSERT INTO audio_transcriptions(audio_chunk_id,offset_index,timestamp,transcription,device,is_input_device) VALUES(1,0,?,'Blue cover restoration fixture','Test',0)",(stamp,))
         assert get("/history/audio/1")== (old/media).read_bytes()
+    if previous != runtime:
+        # Open the previous version's store in place before testing relocation.
+        with browse(old) as get:
+            assert get("/history/audio/1") == (old/media).read_bytes()
+            assert len(json.loads(get("/history?q=restoration"))["items"]) == 1
+            assert len(json.loads(get("/history?q=Synthetic"))["items"]) == 2
+            assert get("/frames/1") and get("/frames/2")
+        print("PASS old store opened in place with searchable text, audio, snapshot and compressed video")
     shutil.copytree(old,new)
     def digest(store):
         return hashlib.sha256((store/"db.sqlite").read_bytes()).hexdigest()

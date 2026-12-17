@@ -11,6 +11,28 @@ $('end').value = localDay(new Date());
 const start = new Date();start.setDate(start.getDate()-7);$('start').value=localDay(start);
 $('timezone').textContent=`Times in ${Intl.DateTimeFormat().resolvedOptions().timeZone}`;
 function element(tag, className, text){const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node;}
+// Match only the completed search, even while the user edits the next query.
+function termPattern(terms){
+  const parts=terms.filter(t=>t?.trim()).sort((a,b)=>b.length-a.length)
+    .map(term=>term.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'));
+  return parts.length ? new RegExp(parts.join('|'),'giu') : null;
+}
+function highlighted(tag,cls,text,preview=false){
+  const node=element(tag,cls);
+  const pattern=state.pattern;
+  if(!pattern || !text){node.textContent=text||'';return node;}
+  if(preview){
+    const first=text.search(pattern);
+    if(first>32)text='…'+text.slice(first-32);
+  }
+  let start=0;
+  for(const hit of text.matchAll(pattern)){
+    node.append(text.slice(start,hit.index),element('mark',null,hit[0]));
+    start=hit.index+hit[0].length;
+  }
+  node.append(text.slice(start));
+  return node;
+}
 function showError(message){$('error').hidden=!message;$('error').textContent=message || '';}
 async function api(path,signal){
   const response=await fetch(`/api${path}`,{cache:'no-store',signal});
@@ -46,6 +68,7 @@ async function load(reset=false){
     if(reset){
       state.evidence=new Map();
       const q=page.question;
+      state.pattern=termPattern(q ? [...q.terms,q.person,q.app] : [query.get('q')]);
       $('ask-status').hidden=!$('ask').checked;
       $('ask-status').textContent=q ? (page.items.length?'Matched locally · ':'No supporting evidence · ')+[...q.terms,q.person,q.app,q.source,q.day].filter(Boolean).join(' · ') : 'Try person:Robin pricing yesterday or app:Keynote "blue cover"';
     }
@@ -66,8 +89,9 @@ async function load(reset=false){
 function appendRecord(record){
   const li=element('li');li.setAttribute('role','none');
   const button=element('button','record');button.type='button';button.dataset.id=record.id;button.setAttribute('role','option');button.setAttribute('aria-selected','false');button.tabIndex=-1;
-  button.append(element('span','record-top',`${record.kind==='screen'?'SCREEN':record.audio_source==='mic'?'MIC':record.audio_source==='playback'?'PLAYBACK':'AUDIO'} · ${record.app_name || 'Capture'}`));
-  button.append(element('span','record-text',state.evidence?.get(record.id)?.quote || record.text || 'No indexed text'));
+  button.append(highlighted('span','record-top',`${record.kind==='screen'?'SCREEN':record.audio_source==='mic'?'MIC':record.audio_source==='playback'?'PLAYBACK':'AUDIO'} · ${record.app_name || 'Capture'}`));
+  button.append(highlighted('span','record-text',state.evidence?.get(record.id)?.quote || record.text || record.zoom_label || 'No indexed text',true));
+  if(record.zoom_label)button.append(highlighted('small','zoom-label',record.zoom_label));
   const time=element('time',null,timeFormat.format(new Date(record.timestamp)));time.dateTime=record.timestamp;button.append(time);
   button.addEventListener('click',()=>select(record.id));li.append(button);timeline.append(li);
 }
@@ -80,11 +104,11 @@ function select(id,focus=false){
   if(!record){const empty=element('div','detail-empty');empty.append(element('h2',null,'Your history, within reach.'),element('p',null,'Select a retained capture to open its details.'));detail.append(empty);return;}
   const top=element('div','detail-top');top.append(element('span','kind',record.kind==='screen'?'SCREEN CAPTURE':'AUDIO TRANSCRIPT'));
   const time=element('time',null,timeFormat.format(new Date(record.timestamp)));time.dateTime=record.timestamp;top.append(time);detail.append(top);
-  detail.append(element('h2','detail-title',record.app_name || 'Capture'),element('p','window-title',record.window_name));
+  detail.append(highlighted('h2','detail-title',record.app_name || 'Capture'),highlighted('p','window-title',record.window_name));
   const hit=state.evidence?.get(record.id);
   if(hit){
     const card=element('section','evidence');
-    card.append(element('strong',null,hit.category+' · '+hit.id),element('p',null,'“'+hit.quote+'”'),element('small',null,'Owner · '+(hit.owner||'Unknown')+'    Due · '+(hit.due||'Unknown')));
+    card.append(element('strong',null,hit.category+' · '+hit.id),highlighted('p',null,'“'+hit.quote+'”'),element('small',null,'Owner · '+(hit.owner||'Unknown')+'    Due · '+(hit.due||'Unknown')));
     detail.append(card);
   }
   const mediaError=element('p','media-message','Media is missing or was deliberately evicted. The retained text remains below.');mediaError.hidden=true;
@@ -97,7 +121,7 @@ function select(id,focus=false){
     audio.addEventListener('loadedmetadata',()=>{if(Number.isFinite(record.start_time)&&record.start_time>0)audio.currentTime=record.start_time;});
     audio.addEventListener('error',()=>{mediaError.hidden=false;});detail.append(audio);
   }
-  detail.append(mediaError,element('h3','text-heading',record.kind==='screen'?'Screen text':'Transcript'),element('div','capture-text',record.text || 'No text was indexed for this capture.'));
+  detail.append(mediaError,element('h3','text-heading',record.kind==='screen'?'Screen text':'Transcript'),highlighted('div','capture-text',record.text || 'No text was indexed for this capture.'));
   const identity=element('p','record-id',`${record.id} · ${Intl.DateTimeFormat().resolvedOptions().timeZone}`);identity.dataset.recordId=record.id;detail.append(identity);
   document.dispatchEvent(new CustomEvent('history:selected',{detail:record}));
 }
@@ -165,7 +189,7 @@ for(const action of ['start','browse','stop'])$(action+'-engine').addEventListen
 });
 refreshControls();setInterval(refreshControls,10000);
 
-installFeatures({$,state,api,load,select,element,showError,localDay,timeFormat,filters});
+installFeatures({$,highlighted,state,api,load,select,element,showError,localDay,timeFormat,filters});
 
 async function featureGallery(){
   try{

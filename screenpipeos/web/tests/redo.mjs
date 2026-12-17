@@ -36,7 +36,9 @@ try {
   await page.locator('#media-type').selectOption('screen');
   await page.locator('#query').fill('YEAR-OLD-ANCHOR');
   await page.locator('#query').press('Enter');
-  await page.locator('mark').waitFor();
+  await page.locator('.capture-text mark').waitFor();
+  assert.ok(await page.locator('.record-text mark').count()>0);
+  assert.equal(await page.locator('.capture-text mark').innerText(),'YEAR-OLD-ANCHOR');
   await button('Add step').click();
   await button('Review steps (2)').click();
   const text=page.getByLabel('Editable task steps');
@@ -51,6 +53,18 @@ try {
   await page.setViewportSize({width:390,height:844});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await page.keyboard.press('Escape');
+  const repeated='padding '.repeat(70)+'C++ 🎞 c++ <b>text</b>';
+  rows.find(r=>r.kind==='screen').text=repeated;
+  await page.locator('#query').fill('C++');
+  await page.locator('#query').press('Enter');
+  await page.locator('.capture-text mark').nth(1).waitFor({timeout:6000});
+  assert.deepEqual(await page.locator('.capture-text mark').allTextContents(),['C++','c++']);
+  assert.equal(await page.locator('.capture-text').textContent(),repeated);
+  assert.equal(await page.locator('.capture-text b').count(),0);
+  assert.match(await page.locator('.record-text').innerText(),/^….*C\+\+/);
+  await page.locator('#query').fill('');
+  await page.locator('#query').press('Enter');
+  await page.waitForFunction(()=>document.querySelectorAll('mark').length===0);
   assert.deepEqual(errors,[]);
   console.log('PASS synthetic browser workflow: replay, group name/filter, evidence, highlighted search, two sources, editing, download, 390px');
 } finally {await browser.close();}

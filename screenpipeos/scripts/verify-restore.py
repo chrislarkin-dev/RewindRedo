@@ -73,10 +73,13 @@ with tempfile.TemporaryDirectory(prefix="RewindRestore-") as folder:
         with wave.open(str(old/media),"wb") as audio:
             audio.setparams((1,2,16000,0,"NONE",""))
             audio.writeframes(bytes(32000))
-        for ext,color in (("jpg","blue"),("mp4","red")):
-            sp.run([runtime/"target/debug/ffmpeg","-v","error","-f","lavfi","-i",
-                    f"color=c={color}:s=320x240:r=1:d=2","-frames:v","1" if ext=="jpg" else "2",
-                    old/"data"/("fixture."+ext)],check=True,timeout=20)
+        from PIL import Image
+        import io
+        Image.new("RGB",(320,240),"blue").save(old/"data/fixture.jpg")
+        red = root/"red.png"
+        Image.new("RGB",(320,240),"red").save(red)
+        sp.run([runtime/"target/debug/RewindMedia","compact","1",old/"data/fixture.mp4","balanced"],
+               input=json.dumps([str(red)]*2).encode(),check=True,timeout=20)
         with contextlib.closing(sqlite3.connect(old/"db.sqlite")) as db:
             with db:
                 db.execute("INSERT INTO video_chunks(file_path,device_name,fps) VALUES(?,'Fixture',1)",(str(old/"data/fixture.mp4"),))
@@ -116,8 +119,7 @@ with tempfile.TemporaryDirectory(prefix="RewindRestore-") as folder:
         assert get("/history/audio/1")== (new/media).read_bytes()
         for frame,channel in ((1,2),(2,0)):
             image = get(f"/frames/{frame}")
-            pixel = sp.check_output([runtime/"target/debug/ffmpeg","-v","error","-i","pipe:0",
-                "-vf","scale=1:1","-pix_fmt","rgb24","-f","rawvideo","pipe:1"],input=image,timeout=10)
+            pixel = Image.open(io.BytesIO(image)).convert("RGB").getpixel((10,10))
             assert len(pixel)==3 and pixel[channel]>190 and sum(pixel)-pixel[channel]<65, pixel[:3]
         assert len(json.loads(get("/history?q=restoration"))["items"])==1
     print("PASS disposable restore, preview, missing file, symlink, busy store, backup, search and audio bytes and decoded snapshot/video frames with original offline")

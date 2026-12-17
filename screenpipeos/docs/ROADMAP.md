@@ -1,8 +1,8 @@
 # RewindRedo through 3.0
 
-v2.9.2 · Build 9BB29059.023
+v2.9.3 · Build 9BB29106.024
 
-**Development status** — The [source beta](BETA.md) adds an offline welcome demo, nested code checks and quit warnings. Local search, manual meeting links, movie drafts, playbook revisions, document previews, sound classification, rule backups, drive checks and a private support report are available in source. The first-run [community example](../../.github/CONTRIBUTING.md) uses fictional data. [Direct sync](SYNC.md) needs client registrations, implementation and consent. Apple signing, redistribution review and clean-machine acceptance remain open.
+**Development status** — The [source beta](BETA.md) adds an offline welcome demo, nested code checks and quit warnings. Local search, manual meeting links, movie drafts, playbook revisions, document previews, sound classification, rule backups, drive checks and a private support report are available in source. The first-run [community example](../../.github/CONTRIBUTING.md) uses fictional data. [Direct sync](SYNC.md) needs client registrations, implementation and consent. The hobbyist track publishes source only. Clean-machine acceptance remains open. Signing and binary distribution are deferred.
 
 The product test for 2.0 is a single request. “Find the meeting where we approved the blue cover, show the evidence, and draft the process for doing it again.” By 3.0 another Mac owner should be able to do this without a terminal, a developer account or access to our checkout.
 
@@ -11,7 +11,7 @@ The product test for 2.0 is a single request. “Find the meeting where we appro
 - Build meeting recall, evidence-linked search and reusable workflows together for 2.0.
 - Integrate Google Calendar directly alongside Zoom. Keep local import available without an account.
 - Use an editable agent prompt first. Add local Shortcuts for repeatable, well-defined actions once a user has reviewed the workflow.
-- Target a polished, signed direct Mac download for 3.0. Keep personal use free forever. Explore paid organizational tools and support while preserving MIT rights to the public code. Keep App Store submission as a separate project.
+- Target a source-only hobbyist release for 3.0. Keep personal use free forever. Explore paid organizational tools and support while preserving MIT rights to the public code. Keep App Store submission as a separate project.
 
 ## Proposed sequence
 
@@ -27,7 +27,7 @@ These are working weeks for planning, subject to the checks below and provider r
 | Week 3–4 | 2.0 · Meeting to playbook | Demonstrate the blue-cover request end to end. Save and version a playbook, revise one step from its source, export a sanitized copy and dry-run with different input. No external action without a separate approval. |
 | Week 4–5 | 2.1–2.5 · Repeat safely | Add a small library of reviewed local Shortcuts. Begin with file organization and document preparation. Preview targets and changes, detect collisions, record results and offer rollback where supported. Add speech/music classification and app-specific playback as optional experiments. |
 | Week 5 onward | 2.9 · Distribution beta | Verify clean-machine install, first-run permissions, recording indicator, upgrades, backup and restore, revocation and uninstall. Test offline, low disk space, missing drives, crash recovery, energy use and account-free mode. Recruit external testers only after license clearance and explicit approval. |
-| After beta | 3.0 · Public Mac release | Sign, notarize, staple and test the exact download. Publish help, privacy, component notices, update and support policies. Require independent clean-Mac acceptance, no unresolved data loss or capture-scope defects and explicit release approval. |
+| After beta | 3.0 · Source edition | Publish tested source and reproducible local build instructions. Check the dependency graph, consent guidance, home-only installation and recovery. Track independent clean-Mac acceptance separately. No public binaries. |
 
 ## Start these investigations now
 

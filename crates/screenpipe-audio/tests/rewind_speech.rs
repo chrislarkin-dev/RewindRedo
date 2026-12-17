@@ -34,7 +34,7 @@ async fn synthetic_speech() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-#[ignore = "Requires local Whisper Tiny, Silero, Pyannote and synthetic speech"]
+#[ignore = "Requires local Whisper Tiny, Silero and synthetic speech"]
 async fn indexed_speech_both_directions() {
     use screenpipe_audio::{
         core::{
@@ -42,7 +42,7 @@ async fn indexed_speech_both_directions() {
             engine::AudioTranscriptionEngine,
         },
         metrics::AudioPipelineMetrics,
-        speaker::{embedding::EmbeddingExtractor, embedding_manager::EmbeddingManager},
+        speaker::embedding_manager::EmbeddingManager,
         transcription::{
             engine::TranscriptionEngine, handle_new_transcript, stt::process_audio_input,
         },
@@ -64,7 +64,6 @@ async fn indexed_speech_both_directions() {
     );
     let path = std::env::var("RR_SYNTHETIC_AUDIO").unwrap();
     let (samples, rate) = read_audio_from_file(std::path::Path::new(&path)).unwrap();
-    let models = dirs::cache_dir().unwrap().join("screenpipe/models");
     let engine = Arc::new(AudioTranscriptionEngine::WhisperTiny);
     let local = TranscriptionEngine::new(engine.clone(), None, None, vec![], vec![])
         .await
@@ -72,15 +71,6 @@ async fn indexed_speech_both_directions() {
     let mut session = local.create_session().unwrap();
     let metrics = Arc::new(AudioPipelineMetrics::new());
     let (tx, rx) = crossbeam::channel::unbounded();
-    let extractor = Arc::new(Mutex::new(
-        EmbeddingExtractor::new(
-            models
-                .join("wespeaker_en_voxceleb_CAM++.onnx")
-                .to_str()
-                .unwrap(),
-        )
-        .unwrap(),
-    ));
     for direction in [DeviceType::Input, DeviceType::Output] {
         let device = Arc::new(AudioDevice::new("Synthetic".into(), direction));
         let input = AudioInput {
@@ -91,12 +81,7 @@ async fn indexed_speech_both_directions() {
             capture_timestamp: 1797422400,
         };
         let clip = dir.path().join(format!("{}.mp4", device));
-        assert!(std::process::Command::new("ffmpeg")
-            .args(["-v", "error", "-i", &path, "-c:a", "aac"])
-            .arg(&clip)
-            .status()
-            .unwrap()
-            .success());
+        screenpipe_audio::utils::ffmpeg::write_audio_to_file(&samples, rate, &clip, false).unwrap();
         let intent = screenpipe_db::audio_media::AudioWriteIntent::new(
             clip.to_string_lossy().into_owned(),
             chrono::DateTime::from_timestamp(1797422400, 0).unwrap(),
@@ -108,9 +93,9 @@ async fn indexed_speech_both_directions() {
             Arc::new(tokio::sync::Mutex::new(Box::new(
                 SileroVad::new().await.unwrap(),
             ))),
-            Some(models.join("segmentation-3.0.onnx")),
+            None,
             Arc::new(Mutex::new(EmbeddingManager::new(10))),
-            Some(extractor.clone()),
+            None,
             &dir.path().to_owned(),
             &tx,
             &mut session,

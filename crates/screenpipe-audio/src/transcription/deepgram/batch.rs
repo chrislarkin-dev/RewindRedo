@@ -4,11 +4,9 @@
 
 use crate::transcription::{TranscriptionDiarizationSegment, TranscriptionOutput, VocabularyEntry};
 use anyhow::Result;
-use mp3lame_encoder::{Builder, FlushNoGap, MonoPcm};
 use reqwest::{Client, Response};
 use screenpipe_core::Language;
 use serde_json::Value;
-use std::mem::MaybeUninit;
 use std::net::SocketAddr;
 use std::time::Duration;
 use tokio::net::lookup_host;
@@ -47,8 +45,10 @@ pub async fn transcribe_with_deepgram_detailed(
 ) -> Result<TranscriptionOutput> {
     debug!("starting deepgram transcription");
 
-    // Encode as MP3 for smaller upload size (64kbps mono speech ≈ 8x smaller than WAV)
-    let (audio_bytes, content_type) = create_mp3_data(audio_data, sample_rate)?;
+    // WAV carries its own sample rate.
+    let audio_bytes =
+        crate::transcription::openai_compatible::batch::create_wav_data(audio_data, sample_rate)?;
+    let content_type = "audio/wav";
     debug!(
         "encoded audio: {} bytes as {}",
         audio_bytes.len(),
@@ -57,77 +57,14 @@ pub async fn transcribe_with_deepgram_detailed(
 
     let query_params = create_query_params(languages, vocabulary);
 
-    debug!(
-        "deepgram api key: {}...",
-        &config.auth_token[..config.auth_token.len().min(8)]
-    );
-
     let response = get_deepgram_response(config, audio_bytes, query_params, content_type).await;
 
     handle_deepgram_response(response, device).await
 }
 
-fn create_mp3_data(audio_data: &[f32], sample_rate: u32) -> Result<(Vec<u8>, &'static str)> {
-    let effective_sample_rate = match sample_rate {
-        88200 => 16000,
-        _ => sample_rate,
-    };
-
-    let mut encoder = Builder::new().expect("failed to create mp3lame encoder");
-    encoder.set_num_channels(1).expect("set channels");
-    encoder
-        .set_sample_rate(effective_sample_rate)
-        .expect("set sample rate");
-    encoder
-        .set_brate(mp3lame_encoder::Bitrate::Kbps64)
-        .expect("set bitrate");
-    encoder
-        .set_quality(mp3lame_encoder::Quality::Good)
-        .expect("set quality");
-    let mut encoder = encoder.build().expect("build encoder");
-
-    // Convert f32 samples to i16 for mp3lame
-    let pcm_i16: Vec<i16> = audio_data
-        .iter()
-        .map(|&s| {
-            let clamped = s.clamp(-1.0, 1.0);
-            (clamped * i16::MAX as f32) as i16
-        })
-        .collect();
-
-    let input = MonoPcm(&pcm_i16);
-    let buf_size = mp3lame_encoder::max_required_buffer_size(pcm_i16.len());
-    let mut encode_buf: Vec<MaybeUninit<u8>> = vec![MaybeUninit::uninit(); buf_size];
-
-    let encoded_size = encoder
-        .encode(input, &mut encode_buf)
-        .expect("mp3 encode failed");
-
-    // Safety: encode() initialized the first `encoded_size` bytes
-    let mp3_buf: Vec<u8> = encode_buf[..encoded_size]
-        .iter()
-        .map(|m| unsafe { m.assume_init() })
-        .collect();
-
-    // Flush remaining frames
-    let mut flush_buf: Vec<MaybeUninit<u8>> = vec![MaybeUninit::uninit(); 7200];
-    let flush_size = encoder.flush::<FlushNoGap>(&mut flush_buf).unwrap_or(0);
-    let mut result = mp3_buf;
-    if flush_size > 0 {
-        let flushed: Vec<u8> = flush_buf[..flush_size]
-            .iter()
-            .map(|m| unsafe { m.assume_init() })
-            .collect();
-        result.extend_from_slice(&flushed);
-    }
-
-    Ok((result, "audio/mpeg"))
-}
-
 fn create_query_params(languages: Vec<Language>, vocabulary: &[VocabularyEntry]) -> String {
-    let mut query_params = String::from(
-        "model=nova-3&smart_format=true&sample_rate=16000&diarize=true&utterances=true",
-    );
+    let mut query_params =
+        String::from("model=nova-3&smart_format=true&diarize=true&utterances=true");
 
     // Deepgram language selection (/listen). WITHOUT any language parameter Deepgram
     // defaults to English and silently drops every other language — the cause of

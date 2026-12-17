@@ -20,6 +20,7 @@ use screenpipe_audio::{
     core::device::resolve_audio_devices_for_capture, meeting_detector::MeetingDetector,
 };
 use screenpipe_core::agents::AgentExecutor;
+#[cfg(not(target_os = "macos"))]
 use screenpipe_core::find_ffmpeg_path;
 use screenpipe_core::paths;
 use screenpipe_db::DatabaseManager;
@@ -412,7 +413,13 @@ async fn main() -> anyhow::Result<()> {
 
             // ffmpeg
             eprintln!("dependencies:");
+            #[cfg(target_os = "macos")]
+            let ffmpeg_ok = screenpipe_core::ffmpeg::media_path().is_ok();
+            #[cfg(target_os = "macos")]
+            eprintln!("  Apple media helper available: {ffmpeg_ok}");
+            #[cfg(not(target_os = "macos"))]
             let ffmpeg_ok = find_ffmpeg_path().is_some();
+            #[cfg(not(target_os = "macos"))]
             if ffmpeg_ok {
                 eprintln!("  ffmpeg: ok");
             } else {
@@ -806,6 +813,11 @@ async fn main() -> anyhow::Result<()> {
         }));
     }
 
+    #[cfg(target_os = "macos")]
+    if !config.disable_audio && !record_args.browse_only {
+        screenpipe_core::ffmpeg::media_path()?;
+    }
+    #[cfg(not(target_os = "macos"))]
     // Only require ffmpeg when audio recording is enabled. Vision-only recording
     // should not attempt network installs (important for offline / locked-down
     // Windows environments).

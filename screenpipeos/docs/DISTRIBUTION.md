@@ -1,10 +1,12 @@
 # RewindRedo release checklist
 
-v2.9.2 · Build 9BB29059.023
+v2.9.3 · Build 9BB29106.024
 
 **Local testing only.** This ad hoc signed Apple Silicon build contains the engine, browser companion, Node, a Swift display policy library and media tools. It has no distribution signature or notarization. The [offline guide](Guide.html) explains setup and privacy. No purchase or checkout is required to test it locally.
 
-## Start with a direct Mac download
+## Possible future distribution only
+
+The hobby project publishes source only. Keep compiled apps, disk images, model caches, credentials and history out of GitHub. The following is background for a separate future decision.
 
 [Apple supports selling from your own website](https://developer.apple.com/macos/distribution/). You choose the price, handle payments, receipts, applicable taxes, refunds and support, or engage a merchant of record. The personal app is intended to remain free forever. Optional organizational tools or support could be sold separately. The public MIT license already permits commercial use of the covered source. Keep license terms consistent with recipients’ rights to the included code. A free download carries the same redistribution review.
 
@@ -31,8 +33,9 @@ The audit checks local library references, signature integrity, required resourc
 | Screenpipe base | [Pinned revision](UPSTREAM.md) with [MIT notice](../../LICENSE.md), enterprise source excluded | Preserve notices, check each addition and branding. MIT permits sale. |
 | OPF text runtime | [Pinned notice](https://github.com/screenpipe/opf-rs/blob/e725ad5e8a89ae46e4cb38022a26e746c37329b6/NOTICE) specifies [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). Excluded from the local build. | Keep excluded or secure a commercial license. Check model rights separately. A separate download does not change permitted uses. |
 | Tinfoil | [Pinned AGPL client](https://github.com/tinfoilsh/tinfoil-rs/blob/82143d767b540195dea265df0b01c4b4fc93c424/LICENSE) excluded from the local build | Keep excluded or review combined-work, source and network obligations. Copyleft can allow charging. The disabled search filter returns 503. |
-| FFmpeg and ffprobe | Bundled local GPL v3 or later build with x264 and x265. Local notices in Contents/Resources/Notices. | [Review build options](https://ffmpeg.org/legal.html), supply applicable licenses and corresponding source for distributed binaries, and review codec patents. Consider a smaller compliant build or Apple frameworks. |
-| MP3, speech and other dependencies | Cargo includes LGPL mp3lame bindings. The historical JSON inventory does not cover all native libraries, downloads or model weights. | Review static linking, relinking and notices. Audit Node, native libraries, audio backends, downloaded assets and licenses for the actual release. Test without cloud integrations. |
+| Media | Swift AVFoundation, Core Image and Image I/O handle local AAC, PCM, HEVC and stills. The Mac build excludes FFmpeg, ffprobe, x264, x265 and LAME. | Verify older formats and performance on other Macs. Legacy upstream video merging and FFmpeg-only endpoints are unsupported. |
+| Speaker labels | Mac startup and refresh skip Pyannote and WeSpeaker. Local users can label a Zoom transcript segment manually. | Review access terms and data consent before considering any speaker model. |
+| Other dependencies | The build generates Notices/Rust.json for the locked normal Mac graph and records the Node version. [Node notices](https://github.com/nodejs/node/blob/main/LICENSE) vary by version. | Check the matching Node tag, native libraries, Whisper and Silero weights, attribution and any source requirements separately. The historical JSON inventory is not a release manifest. |
 
 Check the exact build graph using the command below. Default Cargo features include the optional AI integrations for upstream builds. Never rely on the lockfile alone or package an arbitrary previously built engine.
 
@@ -41,11 +44,10 @@ cargo +1.93.1 tree --locked -p screenpipe-engine --target aarch64-apple-darwin \
   --no-default-features --features metal,redact-onnx-cpu -e normal --prefix none --format '{p} {l}' | sort -u
 ```
 
-## User-installed tools and independent replacements
+## Local media checks
 
-A direct Mac edition could detect a separately installed optional tool, check its version and disable the dependent feature if absent. Verify the dependency’s permitted use and whether the programs form a combined work. Avoid automatic downloads. The current engine uses media tools in several paths, so removing them from the bundle alone would break functionality.
+Run the beta suite after building. The media test covers AAC resampling, indexed frame order, time seeking, validation and failure recovery. Mac capture does not search for external codecs. Do not install tools to circumvent service restrictions or media protections.
 
-- For playback, frame extraction, snapshot compaction and export, evaluate AVFoundation and VideoToolbox behind a Swift interface to Rust. Compare timestamps, seeking, orientation, duration, drift, CPU, power and legacy files against a synthetic fixture set. Keep original recordings intact.
 - For privacy, implement independent local detectors in Rust and evaluate false negatives and false positives on synthetic sensitive data. Pattern matches alone do not establish model parity. Audit training data, models and patents separately. Start from behavior specifications and independently authored tests. [U.S. Copyright Office guidance](https://www.copyright.gov/help/faq/faq-protect.html) distinguishes methods from protected expression.
 - For a paid release, review actual binary and source obligations with licensing counsel. Rewriting a wrapper or changing the programming language does not remove obligations for reused code or weights.
 

@@ -31,6 +31,11 @@ with tempfile.TemporaryDirectory() as temp:
     rejected = check(copy)
     assert rejected.returncode and "Unexpected local data" in rejected.stderr, rejected.stderr
     fixture.unlink()
+    legacy = resources/"runtime/target/debug/ffmpeg"
+    legacy.write_bytes(b"fixture")
+    legacy.chmod(0o700)
+    assert "Unexpected executable" in check(copy).stderr
+    legacy.unlink()
     guide = resources/"Guide.html"
     guide.write_text("modified")
     assert check(copy).returncode != 0

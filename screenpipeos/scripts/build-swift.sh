@@ -16,7 +16,7 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$ROOT/screenpipeos/nat
 swiftc -parse-as-library -O -target arm64-apple-macosx14.0 -module-cache-path "$ROOT/screenpipeos/native/.build/ModuleCache" "$ROOT/screenpipeos/native/Sources/"*.swift -o "$APP/Contents/MacOS/RewindRedo"
 cat > "$APP/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict>
-<key>CFBundleExecutable</key><string>RewindRedo</string><key>CFBundleIdentifier</key><string>com.13to5.RewindRedo</string><key>CFBundleName</key><string>RewindRedo</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleShortVersionString</key><string>2.9.2</string><key>CFBundleVersion</key><string>23</string>
+<key>CFBundleExecutable</key><string>RewindRedo</string><key>CFBundleIdentifier</key><string>com.13to5.RewindRedo</string><key>CFBundleName</key><string>RewindRedo</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleShortVersionString</key><string>2.9.3</string><key>CFBundleVersion</key><string>24</string>
 <key>CFBundleIconFile</key><string>RewindRedo.icns</string>
 <key>NSMicrophoneUsageDescription</key><string>RewindRedo records audio for local transcripts when you choose Start recording.</string>
 <key>NSAudioCaptureUsageDescription</key><string>Include system audio in your local history while recording.</string>
@@ -46,23 +46,19 @@ NODE=$(command -v node)
 if [[ "$(lipo -archs "$NODE")" == "arm64" ]]; then cp "$NODE" "$R/node"
 else lipo "$NODE" -thin arm64 -output "$R/node"; fi
 chmod +x "$R/node"
-python3 screenpipeos/scripts/bundle-media.py "$D"
+swiftc -parse-as-library -O -target arm64-apple-macosx14.0 -module-cache-path "$ROOT/screenpipeos/native/.build/ModuleCache" screenpipeos/native/RewindMedia.swift -o target/debug/RewindMedia
+cp target/debug/RewindMedia "$D/"
 typeset -a opts
 opts=(--force --sign "$SIGN")
 if [[ "$SIGN" == "Developer ID Application:"* ]]; then opts+=(--timestamp --options runtime); fi
-for component in "$D/"*.dylib "$D/"{ffmpeg,ffprobe,screenpipe} "$R/node"; do
+for component in "$D/"*.dylib "$D/"{RewindMedia,screenpipe} "$R/node"; do
     codesign "${opts[@]}" "$component"
     codesign --verify --strict "$component"
 done
 NOTICES="$APP/Contents/Resources/Notices"
 mkdir -p "$NOTICES"
-FFROOT=$(python3 -c 'import pathlib,shutil;print(pathlib.Path(shutil.which("ffmpeg")).resolve().parent.parent)')
-for notice in COPYING.GPLv3 COPYING.LGPLv3 LICENSE.md; do
-    if [[ -f "$FFROOT/$notice" ]]; then cp "$FFROOT/$notice" "$NOTICES/FFmpeg-$notice"; fi
-done
-"$D/ffmpeg" -L > "$NOTICES/FFmpeg.txt" 2>&1
-"$D/ffmpeg" -version >/dev/null
-"$D/ffprobe" -version >/dev/null
+python3 screenpipeos/scripts/audit-dependencies.py > "$NOTICES/Rust.json"
+"$R/node" --version > "$NOTICES/Node-version.txt"
 "$R/node" --version
 codesign "${opts[@]}" "$APP"
 codesign --verify --deep --strict "$APP"

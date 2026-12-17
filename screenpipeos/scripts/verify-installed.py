@@ -54,8 +54,8 @@ with tempfile.TemporaryDirectory(prefix="RewindRedo test ",dir="/private/tmp") a
                 time.sleep(.4)
         assert status["data_dir"]==str(store)
         assert status["health"]["frame_status"]==status["health"]["audio_status"]=="disabled"
-        assert status["version"]=="2.9.2" and status["build"]=="9BB29059.023"
-        assert "v2.9.2" in get("/").decode() and not json.loads(get("/api/history"))["items"]
+        assert status["version"]=="2.9.3" and status["build"]=="9BB29106.024"
+        assert "v2.9.3" in get("/").decode() and not json.loads(get("/api/history"))["items"]
         assert json.loads(get("/control/status"))["pid"]==control("status")["pid"]
         print("PASS installed runtime, isolated empty history, browser and engine agree, no audio or screen capture")
         token=sp.check_output(["target/debug/screenpipe","auth","token"],cwd=runtime,env=env,stderr=sp.DEVNULL).decode().strip()
@@ -113,7 +113,9 @@ with tempfile.TemporaryDirectory(prefix="RewindRedo test ",dir="/private/tmp") a
             print("Synthetic speech result:", text)
             media=store/"data"/"Test (output)_2026-12-16_12-01-00.mp4"
             media.parent.mkdir(exist_ok=True)
-            sp.run([runtime/"target/debug/ffmpeg","-v","error","-i",audio,"-c:a","aac",media],check=True)
+            helper = runtime/"target/debug/RewindMedia"
+            pcm = sp.check_output([helper,"decode",audio],timeout=20)
+            sp.run([helper,"encode","16000",media],input=pcm,check=True,timeout=20)
             db=sqlite3.connect(store/"db.sqlite")
             with db:
                 db.execute("INSERT INTO audio_chunks(file_path,timestamp) VALUES(?,?)",(str(media),stamp))

@@ -13,7 +13,7 @@ plutil -replace CFBundleName -string 'RewindRedo Guest' "$APP/Contents/Info.plis
 cp screenpipeos/scripts/control.mjs "$R/screenpipeos/scripts/"
 cp screenpipeos/web/{engine-control,storage}.mjs "$R/screenpipeos/web/"
 cp screenpipeos/native/guest-data.mjs "$R"
-cp target/debug/screenpipe "$R/target/debug/"
+cp target/debug/{screenpipe,RewindMedia} "$R/target/debug/"
 lipo /usr/local/bin/node -thin arm64 -output "$R/node"
 chmod +x "$R/node"
 codesign --force --sign - "$R/node"
@@ -21,7 +21,7 @@ for file in cover monday; do
     sips -s format jpeg "$plates/$file.png" --out "$R/samples/$file.jpg" >/dev/null
 done
 say -v Samantha -o "$ROOT/screenpipeos/dist/guest-review.aiff" 'Use the blue from the first Glacier cover. Send a proof to the design team before print.'
-ffmpeg -v error -y -i screenpipeos/dist/guest-review.aiff -ar 16000 "$R/samples/review.wav"
+afconvert -f WAVE -d LEI16@16000 screenpipeos/dist/guest-review.aiff "$R/samples/review.wav"
 swiftc -parse-as-library -O -D GUEST_DEMO -target arm64-apple-macosx14.0 -module-cache-path "$ROOT/screenpipeos/native/.build/ModuleCache" "$ROOT/screenpipeos/native/Sources/"*.swift "$ROOT/screenpipeos/native/GuestDemo.swift" -o "$APP/Contents/MacOS/RewindRedo"
 codesign --force --sign - "$APP"
 codesign --verify --deep --strict "$APP"

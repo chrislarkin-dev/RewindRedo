@@ -13,7 +13,6 @@ futures = "0.3"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 which = "6.0.1"
-ffmpeg-sidecar = { git = "https://github.com/nathanbabcock/ffmpeg-sidecar", rev = "b0f48a514235d1278d860f4a0af66aa9d6e1618d" }
 log = "0.4.17"
 anyhow = "1.0.86"
 arc-swap = "1"
@@ -105,3 +104,7 @@ windows-sys = { version = "0.59", features = ["Win32_System_Threading", "Win32_F
 # Used by sync::client wire-compat test (asserts the PUT request shape
 # stays byte-identical after the upload_to_s3 → HttpPutDirect migration).
 wiremock = "0.6"
+
+[target.'cfg(not(target_os = "macos"))'.dependencies.ffmpeg-sidecar]
+git = "https://github.com/nathanbabcock/ffmpeg-sidecar"
+rev = "b0f48a514235d1278d860f4a0af66aa9d6e1618d"

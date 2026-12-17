@@ -14,6 +14,7 @@ swiftc -parse-as-library -D HISTORY_PROBE -target arm64-apple-macosx14.0 \
   -module-cache-path "$PWD/screenpipeos/native/.build/ModuleCache" \
   screenpipeos/native/Sources/*.swift screenpipeos/native/VerifyRules.swift -o "$TEMP_ROOT/check"
 SCREENPIPEOS_DATA_DIR="$TEMP_ROOT" "$TEMP_ROOT/check" "$APP/Contents/Resources/runtime/target/debug/libRewindRules.dylib"
+python3 screenpipeos/scripts/verify-media.py "$APP"
 python3 screenpipeos/scripts/verify-movie.py
 python3 screenpipeos/scripts/verify-sounds.py
 python3 screenpipeos/scripts/verify-restore.py "$APP"

@@ -1,8 +1,8 @@
 # RewindRedo for Mac · source beta
 
-v2.9.2 · Build 9BB29059.023
+v2.9.3 · Build 9BB29106.024
 
-This beta is for people building from source on Apple Silicon running macOS 14 or later. There is no signed public Mac download yet. Personal use is intended to stay free. [MIT](../../LICENSE.md) permits commercial use of the covered code. Future paid business tools and support are separate plans.
+This beta is for people building from source on Apple Silicon running macOS 14 or later. We publish source only. Keep compiled builds local. Personal use is intended to stay free. [MIT](../../LICENSE.md) permits commercial use of the covered code. Future paid business tools and support are separate plans.
 
 ## A five-minute test with capture off
 
@@ -46,7 +46,7 @@ This tool cannot recover media already missing from the backup. The synthetic re
 
 ## Repeat the workspace tests
 
-From the checkout root, build the engine and Mac app first. The suite needs a current Python 3 with NumPy and Pillow, FFmpeg, the macOS Samantha voice, a working local Whisper Tiny setup and the Mac build dependencies. Run the browser tests with Node.js 22 or newer, Playwright from the web lockfile and a chrome-headless command whose --path flag returns the standalone chrome-headless-shell executable.
+From the checkout root, build the engine and Mac app first. The suite needs a current Python 3 with NumPy and Pillow, the macOS Samantha voice, a working local Whisper Tiny setup and the Mac build dependencies. Run the browser tests with Node.js 22 or newer, Playwright from the web lockfile and a chrome-headless command whose --path flag returns the standalone chrome-headless-shell executable.
 
 ~~~sh
 npm ci --prefix screenpipeos/web

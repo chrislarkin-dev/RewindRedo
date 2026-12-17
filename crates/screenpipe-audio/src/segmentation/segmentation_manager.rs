@@ -26,7 +26,9 @@ pub struct SegmentationManager {
 
 impl SegmentationManager {
     pub async fn new(disabled: bool) -> Result<Self> {
-        if disabled {
+        // Mac builds keep speech detection and manual labels without downloading
+        // speaker identification weights or building a voice profile.
+        if disabled || cfg!(target_os = "macos") {
             return Ok(Self {
                 embedding_manager: Arc::new(StdMutex::new(EmbeddingManager::new(100))),
                 embedding_extractor: AsyncMutex::new(None),
@@ -83,6 +85,9 @@ impl SegmentationManager {
     /// Re-check model availability and initialize models if they become available.
     /// Returns true if readiness changed and handlers should restart.
     pub async fn refresh_models(&self) -> bool {
+        if cfg!(target_os = "macos") {
+            return false;
+        }
         let mut readiness_changed = false;
 
         let mut segmentation_model_path = self.segmentation_model_path.lock().await;
@@ -171,4 +176,13 @@ impl SegmentationManager {
             None
         }
     }
+}
+
+#[cfg(all(test, target_os = "macos"))]
+#[tokio::test]
+async fn no_voice_models_at_startup_or_refresh() {
+    let manager = SegmentationManager::new(false).await.unwrap();
+    assert!(!manager.refresh_models().await);
+    assert!(manager.embedding_extractor.lock().await.is_none());
+    assert!(manager.segmentation_model_path.lock().await.is_none());
 }

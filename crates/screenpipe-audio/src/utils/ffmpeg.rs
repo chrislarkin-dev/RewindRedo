@@ -4,14 +4,37 @@
 
 use anyhow::Result;
 use chrono::{DateTime, Utc};
+#[cfg(not(target_os = "macos"))]
 use screenpipe_core::find_ffmpeg_path;
 use std::io::Write;
 use std::path::Path;
 use std::path::PathBuf;
 use std::process::Stdio;
+#[cfg(not(target_os = "macos"))]
 use tracing::debug;
+#[cfg(not(target_os = "macos"))]
 use tracing::error;
 
+#[cfg(target_os = "macos")]
+fn encode_single_audio(data: &[u8], rate: u32, channels: u16, path: &Path) -> Result<()> {
+    anyhow::ensure!(
+        channels == 1 && !data.is_empty(),
+        "Expected nonempty mono PCM"
+    );
+    let mut child = std::process::Command::new(screenpipe_core::ffmpeg::media_path()?)
+        .arg("encode")
+        .arg(rate.to_string())
+        .arg(path)
+        .stdin(Stdio::piped())
+        .spawn()?;
+    let written = child.stdin.take().unwrap().write_all(data);
+    let status = child.wait()?;
+    written?;
+    anyhow::ensure!(status.success(), "Native AAC encoding failed");
+    Ok(())
+}
+
+#[cfg(not(target_os = "macos"))]
 fn encode_single_audio(
     data: &[u8],
     sample_rate: u32,
@@ -127,6 +150,27 @@ pub fn get_new_file_path_with_timestamp(
         .to_string()
 }
 
+#[cfg(target_os = "macos")]
+pub fn read_audio_from_file(path: &Path) -> Result<(Vec<f32>, u32)> {
+    let output = std::process::Command::new(screenpipe_core::ffmpeg::media_path()?)
+        .arg("decode")
+        .arg(path)
+        .output()?;
+    anyhow::ensure!(
+        output.status.success() && !output.stdout.is_empty() && output.stdout.len() % 4 == 0,
+        "Native audio decoding failed"
+    );
+    Ok((
+        output
+            .stdout
+            .chunks_exact(4)
+            .map(|b| f32::from_le_bytes(b.try_into().unwrap()))
+            .collect(),
+        16000,
+    ))
+}
+
+#[cfg(not(target_os = "macos"))]
 /// Decode an audio file (MP4/AAC) back to 16kHz mono f32 PCM using ffmpeg.
 /// Returns (samples, sample_rate).
 pub fn read_audio_from_file(path: &Path) -> Result<(Vec<f32>, u32)> {
@@ -182,7 +226,6 @@ pub fn write_audio_to_file(
     path: &PathBuf,
     skip_encoding: bool,
 ) -> Result<()> {
-    // Run FFmpeg in a separate task
     if !skip_encoding {
         encode_single_audio(
             bytemuck::cast_slice(audio),

@@ -22,6 +22,7 @@ use tracing::{debug, error, info, warn};
 
 use crate::hot_frame_cache::HotFrameCache;
 use crate::power::{PowerManagerHandle, ThermalState};
+#[cfg(not(target_os = "macos"))]
 use crate::video::{finish_ffmpeg_process, video_quality_to_crf, write_frame_to_ffmpeg};
 
 /// Minimum age before a snapshot is eligible for compaction.
@@ -227,16 +228,8 @@ async fn compact_chunk(
         match dims {
             Some(d) => d,
             None => {
-                // All JPEGs gone/unreadable — clear stale DB pointers so we don't retry
-                let ids: Vec<i64> = frames.iter().map(|(id, _, _)| *id).collect();
-                debug!(
-                    "snapshot compaction: clearing {} stale snapshot_path entries for {} (files missing)",
-                    ids.len(),
-                    device_name
-                );
-                for batch in ids.chunks(100) {
-                    let _ = db.clear_snapshot_paths_queued(batch.to_vec()).await;
-                }
+                // A disconnected drive or a transient read failure must not erase history.
+                warn!("No snapshots readable, retaining database references");
                 return Ok(None);
             }
         }
@@ -253,51 +246,84 @@ async fn compact_chunk(
         jpeg_total_bytes as f64 / 1_048_576.0
     );
 
-    // Encode JPEGs → MP4 via ffmpeg (low-priority, capped threads, JPEG passthrough)
-    let mut child = start_ffmpeg_lowpri(&mp4_path_str, fps, video_quality).await?;
-    let mut stdin = child
-        .stdin
-        .take()
-        .ok_or_else(|| anyhow::anyhow!("ffmpeg stdin not available"))?;
+    #[cfg(target_os = "macos")]
+    let encoded_frames: Vec<(i64, u32)> = {
+        use tokio::io::AsyncWriteExt;
+        let paths: Vec<_> = frames.iter().map(|(_, path, _)| path).collect();
+        let mut child = tokio::process::Command::new(screenpipe_core::ffmpeg::media_path()?)
+            .arg("compact")
+            .arg(fps.to_string())
+            .arg(&mp4_path_str)
+            .arg(video_quality)
+            .stdin(std::process::Stdio::piped())
+            .kill_on_drop(true)
+            .spawn()?;
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(&serde_json::to_vec(&paths)?)
+            .await?;
+        anyhow::ensure!(
+            child.wait().await?.success(),
+            "Native compaction failed, snapshots retained"
+        );
+        frames
+            .iter()
+            .enumerate()
+            .map(|(i, (id, _, _))| (*id, i as u32))
+            .collect()
+    };
+    #[cfg(not(target_os = "macos"))]
+    let encoded_frames = {
+        // Encode JPEGs → MP4 via ffmpeg (low-priority, capped threads, JPEG passthrough)
+        let mut child = start_ffmpeg_lowpri(&mp4_path_str, fps, video_quality).await?;
+        let mut stdin = child
+            .stdin
+            .take()
+            .ok_or_else(|| anyhow::anyhow!("ffmpeg stdin not available"))?;
 
-    // Track which frames were actually encoded into the video and their
-    // position in the video stream. Frames may be skipped (missing file,
-    // read error) so the video position can differ from the array index.
-    let mut encoded_frames: Vec<(i64, u32)> = Vec::new(); // (frame_id, video_position)
-    let mut video_position = 0u32;
-    for (frame_id, snapshot_path, _) in frames {
-        let jpeg_path = Path::new(snapshot_path);
-        if !jpeg_path.exists() {
-            debug!(
-                "snapshot file missing, clearing DB pointer: {}",
-                snapshot_path
-            );
-            // Route through write queue instead of read pool to avoid
-            // unserialized writes that cause WAL contention and pool exhaustion.
-            let _ = db.clear_snapshot_paths_queued(vec![*frame_id]).await;
-            continue;
-        }
-
-        // Pass raw JPEG bytes directly to ffmpeg (no Rust-side decode needed)
-        match tokio::fs::read(jpeg_path).await {
-            Ok(jpeg_bytes) => {
-                if let Err(e) = write_frame_to_ffmpeg(&mut stdin, &jpeg_bytes).await {
-                    error!("failed to write frame to ffmpeg: {}", e);
-                    break;
-                }
-                encoded_frames.push((*frame_id, video_position));
-                video_position += 1;
-                // Pace writes to avoid CPU spikes — spread encoding over time
-                tokio::time::sleep(std::time::Duration::from_millis(50)).await;
-            }
-            Err(e) => {
-                warn!("failed to read snapshot {}: {}", snapshot_path, e);
+        // Track which frames were actually encoded into the video and their
+        // position in the video stream. Frames may be skipped (missing file,
+        // read error) so the video position can differ from the array index.
+        let mut encoded_frames: Vec<(i64, u32)> = Vec::new(); // (frame_id, video_position)
+        let mut video_position = 0u32;
+        for (frame_id, snapshot_path, _) in frames {
+            let jpeg_path = Path::new(snapshot_path);
+            if !jpeg_path.exists() {
+                debug!(
+                    "snapshot file missing, clearing DB pointer: {}",
+                    snapshot_path
+                );
+                // Route through write queue instead of read pool to avoid
+                // unserialized writes that cause WAL contention and pool exhaustion.
+                let _ = db.clear_snapshot_paths_queued(vec![*frame_id]).await;
                 continue;
             }
-        }
-    }
 
-    finish_ffmpeg_process(child, Some(stdin)).await;
+            // Pass raw JPEG bytes directly to ffmpeg (no Rust-side decode needed)
+            match tokio::fs::read(jpeg_path).await {
+                Ok(jpeg_bytes) => {
+                    if let Err(e) = write_frame_to_ffmpeg(&mut stdin, &jpeg_bytes).await {
+                        error!("failed to write frame to ffmpeg: {}", e);
+                        break;
+                    }
+                    encoded_frames.push((*frame_id, video_position));
+                    video_position += 1;
+                    // Pace writes to avoid CPU spikes — spread encoding over time
+                    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+                }
+                Err(e) => {
+                    warn!("failed to read snapshot {}: {}", snapshot_path, e);
+                    continue;
+                }
+            }
+        }
+
+        finish_ffmpeg_process(child, Some(stdin)).await;
+
+        encoded_frames
+    };
 
     if encoded_frames.is_empty() {
         let _ = tokio::fs::remove_file(&mp4_path).await;
@@ -309,10 +335,10 @@ async fn compact_chunk(
         Ok(m) if m.len() > 0 => m.len(),
         Ok(_) => {
             let _ = tokio::fs::remove_file(&mp4_path).await;
-            return Err(anyhow::anyhow!("ffmpeg produced empty MP4"));
+            return Err(anyhow::anyhow!("encoder produced empty MP4"));
         }
         Err(_) => {
-            return Err(anyhow::anyhow!("ffmpeg did not produce output file"));
+            return Err(anyhow::anyhow!("encoder did not produce output file"));
         }
     };
 
@@ -328,16 +354,19 @@ async fn compact_chunk(
     // PoolTimedOut errors (data loss).
     for batch in encoded_frames.chunks(100) {
         let batch_vec: Vec<(i64, u32)> = batch.to_vec();
-        if let Err(e) = db.compact_snapshots_queued(chunk_id, batch_vec).await {
-            warn!("snapshot compaction: queue submit failed for batch: {}", e);
-        }
+        db.compact_snapshots_queued(chunk_id, batch_vec).await?;
         // Yield briefly between batches
         tokio::time::sleep(std::time::Duration::from_millis(10)).await;
     }
 
     // Step 3: Delete source JPEGs (safe — DB already points to MP4)
     let mut deleted = 0u32;
-    for (_, snapshot_path, _) in frames {
+    let encoded_ids: std::collections::HashSet<_> =
+        encoded_frames.iter().map(|(id, _)| *id).collect();
+    for (id, snapshot_path, _) in frames {
+        if !encoded_ids.contains(id) {
+            continue;
+        }
         match tokio::fs::remove_file(snapshot_path).await {
             Ok(_) => deleted += 1,
             Err(e) => debug!(
@@ -376,6 +405,7 @@ async fn compact_chunk(
 /// Uses `nice` on unix / IDLE_PRIORITY_CLASS on Windows.
 /// Accepts JPEG passthrough (image2pipe mjpeg) so Rust doesn't need to decode.
 /// Limits x265 internal threading to 1 pool with 1 thread.
+#[cfg(not(target_os = "macos"))]
 async fn start_ffmpeg_lowpri(
     output_file: &str,
     fps: f64,

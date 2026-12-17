@@ -31,9 +31,9 @@ def inspect(app):
     runtime = resources / "runtime"
     tools = runtime / "target/debug"
     must = [resources / name for name in ("LICENSE.md", "Guide.html", "example-playbook.json",
-            "Notices/FFmpeg.txt", "Notices/FFmpeg-COPYING.GPLv3")]
+            "Notices/Rust.json", "Notices/Node-version.txt")]
     must += [runtime / "node", binary, tools / "libRewindRules.dylib", tools / "screenpipe",
-             tools / "ffprobe", tools / "ffmpeg"]
+             tools / "RewindMedia"]
     if not all(path.is_file() for path in must):
         raise ValueError("App is missing a required runtime, guide, sample or notice")
     checked = []
@@ -43,6 +43,8 @@ def inspect(app):
             raise ValueError("Unexpected bundle link")
         if not item.is_file():
             continue
+        if (item.stat().st_mode & 0o111 or item.suffix == ".dylib") and item not in must[-5:]:
+            raise ValueError("Unexpected executable in local build")
         if item.suffix.lower() in (".sqlite", ".db", ".wav", ".m4a", ".p12", ".key", ".pem",
                                     ".p8", ".log", ".vtt", ".ics", ".cer", ".env") or item.name in (
                 "storage.json", "rewindredo-rules.json", "google-client.json", ".env", "engine.pid"):
@@ -80,7 +82,7 @@ def inspect(app):
             team=team))
     run("codesign", "--verify", "--deep", "--strict", app)
     if not checked or not all(any(row["path"] == f.relative_to(app).as_posix() for row in checked)
-                              for f in must[-6:]):
+                              for f in must[-5:]):
         raise ValueError("Missing executable or unsigned helper")
     teams = {row["team"] for row in checked}
     signed = len(teams) == 1 and not teams.intersection({None, "not set"}) and all(

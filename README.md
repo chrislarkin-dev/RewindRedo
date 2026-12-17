@@ -18,23 +18,23 @@ https://github.com/user-attachments/assets/aa53c521-e526-4dd4-b0b2-e6bda99c6e1a
 
 [Try the five-minute walkthrough](screenpipeos/docs/BETA.md) · [Read about privacy and updates](screenpipeos/docs/BETA.md#what-stays-on-the-mac) · [Check release readiness](screenpipeos/docs/BETA.md#checks-before-a-public-download)
 
-Build from source on Apple Silicon. A signed, notarized installer is still pending.
+Build from source on Apple Silicon. We publish source only. Build locally and keep your recordings private. Only capture material you have permission to record. Check the terms of each meeting, streaming service and workplace before capture. Never bypass content protections.
 
 ## Try it
 
 On the welcome screen choose **Try a fictional design review**. Choose **View source** to see why the team picked blue. In **Review playbook**, enter green to see the revised checklist. Close the preview and clear the example before working with your own history. You can do this with the engine stopped.
 
 1. **Rewind.** Search for a phrase such as `Glacier`. Filter by date, screen text, or transcript. Open the screenshot to check the exact color code.
-2. **Replay.** Listen to the excerpt that mentioned the color. Label a detected speaker group and find other moments from that group.
+2. **Replay.** Listen to the excerpt that mentioned the color. Review a Zoom transcript and confirm a name for one segment. New Mac recordings do not create voice profiles.
 3. **Redo.** Select the last screen from the task. On Mac, choose **Draft the preceding 10 minutes** to collect nearby screens and transcripts in order. Edit the steps, check each source, then copy or save the result.
 
 The browser companion shares the same history. Both clients let you add individual sources to a draft. Drafts live in memory, so save the text before quitting. RewindRedo never executes a draft.
 
 ## Build on macOS
 
-**v2.9.2 · Build 9BB29059.023** · Apple Silicon · macOS 14 or later
+**v2.9.3 · Build 9BB29106.024** · Apple Silicon · macOS 14 or later
 
-This is a source build with an ad hoc signature. The build runs a [local component audit](screenpipeos/docs/DISTRIBUTION.md#local-build-audit). It requires Xcode Command Line Tools, Rust 1.93.1 via rustup, CMake, FFmpeg, and Node.js 22 or newer in `/opt/homebrew/bin` or `/usr/local/bin`. The first build and model downloads require internet access.
+This is a source build with an ad hoc signature. The build runs a [local component audit](screenpipeos/docs/DISTRIBUTION.md#local-build-audit). It requires Xcode Command Line Tools, Rust 1.93.1 via rustup, CMake and Node.js 22 or newer in `/opt/homebrew/bin` or `/usr/local/bin`. The first build and model downloads require internet access.
 
 ```sh
 git clone https://github.com/chrislarkin-dev/RewindRedo.git
@@ -43,10 +43,9 @@ rustup toolchain install 1.93.1 --profile minimal
 cargo +1.93.1 build --locked -p screenpipe-engine --bin screenpipe \
   --no-default-features --features metal,redact-onnx-cpu
 screenpipeos/scripts/build-swift.sh
-screenpipeos/scripts/package-mac.sh
 ```
 
-To check the destination without installing, run `screenpipeos/scripts/install-dev.sh --destination`. For a per-user development build run `screenpipeos/scripts/install-dev.sh` after building. It installs `~/Applications/RewindRedoDev.app` without administrator access. Quit Dev and stop its engine before updating. The disk image is for the standard edition. In Finder press Shift-Command-H and drag the app into the Applications folder in your home directory (create it if missing). Both use the same history location and ports, so run only one edition at a time. The app includes the engine, display rules, media tools and browser runtime. Choose **Start browser companion** and visit [127.0.0.1:3035](http://127.0.0.1:3035).
+To check the destination without installing, run `screenpipeos/scripts/install-dev.sh --destination`. For a per-user development build run `screenpipeos/scripts/install-dev.sh` after building. It installs `~/Applications/RewindRedoDev.app` without administrator access. Quit Dev and stop its engine before updating. Keep only one edition running at a time. The app includes the engine, display rules, a native Apple media helper and the browser runtime. Choose **Start browser companion** and visit [127.0.0.1:3035](http://127.0.0.1:3035).
 
 [Interactive offline guide](screenpipeos/docs/Guide.html) · [Distribution checklist](screenpipeos/docs/DISTRIBUTION.md) · [Roadmap through 3.0](screenpipeos/docs/ROADMAP.md)
 

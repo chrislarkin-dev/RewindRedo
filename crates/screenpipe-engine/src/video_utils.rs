@@ -15,6 +15,7 @@ use std::io::Cursor;
 use std::path::Path;
 use std::path::PathBuf;
 use std::sync::LazyLock;
+#[cfg(not(target_os = "macos"))]
 use tokio::io::AsyncReadExt;
 use tokio::sync::RwLock;
 use tracing::{debug, error, info, warn};
@@ -80,30 +81,43 @@ pub fn get_ffprobe_path(ffmpeg_path: &Path) -> PathBuf {
     candidates[0].clone()
 }
 
+#[cfg(not(target_os = "macos"))]
 #[derive(Debug, Deserialize)]
 struct FFprobeOutput {
     format: Format,
     streams: Vec<Stream>,
 }
 
+#[cfg(not(target_os = "macos"))]
 #[derive(Debug, Deserialize)]
 struct Format {
     duration: Option<String>,
     tags: Option<Tags>,
 }
 
+#[cfg(not(target_os = "macos"))]
 #[derive(Debug, Deserialize)]
 struct Tags {
     creation_time: Option<String>,
 }
 
+#[cfg(not(target_os = "macos"))]
 #[derive(Debug, Deserialize)]
 struct Stream {
     r_frame_rate: String,
 }
 
+#[cfg(target_os = "macos")]
 pub async fn extract_frame(file_path: &str, offset_index: i64) -> Result<String> {
-    let ffmpeg_path = find_ffmpeg_path().expect("failed to find ffmpeg path");
+    let bytes =
+        screenpipe_core::ffmpeg::run(&["time", file_path, &offset_index.to_string()]).await?;
+    Ok(general_purpose::STANDARD.encode(bytes))
+}
+
+#[cfg(not(target_os = "macos"))]
+pub async fn extract_frame(file_path: &str, offset_index: i64) -> Result<String> {
+    let ffmpeg_path = find_ffmpeg_path()
+        .ok_or_else(|| anyhow::anyhow!("Legacy video operation unavailable in this build"))?;
 
     let offset_seconds = offset_index as f64 / 1000.0;
     let offset_str = format!("{:.3}", offset_seconds);
@@ -180,6 +194,13 @@ pub struct ValidateMediaParams {
     pub file_path: String,
 }
 
+#[cfg(target_os = "macos")]
+pub async fn validate_media(file_path: &str) -> Result<()> {
+    screenpipe_core::ffmpeg::run(&["validate", file_path]).await?;
+    Ok(())
+}
+
+#[cfg(not(target_os = "macos"))]
 pub async fn validate_media(file_path: &str) -> Result<()> {
     use tokio::fs::try_exists;
 
@@ -187,7 +208,8 @@ pub async fn validate_media(file_path: &str) -> Result<()> {
         return Err(anyhow::anyhow!("media file does not exist: {}", file_path));
     }
 
-    let ffmpeg_path = find_ffmpeg_path().expect("failed to find ffmpeg path");
+    let ffmpeg_path = find_ffmpeg_path()
+        .ok_or_else(|| anyhow::anyhow!("Legacy video operation unavailable in this build"))?;
     let mut cmd = ffmpeg_cmd_async(ffmpeg_path);
     cmd.args(["-v", "error", "-i", file_path, "-f", "null", "-"]);
 
@@ -241,7 +263,8 @@ pub async fn merge_videos(
         .await?;
     }
 
-    let ffmpeg_path = find_ffmpeg_path().expect("failed to find ffmpeg path");
+    let ffmpeg_path = find_ffmpeg_path()
+        .ok_or_else(|| anyhow::anyhow!("Legacy video operation unavailable in this build"))?;
     let mut cmd = ffmpeg_cmd_async(ffmpeg_path);
     cmd.args([
         "-f",
@@ -302,7 +325,8 @@ pub async fn extract_frames_from_video(
     video_path: &std::path::Path,
     output_path: Option<PathBuf>,
 ) -> Result<Vec<DynamicImage>> {
-    let ffmpeg_path = find_ffmpeg_path().expect("failed to find ffmpeg path");
+    let ffmpeg_path = find_ffmpeg_path()
+        .ok_or_else(|| anyhow::anyhow!("Legacy video operation unavailable in this build"))?;
     let temp_dir = tempfile::tempdir()?;
     let output_pattern = temp_dir.path().join("frame%d.jpg");
 
@@ -537,8 +561,32 @@ fn parse_time_from_filename(path: &str) -> Option<DateTime<Utc>> {
     }
 }
 
+#[cfg(target_os = "macos")]
 pub async fn get_video_metadata(video_path: &str) -> Result<VideoMetadata> {
-    let ffmpeg_path = find_ffmpeg_path().expect("failed to find ffmpeg path");
+    let bytes = screenpipe_core::ffmpeg::run(&["metadata", video_path]).await?;
+    let (fps, duration): (f64, f64) = serde_json::from_slice(&bytes)?;
+    let creation_time = parse_time_from_filename(video_path)
+        .or_else(|| {
+            std::fs::metadata(video_path)
+                .ok()?
+                .created()
+                .ok()
+                .map(DateTime::<Utc>::from)
+        })
+        .unwrap_or_else(Utc::now);
+    Ok(VideoMetadata {
+        creation_time,
+        fps,
+        duration,
+        device_name: None,
+        name: Some(video_path.to_string()),
+    })
+}
+
+#[cfg(not(target_os = "macos"))]
+pub async fn get_video_metadata(video_path: &str) -> Result<VideoMetadata> {
+    let ffmpeg_path = find_ffmpeg_path()
+        .ok_or_else(|| anyhow::anyhow!("Legacy video operation unavailable in this build"))?;
     let ffprobe_path = get_ffprobe_path(&ffmpeg_path);
 
     // Try ffprobe first
@@ -615,6 +663,7 @@ pub async fn get_video_metadata(video_path: &str) -> Result<VideoMetadata> {
 }
 
 // Helper function to get fps and duration
+#[cfg(not(target_os = "macos"))]
 async fn get_video_technical_metadata(ffprobe_path: &Path, video_path: &str) -> Result<(f64, f64)> {
     let mut cmd = ffmpeg_cmd_async(ffprobe_path);
     cmd.args([
@@ -725,12 +774,33 @@ impl VideoMetadataOverride {
     }
 }
 
+#[cfg(target_os = "macos")]
 pub async fn extract_frame_from_video(
     file_path: &str,
     offset_index: i64,
     jpeg_quality: &str,
 ) -> Result<String> {
-    let ffmpeg_path = find_ffmpeg_path().expect("failed to find ffmpeg path");
+    let _ = jpeg_quality;
+    let dir = std::env::temp_dir().join("rewindredo-frames");
+    tokio::fs::create_dir_all(&dir).await?;
+    let path = dir.join(format!("frame_{}_{}.jpg", offset_index, Uuid::new_v4()));
+    let bytes =
+        screenpipe_core::ffmpeg::run(&["frame", file_path, &offset_index.to_string()]).await?;
+    tokio::fs::write(&path, bytes).await?;
+    tokio::spawn(async move {
+        let _ = cleanup_old_frames(&dir).await;
+    });
+    Ok(path.to_string_lossy().into_owned())
+}
+
+#[cfg(not(target_os = "macos"))]
+pub async fn extract_frame_from_video(
+    file_path: &str,
+    offset_index: i64,
+    jpeg_quality: &str,
+) -> Result<String> {
+    let ffmpeg_path = find_ffmpeg_path()
+        .ok_or_else(|| anyhow::anyhow!("Legacy video operation unavailable in this build"))?;
 
     // Check if file exists first
     if !std::path::Path::new(file_path).exists() {
@@ -903,12 +973,27 @@ async fn cleanup_old_frames(frames_dir: &PathBuf) -> Result<()> {
     Ok(())
 }
 
+#[cfg(target_os = "macos")]
 pub async fn extract_high_quality_frame(
     file_path: &str,
     offset_index: i64,
     output_dir: &Path,
 ) -> Result<String> {
-    let ffmpeg_path = find_ffmpeg_path().expect("failed to find ffmpeg path");
+    let path = output_dir.join(format!("frame_{}_{}.png", offset_index, Uuid::new_v4()));
+    let bytes =
+        screenpipe_core::ffmpeg::run(&["png", file_path, &offset_index.to_string()]).await?;
+    tokio::fs::write(&path, bytes).await?;
+    Ok(path.to_string_lossy().into_owned())
+}
+
+#[cfg(not(target_os = "macos"))]
+pub async fn extract_high_quality_frame(
+    file_path: &str,
+    offset_index: i64,
+    output_dir: &Path,
+) -> Result<String> {
+    let ffmpeg_path = find_ffmpeg_path()
+        .ok_or_else(|| anyhow::anyhow!("Legacy video operation unavailable in this build"))?;
 
     let source_fps = match get_video_fps(&ffmpeg_path, file_path).await {
         Ok(fps) => fps,

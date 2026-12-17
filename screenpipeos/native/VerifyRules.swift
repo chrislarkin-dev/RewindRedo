@@ -134,6 +134,22 @@ import AppKit
         precondition(meetings[0].candidates(in:zoom).count==1 && google[0].candidates(in:zoom).count==1)
         precondition(Meeting.number("https://fakezoom.us/j/1234567890")==nil)
         print("PASS ICS, folded URL, time zones, Google events, recurring Zoom ID, cancelled and recurring exclusions")
+        var pairs = MeetingPairs()
+        do { try pairs.pair(google[0],zoom[1]); fatalError("Accepted different occurrence") }
+        catch is ClientError {}
+        try pairs.pair(google[0],zoom[0])
+        precondition(pairs.partner(of:zoom[0].id) == google[0].id)
+        do { try pairs.pair(meetings[0],zoom[0]); fatalError("Double linked") }
+        catch is ClientError {}
+        pairs.unlink(zoom[0].id)
+        precondition(pairs.partner(of:google[0].id) == nil)
+        try pairs.pair(google[0],zoom[0])
+        let cancellation = try MeetingImport.decode(Data(#"{"items":[{"id":"one","status":"cancelled"}]}"#.utf8),calendar:false)
+        let remaining = try cancellation.merging(google+zoom)
+        pairs.reconcile(before:google+zoom,after:remaining)
+        precondition(remaining.count == 2 && pairs.partner(of:zoom[0].id) == nil)
+        precondition((try? MeetingImport.decode(Data(#"{"meetings":[],"next_page_token":"more"}"#.utf8),calendar:false)) == nil)
+        print("PASS explicit links, conflicting occurrences, unlink, cancellation and incomplete imports")
         let left = CGRect(x:-1000,y:0,width:1000,height:900)
         let right = CGRect(x:0,y:0,width:1000,height:900)
         let notes = WindowSample(owner:"Notes",bounds:left,top:true)

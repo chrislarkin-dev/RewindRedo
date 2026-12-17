@@ -82,25 +82,64 @@ struct Meeting: Identifiable, Equatable {
         return others.filter{$0.recording != recording && $0.zoom==zoom && $0.start<end && $0.end>start}
     }
 
-    static func load(_ url:URL) throws -> [Meeting] {
+    static func load(_ url:URL) throws -> MeetingImport {
         let access=url.startAccessingSecurityScopedResource()
         defer {if access {url.stopAccessingSecurityScopedResource()}}
         guard let size=try url.resourceValues(forKeys:[.fileSizeKey]).fileSize,size<=8_000_000 else {
             throw ClientError(message:"Choose a calendar or recording list under 8 MB.")
         }
         let data=try Data(contentsOf:url)
-        let rows=url.pathExtension.lowercased()=="ics" ? calendar(String(decoding:data,as:UTF8.self)) : try json(data)
-        guard !rows.isEmpty,rows.count<=5000 else {throw ClientError(message:"No supported timed meetings. Use up to 5,000 individual occurrences.")}
-        return rows
+        return try MeetingImport.decode(data,calendar:url.pathExtension.lowercased()=="ics")
     }
 }
 
 #if !GUEST_DEMO
+struct MeetingMatchReview: View {
+    let current: Meeting
+    let items: [Meeting]
+    @Binding var pairs: MeetingPairs
+    @Binding var selection: String?
+    @State private var error = ""
+    var body: some View {
+        let matches = current.candidates(in:items)
+        if let id = pairs.partner(of:current.id), let other = matches.first(where:{$0.id == id}) {
+            HStack {
+                Button("Linked · " + other.title) { selection = other.id }
+                Button("Unlink") { pairs.unlink(current.id) }
+            }
+        } else if matches.isEmpty {
+            Text("No matching entry in the other list.").foregroundStyle(.secondary)
+        } else {
+            Text("Same Zoom ID and overlapping time · \(matches.count) possible matches. Links last until this inbox closes.").font(.caption)
+            ScrollView {
+                ForEach(matches) { other in
+                    HStack {
+                        VStack(alignment:.leading) {
+                            Text(verbatim:other.title).lineLimit(2)
+                            Text(other.start.formatted()+" – "+other.end.formatted()).font(.caption)
+                        }
+                        Spacer()
+                        if pairs.partner(of:other.id) != nil { Text("Already linked") }
+                        else {
+                            Button("Link") {
+                                do { try pairs.pair(current,other); error = "" }
+                                catch { self.error = error.localizedDescription }
+                            }
+                        }
+                    }
+                }
+            }.frame(maxHeight:90)
+            if !error.isEmpty { Text(error).foregroundStyle(.orange) }
+        }
+    }
+}
+
 struct MeetingInbox: View {
     @ObservedObject var model:HistoryModel
     @Environment(\.dismiss) var dismiss
     @State private var importing=false
     @State private var items=[Meeting]()
+    @State private var pairs=MeetingPairs()
     @State private var selection:String?
     @State private var error=""
     @State private var search=""
@@ -114,7 +153,7 @@ struct MeetingInbox: View {
                 Text("Meeting inbox").font(.title.bold())
                 Spacer()
                 Button("Import calendar or Zoom list…"){importing=true}
-                Button("Clear"){items=[];selection=nil;clips=[];error=""}.disabled(items.isEmpty)
+                Button("Clear"){pairs=MeetingPairs();items=[];selection=nil;clips=[];error=""}.disabled(items.isEmpty)
                 Button("Done"){dismiss()}.keyboardShortcut(.cancelAction)
             }
             Text("Import Google Calendar .ics, Google events JSON or Zoom recordings JSON. Lists stay in memory until you close this window. Only individual timed events are supported.").foregroundStyle(.secondary)
@@ -137,10 +176,13 @@ struct MeetingInbox: View {
                         VStack(alignment:.leading,spacing:10) {
                             Text(current.title).font(.title2.bold()).lineLimit(2)
                             Text(current.start.formatted()+" – "+current.end.formatted(date:.omitted,time:.shortened))
-                            let matches=current.candidates(in:items)
-                            if matches.count==1,let candidate=matches.first {
-                                Text("Same Zoom ID and overlapping time · "+candidate.title).foregroundStyle(.secondary)
-                            } else {Text(matches.isEmpty ? "No matching entry in the other list." : "Multiple overlapping entries. Check the meeting manually.").foregroundStyle(.secondary)}
+                            MeetingMatchReview(current:current,items:items,pairs:$pairs,selection:$selection)
+                            Button("Remove from inbox") {
+                                pairs.unlink(current.id)
+                                items.removeAll { $0.id == current.id }
+                                selection = nil
+                                clips = []
+                            }
                             Text("Local audio during this time may include unrelated speech. Select a segment to compare a Zoom VTT.").font(.callout)
                             if loading {ProgressView()}
                             else if clips.isEmpty {Text("No local transcripts in this time range.").foregroundStyle(.secondary)}
@@ -181,10 +223,10 @@ struct MeetingInbox: View {
             guard case .success(let url)=result else {return}
             do {
                 let batch=try Meeting.load(url)
-                var map=Dictionary(uniqueKeysWithValues:items.map{($0.id,$0)})
-                for row in batch {map[row.id]=row}
-                items=map.values.sorted{$0.start>$1.start}
-                search="";selection=batch.first?.id;error=""
+                let merged = try batch.merging(items)
+                pairs.reconcile(before:items,after:merged)
+                items = merged
+                search="";selection=batch.rows.first?.id;error=""
             } catch {self.error=error.localizedDescription}
         }
     }

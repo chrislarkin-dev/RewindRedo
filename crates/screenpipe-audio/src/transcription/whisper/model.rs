@@ -5,7 +5,7 @@ use crate::core::engine::AudioTranscriptionEngine;
 use anyhow::Result;
 use hf_hub::{api::sync::Api, Cache, Repo, RepoType};
 use std::{path::PathBuf, sync::Arc};
-use tracing::{debug, info};
+use tracing::info;
 use whisper_rs::WhisperContextParameters;
 
 fn whisper_model_filename(engine: &AudioTranscriptionEngine) -> &'static str {
@@ -20,43 +20,80 @@ fn whisper_model_filename(engine: &AudioTranscriptionEngine) -> &'static str {
     }
 }
 
-pub fn download_whisper_model(engine: Arc<AudioTranscriptionEngine>) -> Result<PathBuf> {
-    let model_name = whisper_model_filename(&engine);
-
-    let api = Api::new()?;
-    let repo = Repo::with_revision(
-        "ggerganov/whisper.cpp".to_string(),
-        RepoType::Model,
-        "main".to_string(),
-    );
-
-    let cache = Cache::default();
-    let cache_repo = cache.repo(repo.clone());
-
-    if let Some(model_path) = cache_repo.get(model_name) {
-        debug!("model found at {:?}", model_path);
-        return Ok(model_path);
+// RewindRedo offers exactly these two variants in Capture settings. Resolve
+// downloads by revision and verify both old cache entries and new downloads.
+const MODEL_REVISION: &str = "5359861c739e955e79d9a303bcbc70fb988958b1";
+fn expected_digest(name: &str) -> Option<&'static str> {
+    match name {
+        "ggml-tiny.bin" => Some("be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21"),
+        "ggml-large-v3-turbo-q8_0.bin" => {
+            Some("317eb69c11673c9de1e1f0d459b253999804ec71ac4c23c17ecf5fbe24e259a1")
+        }
+        _ => None,
     }
+}
 
-    let api_repo = api.repo(repo);
+fn verify(path: PathBuf, name: &str) -> Result<PathBuf> {
+    use sha2::{Digest, Sha256};
+    if let Some(expected) = expected_digest(name) {
+        let mut file = std::fs::File::open(&path)?;
+        let mut hash = Sha256::new();
+        std::io::copy(&mut file, &mut hash)?;
+        anyhow::ensure!(
+            format!("{:x}", hash.finalize()) == expected,
+            "Whisper model checksum mismatch. Refusing to load {name}."
+        );
+    }
+    Ok(path)
+}
 
-    info!("downloading model {:?}", model_name);
-    let model = api_repo.get(model_name)?;
+fn repo(revision: &str) -> Repo {
+    Repo::with_revision(
+        "ggerganov/whisper.cpp".to_owned(),
+        RepoType::Model,
+        revision.to_owned(),
+    )
+}
 
-    info!("model downloaded {}", model_name);
+fn cached(name: &str) -> Option<PathBuf> {
+    let cache = Cache::default();
+    if expected_digest(name).is_some() {
+        if let Some(path) = cache.repo(repo(MODEL_REVISION)).get(name) {
+            return Some(path);
+        }
+    }
+    cache.repo(repo("main")).get(name)
+}
 
-    Ok(model)
+pub fn download_whisper_model(engine: Arc<AudioTranscriptionEngine>) -> Result<PathBuf> {
+    let name = whisper_model_filename(&engine);
+    if let Some(path) = cached(name) {
+        return verify(path, name);
+    }
+    let revision = if expected_digest(name).is_some() {
+        MODEL_REVISION
+    } else {
+        "main"
+    };
+    info!("downloading model {:?}", name);
+    verify(Api::new()?.repo(repo(revision)).get(name)?, name)
 }
 
 pub fn get_cached_whisper_model_path(engine: &AudioTranscriptionEngine) -> Option<PathBuf> {
-    let model_name = whisper_model_filename(engine);
-    let cache = Cache::default();
-    let cache_repo = cache.repo(Repo::with_revision(
-        "ggerganov/whisper.cpp".to_string(),
-        RepoType::Model,
-        "main".to_string(),
-    ));
-    cache_repo.get(model_name)
+    let name = whisper_model_filename(engine);
+    verify(cached(name)?, name).ok()
+}
+
+#[cfg(test)]
+#[test]
+fn rewind_models_reject_substitution() {
+    for engine in [
+        AudioTranscriptionEngine::WhisperTiny,
+        AudioTranscriptionEngine::WhisperLargeV3TurboQuantized,
+    ] {
+        let file = tempfile::NamedTempFile::new().unwrap();
+        assert!(verify(file.path().to_owned(), whisper_model_filename(&engine)).is_err());
+    }
 }
 
 pub fn create_whisper_context_parameters<'a>(

@@ -91,6 +91,12 @@ pub async fn transcribe_handler(
         }
     }
 
+    if crate::routes::history::local_edition()
+        && engine_override.as_deref().is_some_and(|name| name != "whisper-tiny")
+    {
+        return error_response(StatusCode::FORBIDDEN, "Only local Whisper Tiny overrides are supported".into());
+    }
+
     let (filename, bytes) = match file_data {
         Some(d) => d,
         None => {
@@ -105,7 +111,7 @@ pub async fn transcribe_handler(
         return error_response(StatusCode::BAD_REQUEST, "uploaded file is empty".into());
     }
 
-    info!("transcribe request: {} ({} bytes)", filename, bytes.len());
+    info!("transcribe request ({} bytes)", bytes.len());
 
     // Write to temp file so ffmpeg can decode it
     let ext = filename.rsplit('.').next().unwrap_or("bin");

@@ -486,6 +486,13 @@ async fn main() -> anyhow::Result<()> {
         "Recording refused. This build excludes the requested AI text redaction worker."
     );
 
+    let local_edition = screenpipe_engine::routes::history::local_edition();
+    if local_edition {
+        anyhow::ensure!(config.api_auth && !record_args.enable_sync, "Local history requires authentication and sync off");
+        config.enable_workflow_events = false;
+        config.audio_transcription_engine = screenpipe_audio::core::engine::AudioTranscriptionEngine::WhisperTiny;
+    }
+
     // Apply *after* saved device preferences. Browsing must never request
     // recording permissions, schedule capture, or start the UI event tap.
     if record_args.browse_only {
@@ -1356,213 +1363,220 @@ async fn main() -> anyhow::Result<()> {
     server.manual_meeting = Some(manual_meeting.clone());
     server.api_auth = config.api_auth;
     server.api_auth_key = config.api_auth_key.clone();
-    // Cloud JWT for the /v1/chat/completions proxy. CLI/binary path reads
-    // SCREENPIPE_API_KEY directly; desktop path overrides via
-    // SCServer::cloud_token_handle after spawn.
-    if let Ok(t) = std::env::var("SCREENPIPE_API_KEY") {
-        if !t.is_empty() {
-            server.cloud_token.store(std::sync::Arc::new(Some(t)));
+    let encryption_requested = !local_edition &&
+        (config.encrypt_secrets || screenpipe_secrets::is_encryption_requested(&local_data_dir));
+    // Do not create the agent store, install executors or schedule workflows
+    // when the history app starts. This includes browse-only sessions.
+    let server = if local_edition {
+        server
+    } else {
+        // Cloud JWT for the /v1/chat/completions proxy. CLI/binary path reads
+        // SCREENPIPE_API_KEY directly; desktop path overrides via
+        // SCServer::cloud_token_handle after spawn.
+        if let Ok(t) = std::env::var("SCREENPIPE_API_KEY") {
+            if !t.is_empty() {
+                server.cloud_token.store(std::sync::Arc::new(Some(t)));
+            }
         }
-    }
 
-    // Initialize secret store for unified credential management
-    let encryption_requested =
-        config.encrypt_secrets || screenpipe_secrets::is_encryption_requested(&local_data_dir);
+        // Initialize secret store for unified credential management
 
-    {
-        // Read-only keychain access: pick up existing key without triggering modals.
-        // Use --encrypt-secrets / explicit on-disk opt-in to create/use a key.
-        let secret_key = if encryption_requested {
-            if config.encrypt_secrets {
-                match screenpipe_secrets::keychain::get_or_create_key() {
-                    Some(k) => {
-                        info!("keychain: encryption key ready (--encrypt-secrets)");
-                        if let Err(e) = screenpipe_secrets::mark_encryption_enabled(&local_data_dir)
-                        {
-                            warn!("keychain: failed to persist encryption opt-in flag: {}", e);
+        {
+            // Read-only keychain access: pick up existing key without triggering modals.
+            // Use --encrypt-secrets / explicit on-disk opt-in to create/use a key.
+            let secret_key = if encryption_requested {
+                if config.encrypt_secrets {
+                    match screenpipe_secrets::keychain::get_or_create_key() {
+                        Some(k) => {
+                            info!("keychain: encryption key ready (--encrypt-secrets)");
+                            if let Err(e) = screenpipe_secrets::mark_encryption_enabled(&local_data_dir)
+                            {
+                                warn!("keychain: failed to persist encryption opt-in flag: {}", e);
+                            }
+                            Some(k)
                         }
-                        Some(k)
+                        None => {
+                            warn!("keychain: failed to create encryption key — secrets will be stored unencrypted");
+                            None
+                        }
                     }
-                    None => {
-                        warn!("keychain: failed to create encryption key — secrets will be stored unencrypted");
-                        None
+                } else {
+                    match screenpipe_secrets::keychain::get_key() {
+                        screenpipe_secrets::keychain::KeyResult::Found(k) => {
+                            info!("keychain: using existing encryption key");
+                            Some(k)
+                        }
+                        _ => None,
                     }
                 }
             } else {
-                match screenpipe_secrets::keychain::get_key() {
-                    screenpipe_secrets::keychain::KeyResult::Found(k) => {
-                        info!("keychain: using existing encryption key");
-                        Some(k)
+                None
+            };
+            let secret_store_result =
+                screenpipe_secrets::SecretStore::new(db.pool.clone(), secret_key).await;
+            match secret_store_result {
+                Ok(store) => {
+                    // Run startup permission sweep
+                    let fixed = screenpipe_secrets::fix_secret_file_permissions(&local_data_dir);
+                    if fixed > 0 {
+                        info!("fixed permissions on {} credential files", fixed);
                     }
-                    _ => None,
-                }
-            }
-        } else {
-            None
-        };
-        let secret_store_result =
-            screenpipe_secrets::SecretStore::new(db.pool.clone(), secret_key).await;
-        match secret_store_result {
-            Ok(store) => {
-                // Run startup permission sweep
-                let fixed = screenpipe_secrets::fix_secret_file_permissions(&local_data_dir);
-                if fixed > 0 {
-                    info!("fixed permissions on {} credential files", fixed);
-                }
 
-                // Run legacy migration
-                match screenpipe_secrets::migrate_legacy_secrets(&store, &local_data_dir).await {
-                    Ok(report) => {
-                        if !report.migrated.is_empty() {
-                            info!(
-                                "migrated {} legacy secrets: {:?}",
-                                report.migrated.len(),
-                                report.migrated
-                            );
+                    // Run legacy migration
+                    match screenpipe_secrets::migrate_legacy_secrets(&store, &local_data_dir).await {
+                        Ok(report) => {
+                            if !report.migrated.is_empty() {
+                                info!(
+                                    "migrated {} legacy secrets: {:?}",
+                                    report.migrated.len(),
+                                    report.migrated
+                                );
+                            }
+                            if !report.errors.is_empty() {
+                                warn!("secret migration errors: {:?}", report.errors);
+                            }
                         }
-                        if !report.errors.is_empty() {
-                            warn!("secret migration errors: {:?}", report.errors);
-                        }
+                        Err(e) => warn!("legacy secret migration failed: {}", e),
                     }
-                    Err(e) => warn!("legacy secret migration failed: {}", e),
-                }
 
-                server.secret_store = Some(Arc::new(store));
-            }
-            Err(e) => {
-                warn!("failed to initialize secret store: {}", e);
+                    server.secret_store = Some(Arc::new(store));
+                }
+                Err(e) => {
+                    warn!("failed to initialize secret store: {}", e);
+                }
             }
         }
-    }
 
-    // Attach sync handle if sync is enabled
-    let server = if let Some(ref handle) = sync_service_handle {
-        server.with_sync_handle_arc(handle.clone())
-    } else {
+        // Attach sync handle if sync is enabled
+        let server = if let Some(ref handle) = sync_service_handle {
+            server.with_sync_handle_arc(handle.clone())
+        } else {
+            server
+        };
+
+        // Initialize pipe manager
+        let pipes_dir = local_data_dir.join("pipes");
+        std::fs::create_dir_all(&pipes_dir).ok();
+
+        let user_token = std::env::var("SCREENPIPE_API_KEY").ok();
+        let pi_executor = std::sync::Arc::new(
+            screenpipe_core::agents::pi::PiExecutor::new(user_token.clone())
+                .with_api_auth_key(config.api_auth_key.clone()),
+        );
+
+        // Workflow event classifier — opt-in cloud feature. Polls recent activity
+        // and emits `WorkflowEvent`s on the bus so pipes with `trigger.events`
+        // frontmatter can run. Routed through the gateway by default; self-host
+        // can override with SCREENPIPE_EVENT_CLASSIFIER_URL.
+        if config.enable_workflow_events {
+            let classifier_url =
+                std::env::var("SCREENPIPE_EVENT_CLASSIFIER_URL").unwrap_or_else(|_| {
+                    screenpipe_engine::workflow_classifier::DEFAULT_CLASSIFIER_URL.to_string()
+                });
+            let token = user_token.clone().unwrap_or_default();
+            let port = config.port;
+            tokio::spawn(async move {
+                screenpipe_engine::workflow_classifier::start_workflow_classifier(
+                    classifier_url,
+                    token,
+                    port,
+                    std::time::Duration::from_secs(30),
+                )
+                .await;
+            });
+        }
+
+        let mut agent_executors: std::collections::HashMap<
+            String,
+            std::sync::Arc<dyn screenpipe_core::agents::AgentExecutor>,
+        > = std::collections::HashMap::new();
+        agent_executors.insert("pi".to_string(), pi_executor.clone());
+
+        // Create pipe store backed by the main SQLite DB
+        let pipe_store: Option<std::sync::Arc<dyn screenpipe_core::pipes::PipeStore>> =
+            Some(std::sync::Arc::new(
+                screenpipe_engine::pipe_store::SqlitePipeStore::new(db.clone()),
+            ));
+
+        let mut pipe_manager = screenpipe_core::pipes::PipeManager::new(
+            pipes_dir,
+            agent_executors,
+            pipe_store,
+            config.port,
+        );
+        // Wire pipe permission token registry (bridges PipeManager ↔ server middleware)
+        pipe_manager.set_token_registry(std::sync::Arc::new(
+            screenpipe_engine::pipe_permissions_middleware::DashMapTokenRegistry::new(
+                server.pipe_permissions.clone(),
+            ),
+        ));
+        pipe_manager.set_on_run_complete(std::sync::Arc::new(
+            |pipe_name, success, duration_secs, error_type| {
+                let mut props = serde_json::json!({
+                    "pipe": pipe_name,
+                    "success": success,
+                    "duration_secs": duration_secs,
+                });
+                if let Some(et) = error_type {
+                    props["error_type"] = serde_json::Value::String(et.to_string());
+                }
+                analytics::capture_event_nonblocking("pipe_scheduled_run", props);
+            },
+        ));
+        // Gate scheduled pipe runs on connection readiness — same predicate the
+        // manual /pipes/:id/run endpoint uses (pipes_api.rs). Avoids running
+        // pipes that are still in "setup mode" (declared connections not paired).
+        {
+            let secret_store_for_check = server.secret_store.clone();
+            let screenpipe_dir_for_check = local_data_dir.clone();
+            pipe_manager.set_connection_check(std::sync::Arc::new(move |required| {
+                let ss = secret_store_for_check.clone();
+                let dir = screenpipe_dir_for_check.clone();
+                Box::pin(async move {
+                    let mut missing = Vec::new();
+                    for conn_id in required {
+                        let configured = screenpipe_connect::connections::load_connection(
+                            ss.as_deref(),
+                            &dir,
+                            &conn_id,
+                        )
+                        .await
+                        .map(|c| c.enabled && !c.credentials.is_empty())
+                        .unwrap_or(false);
+                        if !configured {
+                            missing.push(conn_id);
+                        }
+                    }
+                    missing
+                })
+            }));
+        }
+        // Inject local API key so pipe subprocesses can authenticate to localhost
+        if config.api_auth {
+            pipe_manager.set_local_api_key(config.api_auth_key.clone());
+        }
+        pipe_manager.install_builtin_pipes().ok();
+        if let Err(e) = pipe_manager.load_pipes().await {
+            tracing::warn!("failed to load pipes: {}", e);
+        }
+        // Mark any executions left 'running' from a previous crash as failed
+        pipe_manager.startup_recovery().await;
+        if let Err(e) = pipe_manager.start_scheduler().await {
+            tracing::warn!("failed to start pipe scheduler: {}", e);
+        }
+        let shared_pipe_manager = std::sync::Arc::new(tokio::sync::Mutex::new(pipe_manager));
+        let server = server.with_pipe_manager(shared_pipe_manager);
+
+        // Install pi agent in background
+        tokio::spawn(async move {
+            if let Err(e) = pi_executor.ensure_installed().await {
+                tracing::warn!("pi agent install failed: {}", e);
+            }
+        });
+
         server
     };
-
-    // Initialize pipe manager
-    let pipes_dir = local_data_dir.join("pipes");
-    std::fs::create_dir_all(&pipes_dir).ok();
-
-    let user_token = std::env::var("SCREENPIPE_API_KEY").ok();
-    let pi_executor = std::sync::Arc::new(
-        screenpipe_core::agents::pi::PiExecutor::new(user_token.clone())
-            .with_api_auth_key(config.api_auth_key.clone()),
-    );
-
-    // Workflow event classifier — opt-in cloud feature. Polls recent activity
-    // and emits `WorkflowEvent`s on the bus so pipes with `trigger.events`
-    // frontmatter can run. Routed through the gateway by default; self-host
-    // can override with SCREENPIPE_EVENT_CLASSIFIER_URL.
-    if config.enable_workflow_events {
-        let classifier_url =
-            std::env::var("SCREENPIPE_EVENT_CLASSIFIER_URL").unwrap_or_else(|_| {
-                screenpipe_engine::workflow_classifier::DEFAULT_CLASSIFIER_URL.to_string()
-            });
-        let token = user_token.clone().unwrap_or_default();
-        let port = config.port;
-        tokio::spawn(async move {
-            screenpipe_engine::workflow_classifier::start_workflow_classifier(
-                classifier_url,
-                token,
-                port,
-                std::time::Duration::from_secs(30),
-            )
-            .await;
-        });
-    }
-
-    let mut agent_executors: std::collections::HashMap<
-        String,
-        std::sync::Arc<dyn screenpipe_core::agents::AgentExecutor>,
-    > = std::collections::HashMap::new();
-    agent_executors.insert("pi".to_string(), pi_executor.clone());
-
-    // Create pipe store backed by the main SQLite DB
-    let pipe_store: Option<std::sync::Arc<dyn screenpipe_core::pipes::PipeStore>> =
-        Some(std::sync::Arc::new(
-            screenpipe_engine::pipe_store::SqlitePipeStore::new(db.clone()),
-        ));
-
-    let mut pipe_manager = screenpipe_core::pipes::PipeManager::new(
-        pipes_dir,
-        agent_executors,
-        pipe_store,
-        config.port,
-    );
-    // Wire pipe permission token registry (bridges PipeManager ↔ server middleware)
-    pipe_manager.set_token_registry(std::sync::Arc::new(
-        screenpipe_engine::pipe_permissions_middleware::DashMapTokenRegistry::new(
-            server.pipe_permissions.clone(),
-        ),
-    ));
-    pipe_manager.set_on_run_complete(std::sync::Arc::new(
-        |pipe_name, success, duration_secs, error_type| {
-            let mut props = serde_json::json!({
-                "pipe": pipe_name,
-                "success": success,
-                "duration_secs": duration_secs,
-            });
-            if let Some(et) = error_type {
-                props["error_type"] = serde_json::Value::String(et.to_string());
-            }
-            analytics::capture_event_nonblocking("pipe_scheduled_run", props);
-        },
-    ));
-    // Gate scheduled pipe runs on connection readiness — same predicate the
-    // manual /pipes/:id/run endpoint uses (pipes_api.rs). Avoids running
-    // pipes that are still in "setup mode" (declared connections not paired).
-    {
-        let secret_store_for_check = server.secret_store.clone();
-        let screenpipe_dir_for_check = local_data_dir.clone();
-        pipe_manager.set_connection_check(std::sync::Arc::new(move |required| {
-            let ss = secret_store_for_check.clone();
-            let dir = screenpipe_dir_for_check.clone();
-            Box::pin(async move {
-                let mut missing = Vec::new();
-                for conn_id in required {
-                    let configured = screenpipe_connect::connections::load_connection(
-                        ss.as_deref(),
-                        &dir,
-                        &conn_id,
-                    )
-                    .await
-                    .map(|c| c.enabled && !c.credentials.is_empty())
-                    .unwrap_or(false);
-                    if !configured {
-                        missing.push(conn_id);
-                    }
-                }
-                missing
-            })
-        }));
-    }
-    // Inject local API key so pipe subprocesses can authenticate to localhost
-    if config.api_auth {
-        pipe_manager.set_local_api_key(config.api_auth_key.clone());
-    }
-    pipe_manager.install_builtin_pipes().ok();
-    if let Err(e) = pipe_manager.load_pipes().await {
-        tracing::warn!("failed to load pipes: {}", e);
-    }
-    // Mark any executions left 'running' from a previous crash as failed
-    pipe_manager.startup_recovery().await;
-    if let Err(e) = pipe_manager.start_scheduler().await {
-        tracing::warn!("failed to start pipe scheduler: {}", e);
-    }
-    let shared_pipe_manager = std::sync::Arc::new(tokio::sync::Mutex::new(pipe_manager));
-    let server = server
-        .with_pipe_manager(shared_pipe_manager.clone())
-        .with_high_fps_controller(high_fps_controller.clone());
-
-    // Install pi agent in background
-    tokio::spawn(async move {
-        if let Err(e) = pi_executor.ensure_installed().await {
-            tracing::warn!("pi agent install failed: {}", e);
-        }
-    });
+    let server = server.with_high_fps_controller(high_fps_controller.clone());
 
     // print screenpipe in gradient
     println!("\n\n{}", DISPLAY.truecolor(147, 112, 219).bold());

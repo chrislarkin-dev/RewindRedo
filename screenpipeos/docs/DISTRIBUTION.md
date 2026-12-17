@@ -1,6 +1,6 @@
 # RewindRedo release checklist
 
-v2.9.3 · Build 9BB29106.024
+v3.0.0 · Build 9BB29112.025
 
 **Local testing only.** This ad hoc signed Apple Silicon build contains the engine, browser companion, Node, a Swift display policy library and media tools. It has no distribution signature or notarization. The [offline guide](Guide.html) explains setup and privacy. No purchase or checkout is required to test it locally.
 
@@ -14,6 +14,10 @@ The hobby project publishes source only. Keep compiled apps, disk images, model 
 2. The Account Holder can [create a Developer ID Application certificate](https://developer.apple.com/help/account/certificates/create-developer-id-certificates/) using Xcode's certificate manager or a certificate signing request from Keychain Access. Install it on the Mac holding the matching private key. Confirm with `security find-identity -v -p codesigning`. Keep credentials and keys local. An Apple Development certificate is for development. Developer ID Installer is for a signed installer package if one is later added.
 3. Complete the component review below and build from clean sources. The build script accepts `REWINDREDO_SIGN_IDENTITY` and defaults to ad hoc. It signs inner binaries before the outer app. Before shipping, review nested code layout, hardening, microphone entitlements, Node runtime requirements, model downloads and UI consent. Verify each component, sign the final disk image, and exercise Gatekeeper on another Mac.
 4. Follow [Apple’s notarization guide](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution). Use `xcrun notarytool store-credentials` locally. Submit the signed disk image with the keychain profile and wait for acceptance. Staple and validate the ticket using `xcrun stapler`. Test a quarantined download offline, then verify permissions, external storage, helper shutdown and updates. Signing and notarization do not establish redistribution rights.
+
+## Source publication
+
+Run `python3 screenpipeos/scripts/audit-source.py HEAD` on the candidate public commit before pushing. It reads Git blobs directly, rejects binaries disguised as text and permits only the existing demo assets, diagram and two upstream mel filter tables by exact Git object ID. Inspect text changes for private data and verify provenance separately. Run the audit against the public tree, which intentionally excludes private checkout notes and upstream recordings.
 
 ## Local build audit
 
@@ -43,6 +47,12 @@ Check the exact build graph using the command below. Default Cargo features incl
 cargo +1.93.1 tree --locked -p screenpipe-engine --target aarch64-apple-darwin \
   --no-default-features --features metal,redact-onnx-cpu -e normal --prefix none --format '{p} {l}' | sort -u
 ```
+
+## Model integrity
+
+The Mac launcher selects [Whisper Tiny or the optional Turbo Q8](https://huggingface.co/ggerganov/whisper.cpp/tree/5359861c739e955e79d9a303bcbc70fb988958b1) and [Silero voice activity detection](https://github.com/snakers4/silero-vad/tree/446da2ad95fc90d67a3b12e12ea3f5410b9b3ec4). SHA-256 checks apply to both cached and downloaded weights. The repository does not include these weights. Model access requires reaching Hugging Face or GitHub on a cache miss.
+
+If a checksum fails, stop the engine. Keep the suspect file aside and verify it against the pinned upstream source before retrying. Never delete history to repair a model cache. A checksum establishes byte identity only. Review model terms, consent, artwork and third-party notices separately. No automatic speaker enrollment, song lookup or meeting service authentication is provided.
 
 ## Local media checks
 

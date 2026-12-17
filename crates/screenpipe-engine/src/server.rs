@@ -904,52 +904,56 @@ impl SCServer {
             router
         };
 
-        // Connections routes (pipe-facing integrations: Telegram, Slack, etc.)
-        let cm: crate::connections_api::SharedConnectionManager = Arc::new(Mutex::new(
-            screenpipe_connect::connections::ConnectionManager::new(
-                self.screenpipe_dir.clone(),
-                self.secret_store.clone(),
-            ),
-        ));
-        let wa: crate::connections_api::SharedWhatsAppGateway = Arc::new(Mutex::new(
-            screenpipe_connect::whatsapp::WhatsAppGateway::new(self.screenpipe_dir.clone()),
-        ));
+        let router = if crate::routes::history::local_edition() {
+            router
+        } else {
+            // Connections routes (pipe-facing integrations: Telegram, Slack, etc.)
+            let cm: crate::connections_api::SharedConnectionManager = Arc::new(Mutex::new(
+                screenpipe_connect::connections::ConnectionManager::new(
+                    self.screenpipe_dir.clone(),
+                    self.secret_store.clone(),
+                ),
+            ));
+            let wa: crate::connections_api::SharedWhatsAppGateway = Arc::new(Mutex::new(
+                screenpipe_connect::whatsapp::WhatsAppGateway::new(self.screenpipe_dir.clone()),
+            ));
 
-        // Auto-reconnect WhatsApp if a previous session exists on disk.
-        // We pass an empty hint so `start_pairing` runs its full resolver
-        // (bundled sidecar → install dirs → PATH).
-        {
-            let wa_lock = wa.lock().await;
-            if wa_lock.has_session() {
-                tracing::info!("whatsapp: found existing session, auto-reconnecting...");
-                if let Err(e) = wa_lock.start_pairing("").await {
-                    tracing::warn!("whatsapp: auto-reconnect failed: {:?}", e);
+            // Auto-reconnect WhatsApp if a previous session exists on disk.
+            // We pass an empty hint so `start_pairing` runs its full resolver
+            // (bundled sidecar → install dirs → PATH).
+            {
+                let wa_lock = wa.lock().await;
+                if wa_lock.has_session() {
+                    tracing::info!("whatsapp: found existing session, auto-reconnecting...");
+                    if let Err(e) = wa_lock.start_pairing("").await {
+                        tracing::warn!("whatsapp: auto-reconnect failed: {:?}", e);
+                    }
                 }
             }
-        }
 
-        let router = router.nest(
-            "/connections",
-            crate::connections_api::router(
-                cm,
-                wa,
-                self.screenpipe_dir.clone(),
-                self.secret_store.clone(),
-                app_state.browser_bridge.clone(),
-                app_state.browser_registry.clone(),
-                self.api_auth_key.clone(),
-            ),
-        );
+            let router = router.nest(
+                "/connections",
+                crate::connections_api::router(
+                    cm,
+                    wa,
+                    self.screenpipe_dir.clone(),
+                    self.secret_store.clone(),
+                    app_state.browser_bridge.clone(),
+                    app_state.browser_registry.clone(),
+                    self.api_auth_key.clone(),
+                ),
+            );
 
-        // User-supplied MCP servers (issue #3282).
-        // Mounted at the top level so /mcp-servers/:id doesn't shadow
-        // /connections/:id and vice versa.
-        let mcp_store: crate::mcp_servers_api::SharedMcpServerStore =
-            Arc::new(screenpipe_connect::mcp_servers::McpServerStore::new(
-                self.screenpipe_dir.clone(),
-                self.secret_store.clone(),
-            ));
-        let router = router.nest("/mcp-servers", crate::mcp_servers_api::router(mcp_store));
+            // User-supplied MCP servers (issue #3282).
+            // Mounted at the top level so /mcp-servers/:id doesn't shadow
+            // /connections/:id and vice versa.
+            let mcp_store: crate::mcp_servers_api::SharedMcpServerStore =
+                Arc::new(screenpipe_connect::mcp_servers::McpServerStore::new(
+                    self.screenpipe_dir.clone(),
+                    self.secret_store.clone(),
+                ));
+            router.nest("/mcp-servers", crate::mcp_servers_api::router(mcp_store))
+        };
 
         // Power management routes (if power manager is available)
         let router = if let Some(ref pm) = self.power_manager {

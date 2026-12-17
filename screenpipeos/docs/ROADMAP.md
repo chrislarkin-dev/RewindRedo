@@ -1,10 +1,10 @@
 # RewindRedo through 3.0
 
-v2.9.3 · Build 9BB29106.024
+v3.0.0 · Build 9BB29112.025
 
-**Development status** — The [source beta](BETA.md) adds an offline welcome demo, nested code checks and quit warnings. Local search, manual meeting links, movie drafts, playbook revisions, document previews, sound classification, rule backups, drive checks and a private support report are available in source. The first-run [community example](../../.github/CONTRIBUTING.md) uses fictional data. [Direct sync](SYNC.md) needs client registrations, implementation and consent. The hobbyist track publishes source only. Clean-machine acceptance remains open. Signing and binary distribution are deferred.
+**Development status** — The [source edition](BETA.md) includes an offline welcome demo, nested code checks and quit warnings. Local search, manual meeting links, movie drafts, playbook revisions, document previews, sound classification, rule backups, drive checks and a private support report are available in source. The first-run [community example](../../.github/CONTRIBUTING.md) uses fictional data. [Direct sync](SYNC.md) needs client registrations, implementation and consent. The hobbyist track publishes source only. Clean-machine acceptance remains open. Signing and binary distribution are deferred.
 
-The product test for 2.0 is a single request. “Find the meeting where we approved the blue cover, show the evidence, and draft the process for doing it again.” By 3.0 another Mac owner should be able to do this without a terminal, a developer account or access to our checkout.
+The product test for 2.0 is a single request. “Find the meeting where we approved the blue cover, show the evidence, and draft the process for doing it again.” After the local source build, the fictional walkthrough runs without connecting an account.
 
 ## Decisions
 

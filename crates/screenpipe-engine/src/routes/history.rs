@@ -107,7 +107,7 @@ pub async fn status(State(state): State<Arc<AppState>>) -> Json<Value> {
     }
     let available = crate::storage::validate_capture_directory(&state.screenpipe_dir).is_ok();
     Json(
-        json!({"version":"2.9.3", "build":"9BB29106.024", "data_dir":state.screenpipe_dir,
+        json!({"version":"3.0.0", "build":"9BB29112.025", "data_dir":state.screenpipe_dir,
         "sources":sources,"storage_available": available, "health": health, "retention":retention}),
     )
 }
@@ -198,6 +198,17 @@ fn parse_range(value: &str, len: u64) -> Option<(u64, u64)> {
     (start <= end && start < len).then_some((start, end))
 }
 
+/// The launcher sets this for both browse and record, even without a capture plan.
+pub fn local_edition() -> bool {
+    std::env::var_os("REWINDREDO_REQUIRE_RULES").is_some()
+}
+
+fn local_endpoint(path: &str) -> bool {
+    matches!(path, "/health" | "/history" | "/search" | "/v1/audio/transcriptions")
+        || path.starts_with("/history/")
+        || path.strip_prefix("/frames/").is_some_and(|id| id.parse::<u64>().is_ok())
+}
+
 /// Exact Host and same-origin checks also prevent DNS rebinding and browser CSRF.
 pub async fn local_request(
     State(port): State<u16>,
@@ -227,6 +238,9 @@ pub async fn local_request(
             "Only same-origin loopback requests are permitted",
         )
         .into_response();
+    }
+    if local_edition() && !local_endpoint(req.uri().path()) {
+        return StatusCode::NOT_FOUND.into_response();
     }
     let mut response = next.run(req).await;
     response

@@ -14,7 +14,11 @@ https://github.com/user-attachments/assets/aa53c521-e526-4dd4-b0b2-e6bda99c6e1a
 
 [Try a fictional playbook without recording](.github/CONTRIBUTING.md) · [Share feedback](https://github.com/chrislarkin-dev/RewindRedo/issues/new/choose) · [Contribute](.github/CONTRIBUTING.md#send-a-change)
 
-## Source beta
+## 3.0 source edition
+
+The Mac launcher starts local history without the upstream agent installer, scheduled workflows or account connections. Drafts require human review. The Mac media helper uses Apple frameworks. Voice activity detection and transcription still use Silero and Whisper, with [pinned model checks and limitations](screenpipeos/docs/DISTRIBUTION.md#model-integrity).
+
+This hobbyist edition has been tested locally. Independent clean-Mac acceptance is still open. The [offline guide](screenpipeos/docs/Guide.html) is included with your build.
 
 [Try the five-minute walkthrough](screenpipeos/docs/BETA.md) · [Read about privacy and updates](screenpipeos/docs/BETA.md#what-stays-on-the-mac) · [Check release readiness](screenpipeos/docs/BETA.md#checks-before-a-public-download)
 
@@ -32,7 +36,7 @@ The browser companion shares the same history. Both clients let you add individu
 
 ## Build on macOS
 
-**v2.9.3 · Build 9BB29106.024** · Apple Silicon · macOS 14 or later
+**v3.0.0 · Build 9BB29112.025** · Apple Silicon · macOS 14 or later
 
 This is a source build with an ad hoc signature. The build runs a [local component audit](screenpipeos/docs/DISTRIBUTION.md#local-build-audit). It requires Xcode Command Line Tools, Rust 1.93.1 via rustup, CMake and Node.js 22 or newer in `/opt/homebrew/bin` or `/usr/local/bin`. The first build and model downloads require internet access.
 

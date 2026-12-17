@@ -21,6 +21,8 @@ oasgen = { workspace = true }
 # the Windows WASAPI AEC and macOS VoiceProcessingIO patches.
 cpal = { git = "https://github.com/screenpipe/cpal.git", rev = "c7a610aee5c6037c9c69dc5bf7f2a850da8d8b12" }
 
+sha2 = "0.10"
+
 # Wav encoding
 hound = "3.5"
 

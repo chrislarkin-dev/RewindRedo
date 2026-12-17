@@ -1,8 +1,8 @@
 # RewindRedo for Mac · source beta
 
-v2.9.3 · Build 9BB29106.024
+v3.0.0 · Build 9BB29112.025
 
-This beta is for people building from source on Apple Silicon running macOS 14 or later. We publish source only. Keep compiled builds local. Personal use is intended to stay free. [MIT](../../LICENSE.md) permits commercial use of the covered code. Future paid business tools and support are separate plans.
+This source edition is for people building from source on Apple Silicon running macOS 14 or later. We publish source only. Keep compiled builds local. Personal use is intended to stay free. [MIT](../../LICENSE.md) permits commercial use of the covered code. Future paid business tools and support are separate plans.
 
 ## A five-minute test with capture off
 
@@ -55,7 +55,7 @@ screenpipeos/scripts/verify-beta.sh
 
 The script checks the workspace app and uses isolated temporary data. It checks the connected display and window owners for rule evaluation without storing pictures. It synthesizes audio into files without starting a live recording. Allow time for local models on first use. If a clean build reports an empty ONNX library search path, check whether CARGO_NET_OFFLINE is forcing the native library setup to skip initialization.
 
-## Checks before a public download
+## Independent checks and deferred binary distribution
 
 | Area | Acceptance needed |
 | --- | --- |

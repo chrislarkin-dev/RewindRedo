@@ -26,9 +26,9 @@ The browser companion shares the same history. Both clients let you add individu
 
 ## Build on macOS
 
-**v2.7.0 · Build 9BB26ECB.019** · Apple Silicon · macOS 14 or later
+**v2.8.0 · Build 9BB26ECC.020** · Apple Silicon · macOS 14 or later
 
-This is a source build with an ad hoc signature. It requires Xcode Command Line Tools, Rust 1.93.1 via rustup, CMake, FFmpeg, and Node.js 22 or newer in `/opt/homebrew/bin` or `/usr/local/bin`. The first build and model downloads require internet access.
+This is a source build with an ad hoc signature. The build runs a [local component audit](screenpipeos/docs/DISTRIBUTION.md#local-build-audit). It requires Xcode Command Line Tools, Rust 1.93.1 via rustup, CMake, FFmpeg, and Node.js 22 or newer in `/opt/homebrew/bin` or `/usr/local/bin`. The first build and model downloads require internet access.
 
 ```sh
 git clone https://github.com/chrislarkin-dev/RewindRedo.git

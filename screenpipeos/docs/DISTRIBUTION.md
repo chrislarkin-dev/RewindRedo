@@ -1,6 +1,6 @@
 # RewindRedo release checklist
 
-v2.7.0 · Build 9BB26ECB.019
+v2.8.0 · Build 9BB26ECC.020
 
 **Local testing only.** This ad hoc signed Apple Silicon build contains the engine, browser companion, Node, a Swift display policy library and media tools. It has no distribution signature or notarization. The [offline guide](Guide.html) explains setup and privacy. No purchase or checkout is required to test it locally.
 
@@ -12,6 +12,17 @@ v2.7.0 · Build 9BB26ECB.019
 2. The Account Holder can [create a Developer ID Application certificate](https://developer.apple.com/help/account/certificates/create-developer-id-certificates/) using Xcode's certificate manager or a certificate signing request from Keychain Access. Install it on the Mac holding the matching private key. Confirm with `security find-identity -v -p codesigning`. Keep credentials and keys local. An Apple Development certificate is for development. Developer ID Installer is for a signed installer package if one is later added.
 3. Complete the component review below and build from clean sources. The build script accepts `REWINDREDO_SIGN_IDENTITY` and defaults to ad hoc. It signs inner binaries before the outer app. Before shipping, review nested code layout, hardening, microphone entitlements, Node runtime requirements, model downloads and UI consent. Verify each component, sign the final disk image, and exercise Gatekeeper on another Mac.
 4. Follow [Apple’s notarization guide](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution). Use `xcrun notarytool store-credentials` locally. Submit the signed disk image with the keychain profile and wait for acceptance. Staple and validate the ticket using `xcrun stapler`. Test a quarantined download offline, then verify permissions, external storage, helper shutdown and updates. Signing and notarization do not establish redistribution rights.
+
+## Local build audit
+
+Run the following after the standard Mac build. The first command lists the architecture-checked components, relative paths, SHA-256 digests and signature properties. The second also requires Developer ID Application, one signing team, hardened runtime and signing timestamps. It deliberately fails for a local ad hoc build.
+
+~~~sh
+python3 screenpipeos/scripts/audit-mac.py screenpipeos/dist/RewindRedo.app
+python3 screenpipeos/scripts/audit-mac.py screenpipeos/dist/RewindRedo.app --require-developer-id
+~~~
+
+The audit checks local library references, signature integrity, required resources and common accidental data files. It cannot prove that all private content is absent, that licensing obligations are met, or that Apple accepted the final disk image. Check these separately. It never starts the app or contacts the notarization service to submit a build.
 
 ## Component decisions
 

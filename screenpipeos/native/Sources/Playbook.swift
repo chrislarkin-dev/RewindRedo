@@ -28,7 +28,7 @@ struct Playbook: Codable, Equatable {
               title.count <= 500, (1...500).contains(steps.count),
               Set(steps.map(\.source)).count == steps.count,
               steps.allSatisfy({ item in
-                  item.source.range(of:#"\A(?:audio:\d+|screen:\d+|frame:\d+|clip-[A-Fa-f0-9]{8}-\d+)\z"#,options:.regularExpression) != nil &&
+                  item.source.range(of:#"\A(?:audio:\d+|screen:\d+|frame:\d+|example:[1-3]|clip-[A-Fa-f0-9]{8}-\d+)\z"#,options:.regularExpression) != nil &&
                   !item.instruction.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty &&
                   item.instruction.utf8.count <= 12000
               }) else { throw ClientError(message:"Check the playbook format, source IDs and step text.") }

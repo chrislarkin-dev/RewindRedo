@@ -60,7 +60,7 @@ import AppKit
         print("PASS fictional first-run playbook imports and previews offline")
         let sampleURL = URL(fileURLWithPath:"screenpipeos/docs/example-playbook.json")
         let tutorial = try FirstWorkflow.open(sampleURL,preserving:TaskDraft())
-        precondition(tutorial.steps.allSatisfy { $0.record.kind == "playbook" && $0.record.media_url.isEmpty })
+        precondition(tutorial.steps.allSatisfy { $0.record.kind == "playbook" && $0.record.media_url.isEmpty && $0.id.hasPrefix("example:") })
         precondition(tutorial.steps.first?.record.text.contains("blue cover") == true)
         precondition((try? FirstWorkflow.open(sampleURL,preserving:workflow)) == nil)
         precondition((try? FirstWorkflow.open(sampleURL,preserving:tutorial)) == nil)

@@ -115,7 +115,9 @@ function select(id,focus=false){
   // Never trust a record to select an arbitrary URL; derive paths from kind + ID.
   if(record.kind==='screen'){
     const img=element('img','capture-image');img.alt=`Screenshot from ${timeFormat.format(new Date(record.timestamp))}`;img.src=`/api/frames/${encodeURIComponent(record.record_id)}`;
-    img.addEventListener('error',()=>{img.hidden=true;mediaError.hidden=false;});detail.append(img);
+    const view=element('div','image-viewport'), tools=element('div','image-zoom');
+    img.addEventListener('error',()=>{view.hidden=tools.hidden=img.hidden=true;mediaError.hidden=false;});
+    view.append(img);detail.append(view,tools);imageZoom(view,img,tools);
   }else if(record.kind==='audio'){
     const audio=element('audio');audio.controls=true;audio.preload='metadata';audio.src=`/api/history/audio/${encodeURIComponent(record.record_id)}`;
     audio.addEventListener('loadedmetadata',()=>{if(Number.isFinite(record.start_time)&&record.start_time>0)audio.currentTime=record.start_time;});
@@ -203,3 +205,39 @@ async function featureGallery(){
   }catch{}
 }
 featureGallery();
+
+function imageZoom(view, image, tools) {
+  let scale=1, x=0, y=0, drag, initial;
+  const label=document.createElement('span');
+  function paint(next=scale) {
+    scale=Math.max(1,Math.min(8,next));
+    const dx=view.clientWidth*(scale-1)/2, dy=view.clientHeight*(scale-1)/2;
+    x=Math.max(-dx,Math.min(dx,x)); y=Math.max(-dy,Math.min(dy,y));
+    image.style.transform='translate('+x+'px,'+y+'px) scale('+scale+')';
+    view.style.cursor=scale>1?'grab':'zoom-in';
+    label.textContent=Math.round(scale*100)+'%';
+  }
+  function button(name, action, title) {
+    const b=document.createElement('button'); b.type='button'; b.textContent=name;
+    b.setAttribute('aria-label',title); b.onclick=action; tools.append(b);
+  }
+  button('−',()=>paint(scale/1.5),'Zoom out'); tools.append(label);
+  button('+',()=>paint(scale*1.5),'Zoom in'); button('Fit',()=>paint(1),'Fit image');
+  view.ondblclick=()=>paint(scale>1?1:2);
+  view.addEventListener('wheel',e=>{
+    if(!e.ctrlKey || initial)return;
+    e.preventDefault();paint(scale*Math.exp(-e.deltaY*.015));
+  },{passive:false});
+  view.addEventListener('gesturestart',e=>{e.preventDefault();initial=scale});
+  view.addEventListener('gesturechange',e=>{e.preventDefault();if(initial)paint(initial*e.scale)});
+  view.addEventListener('gestureend',e=>{e.preventDefault();initial=0});
+  view.onpointerdown=e=>{
+    if(scale<=1||e.button!==0)return;
+    view.setPointerCapture(e.pointerId);drag=[e.clientX-x,e.clientY-y];
+  };
+  view.onpointermove=e=>{if(drag){x=e.clientX-drag[0];y=e.clientY-drag[1];paint()}};
+  view.onlostpointercapture=view.onpointercancel=view.onpointerup=()=>{drag=null};
+  image.draggable=false;
+  view.title='Pinch to zoom · Drag to move · Double-click to fit or enlarge';
+  paint();
+}

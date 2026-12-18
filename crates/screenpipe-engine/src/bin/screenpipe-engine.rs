@@ -919,6 +919,9 @@ async fn main() -> anyhow::Result<()> {
 
                 if start.elapsed() > timeout {
                     eprintln!("timed out waiting for permissions.");
+                    if local_edition {
+                        anyhow::bail!("Recording permission unavailable. Check Capture settings → Health.");
+                    }
                     if !permissions::preflight_check(need_screen, need_audio) {
                         std::process::exit(1);
                     }

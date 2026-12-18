@@ -1,0 +1,174 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RewindRedo · Design studio</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#e5e9ee;color:#222831;font:14px/1.5 -apple-system,BlinkMacSystemFont,Arial,sans-serif;--ink:#17202c;--muted:#616c79;--accent:#165ed5;--soft:#e2edff;--line:#dce1e7;--paper:#fff;--wash:#f3f5f8}
+button,input,textarea,select{font:inherit;color:inherit}button,select{cursor:pointer}button{border:0;background:transparent;border-radius:8px;padding:7px 12px;font-weight:500}button:hover{background:var(--soft);color:var(--accent)}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #409ef9}
+.row,header,nav,.tools,footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.between,header,footer{justify-content:space-between}
+header,footer,main{max-width:1480px;margin:auto}header,footer{padding:18px 0}header strong{font-size:18px;letter-spacing:-.6px}header b{font-size:23px;color:#1366db}
+body{padding:0 3vw}nav{background:#cfd6df;border-radius:12px;padding:4px;gap:3px}nav button.active{background:white;box-shadow:0 1px 4px #19213926}
+main,dialog{color:var(--ink);background:var(--paper);border-radius:17px;box-shadow:0 18px 46px #1f354320,0 0 0 1px #24314020;overflow:hidden}
+main{min-height:690px}h1,h2,h3,p{margin:0}h1{font-size:25px;letter-spacing:-.8px}h2{font-size:19px;letter-spacing:-.4px}small,.muted,footer{color:var(--muted);font-size:13px}
+.cap{font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted)}.bar{border-bottom:1px solid var(--line);padding:15px 22px}
+.dot{color:#10a370}.primary,.primary:hover{background:var(--accent);color:var(--paper)}.primary:hover{filter:brightness(1.12)}
+.soft,.active{background:var(--soft);color:var(--accent)}.outline,input,select,textarea{border:1px solid var(--line);border-radius:9px;background:var(--paper);padding:8px 12px}
+input{min-width:0;width:100%}textarea{width:100%;resize:vertical}.grow{flex:1;min-width:160px}.grid{display:grid;grid-template-columns:175px 295px minmax(0,1fr);min-height:640px}
+aside,.list{border-right:1px solid var(--line);padding:18px 12px}aside{background:var(--wash)}aside button{width:100%;text-align:left;margin:1px 0}aside .cap{padding:20px 10px 6px}
+.list>button{display:flex;align-items:center;text-align:left;gap:11px;width:100%;padding:15px 9px;border-bottom:1px solid var(--line)}.list small{display:block}
+.icon{display:inline-grid;place-items:center;color:white;font-weight:700;width:32px;height:32px;border-radius:9px;flex-shrink:0}
+.detail{padding:24px;min-width:0}.viewer{overflow:hidden;user-select:none;border-radius:11px;background:#ced5db;margin:17px auto 10px;max-width:840px}
+.viewer svg{display:block;width:100%;pointer-events:none}.tools{gap:4px;font-variant-numeric:tabular-nums}.tools button{background:var(--wash);padding:4px 10px}
+blockquote{margin:18px 0 0;padding:12px 15px;background:var(--wash);border-left:3px solid var(--accent);border-radius:4px;font-size:15px}
+.film{--ink:#f1f5fa;--muted:#a7b3c4;--paper:#111821;--wash:#1d2734;--line:#304050;--accent:#7af1d4;--soft:#183e3e}
+.film .detail{max-width:1020px;margin:auto;padding:15px 25px}.film .viewer{max-width:740px}.tracks{padding:16px 24px 20px;background:var(--wash)}
+.strip{display:flex;gap:5px;margin-top:8px;overflow:auto}.strip button{flex:1;min-width:92px;padding:5px;font-size:12px;text-align:left;border:2px solid transparent}
+.strip .active{border-color:var(--accent)}.strip svg{display:block;width:100%;border-radius:4px;margin:4px 0}
+input[type=range]{padding:0;accent-color:var(--accent)}.ask{--paper:#fffdf8;--wash:#f5f2ea;--accent:#964327;--soft:#fae6d9;--line:#e7dfd3}
+.question{max-width:1040px;margin:0 auto;padding:38px 28px}.question h1{font:normal 38px Georgia,serif;letter-spacing:-1.2px;margin:12px 0 20px}
+.question input{padding:16px;font-size:17px}.answer{display:grid;grid-template-columns:1fr 1fr;gap:30px;margin-top:24px}.answer .detail{padding:0}.answer .list{border:0;padding:0}.answer p{font:20px/1.5 Georgia,serif;margin:13px 0}
+dialog{width:min(540px,95vw);border:none;padding:25px;max-height:90vh;overflow:auto}dialog::backdrop{background:#0a142777}dialog p,dialog label{display:block;margin:14px 0}dialog input[type=checkbox]{width:auto}footer{color:#465362}mark{background:#ffe288;color:#282419}
+@media(max-width:1000px){.grid{grid-template-columns:240px minmax(0,1fr)}aside{grid-column:1/-1;display:flex;flex-wrap:wrap;padding:6px}aside button{width:auto}aside .cap{display:none}.answer{grid-template-columns:1fr}.detail{padding:15px}}
+@media(max-width:680px){.grid{display:flex;flex-direction:column}.grid .list{display:flex;overflow:auto;max-width:94vw;padding:5px}.grid .list>button{min-width:190px}.question{padding:18px}.question h1{font-size:28px}nav button{padding:7px;font-size:12px}.bar{padding:12px}.film .detail{padding:12px}.tracks{padding:12px}main{min-height:0}}
+</style>
+<header><div class="row"><b>◀◀</b><strong>RewindRedo</strong> Design studio</div>
+<nav aria-label="Design"><button onclick="mode(0)">01 Native Mac</button><button onclick="mode(1)">02 Timeline</button><button onclick="mode(2)">03 Intelligence</button></nav>
+<button class="outline" onclick="compare()">Compare &amp; rate</button></header>
+<main></main><footer><span>Fictional history · Offline simulation · No capture or AI calls</span><span>← → Browse · Pinch to zoom · ⌘ K Search</span><span>v3.1.1 · Build 9BB295D9.028</span></footer>
+<dialog></dialog>
+<script>
+function imageZoom(view, image, tools) {
+  let scale=1, x=0, y=0, drag, initial;
+  const label=document.createElement('span');
+  function paint(next=scale) {
+    scale=Math.max(1,Math.min(8,next));
+    const dx=view.clientWidth*(scale-1)/2, dy=view.clientHeight*(scale-1)/2;
+    x=Math.max(-dx,Math.min(dx,x)); y=Math.max(-dy,Math.min(dy,y));
+    image.style.transform='translate('+x+'px,'+y+'px) scale('+scale+')';
+    view.style.cursor=scale>1?'grab':'zoom-in';
+    label.textContent=Math.round(scale*100)+'%';
+  }
+  function button(name, action, title) {
+    const b=document.createElement('button'); b.type='button'; b.textContent=name;
+    b.setAttribute('aria-label',title); b.onclick=action; tools.append(b);
+  }
+  button('−',()=>paint(scale/1.5),'Zoom out'); tools.append(label);
+  button('+',()=>paint(scale*1.5),'Zoom in'); button('Fit',()=>paint(1),'Fit image');
+  view.ondblclick=()=>paint(scale>1?1:2);
+  view.addEventListener('wheel',e=>{
+    if(!e.ctrlKey || initial)return;
+    e.preventDefault();paint(scale*Math.exp(-e.deltaY*.015));
+  },{passive:false});
+  view.addEventListener('gesturestart',e=>{e.preventDefault();initial=scale});
+  view.addEventListener('gesturechange',e=>{e.preventDefault();if(initial)paint(initial*e.scale)});
+  view.addEventListener('gestureend',e=>{e.preventDefault();initial=0});
+  view.onpointerdown=e=>{
+    if(scale<=1||e.button!==0)return;
+    view.setPointerCapture(e.pointerId);drag=[e.clientX-x,e.clientY-y];
+  };
+  view.onpointermove=e=>{if(drag){x=e.clientX-drag[0];y=e.clientY-drag[1];paint()}};
+  view.onlostpointercapture=view.onpointercancel=view.onpointerup=()=>{drag=null};
+  image.draggable=false;
+  view.title='Pinch to zoom · Drag to move · Double-click to fit or enlarge';
+  paint();
+}
+const data=[
+['09:02','Mail','A new field guide','Nora asked for a cover and a print proof for the Glacier field guide by Friday.','#2465c3'],
+['09:18','Safari','Glacier references','The northern ice shelf has deep blue crevasses and pale edges.','#097d90'],
+['09:36','Notes','Print specifications','Use A4 paper, 3 mm bleed and a single cover illustration.','#b6790d'],
+['10:04','Studio','Glacier · first cover','First cover concept with a blue ridge, a warm sun and large white type.','#6552ce'],
+['10:22','Studio','Glacier · alternate','Second cover concept with a burnt orange ridge and smaller type.','#6552ce'],
+['10:45','Zoom','Design review','Robin said “Use the blue from the first Glacier cover. Send a proof to the design team before print.”','#216de9'],
+['11:08','Studio','Export print proof','Export the approved blue cover as a PDF with 3 mm bleed.','#6552ce'],
+['11:17','Mail','Proof sent','Nora received Glacier-proof.pdf for the design team to review.','#2465c3']
+]
+const main=document.querySelector('main'), dlg=document.querySelector('dialog')
+let m=0,i=3,filter='Today',query='',answer='',saved=new Set([3]),steps=[],running=true,playing,screen='Studio Display',audio='Mic + playback',ratings=[0,0,0],notes=['','','']
+const names=['Native Mac','Timeline','Intelligence'],esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+function art(n){
+ const [t,a,title,body,c]=data[n], orange=n===4, studio=a==='Studio'||a==='Safari'
+ const peaks='<rect width="900" height="466" fill="'+(orange?'#efbd8e':'#86c2cf')+'"/><circle cx="683" cy="116" r="78" fill="#ffe0a3"/><path fill="#f5f6f0" d="M0 302L235 150 337 213 522 53 790 254 900 178V466H0Z"/><path fill="'+(orange?'#ba5539':'#3584a0')+'" d="M0 362L235 150 168 294 337 213 522 53 437 252 583 202 790 254 900 178V466H0Z"/><path fill="'+(orange?'#853825':'#135774')+'" d="M0 254L139 309 235 150 268 267 412 331 522 53 583 202 720 332 900 178V466H0Z"/><path fill="'+(orange?'#502638':'#11374e')+'" d="M0 303L252 360 330 305 545 377 900 258V466H0Z"/><path fill="#ffffff27" d="M522 53L412 331 545 377 583 202Z"/>'
+ let content=studio?peaks+'<g fill="white"><text x="50" y="86" font-size="17" letter-spacing="5">FIELD NOTES    /    VOL 04</text><text x="45" y="180" font-size="'+(orange?68:100)+'" font-family="Georgia">Glacier</text><text x="51" y="418" font-size="17" letter-spacing="4">THE NORTHERN ICE SHELF</text></g>':
+ n===5?'<rect width="900" height="466" fill="#21233b"/>'+['Robin','Nora'].map((name,j)=>'<g transform="translate('+(26+j*434)+' 28)"><rect width="410" height="295" rx="14" fill="'+['#354774','#355752'][j]+'"/><circle cx="205" cy="143" r="66" fill="#ffffff29"/><text x="205" y="166" text-anchor="middle" font-size="68" fill="white">'+name[0]+'</text><text x="24" y="269" font-size="22" fill="white">'+name+'</text></g>').join('')+'<text x="450" y="393" text-anchor="middle" fill="white" font-size="25">“Use the blue from the first Glacier cover.”</text>':
+ '<rect width="900" height="466" fill="#f7f5ec"/><rect x="0" width="16" height="466" fill="'+c+'"/><text x="65" y="87" font-size="20" fill="'+c+'">GLACIER   /   '+(n===2?'PRINT DESK':'NORA   ·   DESIGN')+'</text><text x="65" y="166" font-size="46" font-family="Georgia">'+title+'</text>'+body.match(/.{1,51}(?:\s|$)/g).map((line,j)=>'<text x="65" y="'+(223+j*38)+'" font-size="25">'+line+'</text>').join('')+'<g transform="translate(65 303) scale(.3)">'+peaks+'</g>'
+ if(n===6)content+='<rect x="480" y="180" width="355" height="190" rx="12" fill="white"/><text x="510" y="230" font-size="25">Glacier-proof.pdf</text><text x="510" y="278" font-size="21">A4   ·   3 mm bleed</text><text x="710" y="335" font-size="23" fill="#2767cc">Export</text>'
+ return '<svg viewBox="0 0 900 508" role="img" aria-label="'+title+'" font-family="Arial"><rect width="900" height="42" fill="#e9ecef"/><circle cx="23" cy="21" r="6" fill="#fa6860"/><circle cx="43" cy="21" r="6" fill="#efbd3b"/><circle cx="63" cy="21" r="6" fill="#4ac087"/><text x="450" y="28" font-size="18" text-anchor="middle">'+a+' · '+t+'</text><g transform="translate(0 42)">'+content+'</g></svg>'
+}
+function mode(n){stop();m=n;filter='Today';query='';answer='';render()}
+function stop(){clearInterval(playing);playing=null}
+function pick(n){i=n;render()}
+function toggle(set,n){set.has(n)?set.delete(n):set.add(n);render()}
+function matches(){return data.map((_,j)=>j).filter(j=>(filter==='Today'||(filter==='Saved'?saved.has(j):data[j][1]===filter))&&data[j].join(' ').toLowerCase().includes(query.toLowerCase()))}
+function list(ids){return '<div class="list">'+(ids.map(j=>'<button class="'+(j===i?'active':'')+'" onclick="pick('+j+')"><span class="icon" style="background:'+data[j][4]+'">'+data[j][1][0]+'</span><span>'+data[j][2]+'<small>'+data[j][0]+' · '+data[j][1]+(saved.has(j)?'  ★':'')+'</small></span></button>').join('')||'<p>No matching moments. Try “blue” or choose Today.</p>')+'</div>'}
+function detail(){
+ const [time,a,title,body]=data[i]
+ let text=esc(body),pos=body.toLowerCase().indexOf(query.toLowerCase())
+ if(query&&pos>=0)text=esc(body.slice(0,pos))+'<mark>'+esc(body.slice(pos,pos+query.length))+'</mark>'+esc(body.slice(pos+query.length))
+ return '<section class="detail"><div class="row between"><div><small>'+time+' AM · '+a+'</small><h2>'+title+'</h2></div><div><button class="outline" onclick="toggle(saved,i)">'+(saved.has(i)?'★ Saved':'☆ Save')+'</button> <button class="primary" onclick="add()">'+(steps.some(s=>s.id===i)?'Review steps':'＋ Add step')+'</button></div></div><div class="viewer">'+art(i)+'</div><div class="row between"><small>'+(a==='Zoom'?'Transcript · Robin':'Screen text · Studio Display')+'</small><div class="tools"></div></div><blockquote>'+text+'</blockquote></section>'
+}
+function search(){return '<input id="search" type="search" aria-label="Search history" placeholder="Search history…   ⌘ K" value="'+esc(query)+'" oninput="find(this.value)">'}
+function find(v){stop();query=v;const ids=matches();if(!ids.includes(i)&&ids.length)i=ids[0];render();const el=document.querySelector('#search');el.focus();el.setSelectionRange(v.length,v.length)}
+function render(){
+ document.querySelectorAll('nav button').forEach((b,n)=>b.setAttribute('aria-pressed',b.classList.toggle('active',n===m)))
+ main.className=['','film','ask'][m]
+ const ids=matches()
+ const bar='<div class="bar row between"><h1>'+(m===0?'History':m===1?'Thursday · Dec 17':'RewindRedo')+'</h1>'+(m!==2?'<div class="grow">'+search()+'</div>':'')+'<div class="row"><button class="outline" onclick="config()"><span class="dot">'+(running?'●':'Ⅱ')+'</span> '+(running?'Recording':'Paused')+' · '+screen+' ⌄</button><button class="soft" onclick="draft()">Steps ('+steps.length+')</button></div></div>'
+ const content=ids.length?detail():'<div class="detail">No results. Clear your search to browse again.</div>'
+ main.innerHTML=bar+(m===0?'<div class="grid"><aside><div class="cap">Library</div>'+['Today','Saved','Mail','Notes','Safari','Studio','Zoom'].map((name,k)=>(k===2?'<div class="cap">Applications</div>':'')+'<button class="'+(filter===name?'active':'')+'" onclick="filter=this.textContent; find(\'\')">'+name+'</button>').join('')+'<div class="cap">Capture</div><button onclick="config()">Settings…</button></aside>'+list(ids)+content+'</div>':
+ m===1?content+(ids.length?'<section class="tracks"><div class="row between"><div><button onclick="move(-1)">◀</button><button class="primary" onclick="play()">'+(playing?'Pause':'▶ Play')+'</button><button onclick="move(1)">▶</button></div><b>'+data[i][0]+' AM</b><small>One stop per capture · '+ids.length+' moments</small></div><input type="range" aria-label="Scrub history" min="0" max="'+(ids.length-1)+'" value="'+ids.indexOf(i)+'" oninput="scrub(this)"><div class="strip">'+ids.map(j=>'<button class="'+(i===j?'active':'')+'" onclick="stop();pick('+j+')">'+data[j][0]+art(j)+data[j][1]+'</button>').join('')+'</div></section>':''):intelligence())
+ const viewer=main.querySelector('.viewer')
+ if(viewer)imageZoom(viewer,viewer.firstChild,main.querySelector('.tools'))
+}
+function scrub(el){
+ stop()
+ i=matches()[+el.value]
+ const temp=document.createElement('div')
+ temp.innerHTML=detail()
+ main.querySelector('.detail').replaceWith(temp.firstChild)
+ const viewer=main.querySelector('.viewer')
+ imageZoom(viewer,viewer.firstChild,main.querySelector('.tools'))
+ const bar=main.querySelector('.tracks .between')
+ bar.querySelector('b').textContent=data[i][0]+' AM'
+ bar.querySelector('.primary').textContent='▶ Play'
+ main.querySelectorAll('.strip button').forEach((b,j)=>b.classList.toggle('active',j===+el.value))
+}
+function move(d){const a=m===2?sources():matches();if(a.length)pick(a[(a.indexOf(i)+d+a.length)%a.length])}
+function play(){if(playing){stop();render();return}if(i===matches().at(-1))i=matches()[0];playing=setInterval(()=>{if(i===matches().at(-1))stop();else move(1);render()},1600);render()}
+const prompts=['Which cover did Robin choose?','Who received the proof?','How did I export it?']
+function ask(v){
+ answer=v.trim()
+ const ids=sources()
+ if(ids.length)i=ids[0]
+ render()
+}
+function sources(){
+ if(!answer)return [i,...[5,3,6].filter(j=>j!==i)]
+ if(prompts.includes(answer))return [[5,3,4],[7,0],[6,2,5]][prompts.indexOf(answer)]
+ const terms=answer.toLowerCase().match(/[a-z0-9]+/g)||[]
+ return data.map((r,j)=>[j,terms.filter(t=>t.length>2&&r.join(' ').toLowerCase().includes(t)).length]).filter(r=>r[1]).sort((a,b)=>b[1]-a[1]).map(r=>r[0])
+}
+function intelligence(){
+ const ids=sources(),idx=prompts.indexOf(answer)
+ const result=['Robin chose the blue from the first Glacier cover during the 10:45 review. The orange version was the alternate.','Nora received the PDF at 11:17 for design team review.','Use the approved blue cover. Set A4 with 3 mm bleed and export Glacier-proof.pdf.'][idx]
+ return '<section class="question"><div class="cap">Local demo · scripted answers & keyword search</div><h1>What do you want to remember?</h1><form class="row" onsubmit="event.preventDefault();ask(this.elements.q.value)"><input class="grow" id="search" name="q" placeholder="Ask about your morning…" value="'+esc(answer)+'"><button class="primary">Ask ↗</button></form><div class="row">'+prompts.map((q,j)=>'<button class="soft" onclick="ask(prompts['+j+'])">'+q+'</button>').join('')+'</div><div class="answer"><div><div class="cap">'+(answer?'From your history':'Recent evidence')+'</div><p>'+(result||(answer?(ids.length?'Matching excerpts from your morning':'No matching evidence. Try a suggested question.'):'Choose a question or inspect the original captures.'))+'</p>'+list(ids)+'</div>'+(ids.length?detail():'')+'</div></section>'
+}
+function modal(title,html){stop();render();dlg.innerHTML='<div class="row between"><h2>'+title+'</h2><button class="outline" onclick="dlg.close()">Done</button></div>'+html;if(!dlg.open)dlg.showModal()}
+function config(){
+ modal('Capture settings · simulation','<p>These controls affect this example only.</p><label>Screen <select onchange="screen=this.value;render()">'+['Studio Display','Built-in display','All displays'].map(s=>'<option '+(s===screen?'selected':'')+'>'+s+'</option>').join('')+'</select></label><label>Audio <select onchange="audio=this.value">'+['Mic + playback','Mic','Playback','Off'].map(s=>'<option '+(s===audio?'selected':'')+'>'+s+'</option>').join('')+'</select></label><p>History · T9 / RewindHistory<br>Screen access · Allowed (simulated)</p><button class="primary" onclick="running=!running;render();dlg.close()">'+(running?'Pause':'Resume')+' demo recording</button>')
+}
+function add(){if(steps.some(s=>s.id===i))draft();else{steps.push({id:i,text:data[i][2]});render()}}
+function draft(){
+ modal('Workflow draft','<p>Add a step from any capture, then edit the instructions here. Nothing runs.</p>'+steps.map((s,j)=>'<label>'+ (j+1)+' · '+data[s.id][0]+' · '+data[s.id][1]+' <button onclick="steps.splice('+j+',1);draft()">Remove</button><input value="'+esc(s.text)+'" oninput="steps['+j+'].text=this.value"></label>').join('')+(steps.length?'<button class="primary" onclick="download(steps.map((s,j)=>(j+1)+\'. \'+s.text).join(\'\\n\'))">Save checklist</button>':'No steps yet.'))
+}
+function download(text){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/plain'}));a.download='RewindRedo-notes.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+function compare(){
+ modal('Your design notes','<p>Try finding the chosen cover in each view. Rate each design and note what you would keep. Download your notes before closing the page.</p>'+names.map((name,j)=>'<label><b>'+name+'</b> <select aria-label="Rating for '+name+'" onchange="ratings['+j+']=+this.value">'+[0,1,2,3,4,5].map(n=>'<option value="'+n+'" '+(ratings[j]===n?'selected':'')+'>'+(n?n+' / 5':'Rate')+'</option>').join('')+'</select></label><textarea aria-label="Notes for '+name+'" placeholder="Keep, change or remove…" oninput="notes['+j+']=this.value">'+esc(notes[j])+'</textarea>').join('')+'<button class="primary" onclick="saveNotes()">Download notes</button>')
+}
+function saveNotes(){download(names.map((name,j)=>name+' · '+(ratings[j]?ratings[j]+'/5':'Unrated')+'\n'+notes[j]).join('\n\n'))}
+document.onkeydown=e=>{
+ if(dlg.open)return
+ if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();document.querySelector('#search').focus();return}
+ if(e.target.matches('input,textarea,select'))return
+ if(e.key==='ArrowRight'||e.key==='ArrowLeft'){stop();move(e.key==='ArrowRight'?1:-1)}
+}
+mode(Math.max(0,['#native','#timeline','#intelligence'].indexOf(location.hash)))
+</script></html>

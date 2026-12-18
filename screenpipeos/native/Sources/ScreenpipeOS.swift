@@ -6,7 +6,7 @@ import SwiftUI
 import AppKit
 import AVKit
 
-let appBuildLabel = "v3.1.0 · Build 9BB293BE.027"
+let appBuildLabel = "v3.1.1 · Build 9BB295D9.028"
 
 struct HistoryRecord: Codable, Identifiable, Hashable {
     let id: String
@@ -176,17 +176,21 @@ final class EngineAPI: @unchecked Sendable {
 }
 
 struct ScreenAccess {
-    private var requested = false
-    mutating func allowed(manual: Bool, check: () -> Bool, request: () -> Bool) -> Bool {
-        if check() { return true }
-        guard manual, !requested else { return false }
+    private(set) var requested = false
+    func allowed(check: () -> Bool = CGPreflightScreenCaptureAccess) -> Bool { check() }
+
+    mutating func setup(check: () -> Bool, request: () -> Bool) {
+        guard !requested, !allowed(check: check) else { return }
         requested = true
-        return request() && check()
+        _ = request()
     }
 }
 
 @MainActor final class HistoryModel: ObservableObject {
-    private var screenAccess = ScreenAccess()
+    @Published private(set) var screenAccess = ScreenAccess()
+    func requestScreenAccess() {
+        screenAccess.setup(check: CGPreflightScreenCaptureAccess, request: CGRequestScreenCaptureAccess)
+    }
     @Published var query = ""
     @Published var ask=false
     @Published var question:QuestionDetails?
@@ -265,7 +269,7 @@ struct ScreenAccess {
         return process == nil ? "Checking engine…" : "Engine stopped"
     }
 
-    func update(_ action: EngineAction = .status, manual: Bool = false) async {
+    func update(_ action: EngineAction = .status) async {
         if busy || (checking && action == .status) { return }
         controlGeneration += 1
         let current = controlGeneration
@@ -283,8 +287,8 @@ struct ScreenAccess {
                 if !FileManager.default.fileExists(atPath:location.appendingPathComponent(CapturePlan.filename).path) {
                     try HistoryStorage.save(plan,to:location)
                 }
-                guard screenAccess.allowed(manual:manual, check:CGPreflightScreenCaptureAccess, request:CGRequestScreenCaptureAccess) else {
-                    throw ClientError(message:"Recording has not started. Check RewindRedoDev in System Settings → Privacy & Security → Screen & System Audio Recording. Quit and reopen after granting access.")
+                guard screenAccess.allowed() else {
+                    throw ClientError(message:"Recording has not started. Open Capture settings → Health to set up screen access. If already enabled, quit and reopen this copy.")
                 }
             }
             #endif
@@ -768,7 +772,7 @@ struct HistoryWindow: View {
         .sheet(isPresented: $model.editing) { TaskEditor(model: model) }
         .alert("Start recording this Mac?", isPresented: $confirmCapture) {
             Button("Cancel", role: .cancel) {}
-            Button("Start recording") { Task { await model.update(.start,manual:true) } }
+            Button("Start recording") { Task { await model.update(.start) } }
         } message: {
             #if !GUEST_DEMO
             Text((HistoryStorage.usingFallback ? "Using local Application Support and its capture rules.\n" : "") + model.plan.summary + "\nEntire qualifying displays are captured." + (model.plan.sound ? " Audio applies to this whole Mac." : "") + " Recording continues after you quit. Choose Stop engine to end it.")

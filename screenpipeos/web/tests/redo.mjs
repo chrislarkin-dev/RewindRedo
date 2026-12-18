@@ -40,6 +40,10 @@ try {
   assert.ok(await page.locator('.record-text mark').count()>0);
   assert.equal(await page.locator('.capture-text mark').innerText(),'YEAR-OLD-ANCHOR');
   await button('Add step').click();
+  await page.locator('.image-viewport').dispatchEvent('wheel',{ctrlKey:true,deltaY:-40});
+  assert.equal(await page.locator('.image-zoom span').innerText(),'182%');
+  await button('Fit image').click();
+  assert.equal(await page.locator('.image-zoom span').innerText(),'100%');
   await button('Review steps (2)').click();
   const text=page.getByLabel('Editable task steps');
   const original=await text.inputValue();

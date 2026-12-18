@@ -34,7 +34,7 @@ check_idle() {
 }
 verify_id "$SRC" com.13to5.RewindRedo
 if [[ -e "$DEST" ]]; then verify_id "$DEST" "$ID"; fi
-check_idle
+if [[ "${1:-}" != --check-only ]]; then check_idle; fi
 if [[ "${1:-}" == --check-only ]]; then
     STAGE=$(mktemp -d "$ROOT/screenpipeos/dist/check-XXXXXXXX")
 else
@@ -46,7 +46,22 @@ ditto "$SRC" "$APP"
 plutil -replace CFBundleIdentifier -string "$ID" "$APP/Contents/Info.plist"
 plutil -replace CFBundleName -string RewindRedoDev "$APP/Contents/Info.plist"
 plutil -insert CFBundleDisplayName -string RewindRedoDev "$APP/Contents/Info.plist"
-codesign --force --sign - "$APP"
+# Preserve the build identity when changing the Dev bundle identifier.
+SIGN=${REWINDREDO_SIGN_IDENTITY:-}
+if [[ -z "$SIGN" ]]; then
+    SIGN=$(codesign -dv --verbose=4 "$SRC" 2>&1 | sed -n 's/^Authority=//p' | head -1)
+    SIGN=${SIGN:--}
+fi
+codesign --force --sign "$SIGN" "$APP"
+team_id() { codesign -dv --verbose=4 "$1" 2>&1 | sed -n 's/^TeamIdentifier=//p'; }
+[[ "$(team_id "$SRC")" == "$(team_id "$APP")" ]] || { echo "Signing team changed." >&2; exit 1; }
+if [[ -e "$DEST" ]]; then
+    previous_team=$(team_id "$DEST")
+    if [[ "$previous_team" != "not set" && "$previous_team" != "$(team_id "$APP")" ]]; then
+        echo "Rebuild with the installed team's REWINDREDO_SIGN_IDENTITY before updating." >&2
+        exit 1
+    fi
+fi
 verify_id "$APP" "$ID"
 if [[ "${1:-}" == "--check-only" ]]; then
     rm -rf "$STAGE"

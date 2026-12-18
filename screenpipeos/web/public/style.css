@@ -15,3 +15,7 @@
 #ask-status{font-size:13px;color:var(--accent);overflow-wrap:anywhere;margin:10px 0 0}.evidence{border-left:3px solid var(--accent);background:#eaf7f3;border-radius:8px;padding:14px;margin:12px 0;overflow-wrap:anywhere}.evidence p{margin:7px 0}.evidence small{color:var(--muted)}
 
 footer > span:first-child { color:var(--ink);font-weight:650;font-variant-numeric:tabular-nums }
+
+.image-viewport{overflow:hidden;border-radius:9px;user-select:none}
+.image-zoom:not([hidden]){display:flex;align-items:center;justify-content:center;gap:10px;margin:8px;font-variant-numeric:tabular-nums}
+.reading-view .image-zoom:not([hidden]){display:none}

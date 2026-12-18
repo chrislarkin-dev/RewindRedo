@@ -52,12 +52,67 @@ struct SearchHighlights {
     }
 }
 
+enum HistoryZoom {
+    static func scale(_ value: CGFloat) -> CGFloat { min(8, max(1, value)) }
+    static func offset(_ value: CGSize, in size: CGSize, scale: CGFloat) -> CGSize {
+        let x = size.width * (scale - 1) / 2
+        let y = size.height * (scale - 1) / 2
+        return CGSize(width: min(x,max(-x,value.width)), height: min(y,max(-y,value.height)))
+    }
+}
+
 struct SearchScreenshot: View {
     let image: NSImage
     let matches: SearchHighlights
     @State private var boxes: [CGRect] = []
 
+    @State private var zoom: CGFloat = 1
+    @State private var pan: CGSize = .zero
+    @GestureState private var pinch: CGFloat = 1
+    @GestureState private var drag: CGSize = .zero
+
+    private func setZoom(_ value: CGFloat) {
+        zoom = HistoryZoom.scale(value)
+        if zoom == 1 { pan = .zero }
+    }
+
     var body: some View {
+        VStack(spacing: 6) {
+            GeometryReader { area in
+                let scale = HistoryZoom.scale(zoom * pinch)
+                let base = HistoryZoom.offset(pan, in: area.size, scale: scale)
+                let position = CGSize(width:base.width + drag.width, height:base.height + drag.height)
+                ZStack {
+                    annotated.scaleEffect(scale)
+                        .offset(HistoryZoom.offset(position, in:area.size, scale:scale))
+                }
+                .frame(width:area.size.width, height:area.size.height)
+                .clipped().contentShape(Rectangle())
+                .gesture(MagnifyGesture()
+                    .updating($pinch) { value, state, _ in state = value.magnification }
+                    .onEnded { value in
+                        setZoom(zoom * value.magnification)
+                        pan = HistoryZoom.offset(pan, in:area.size, scale:zoom)
+                    })
+                .simultaneousGesture(DragGesture()
+                    .updating($drag) { value, state, _ in state = value.translation }
+                    .onEnded { value in
+                        let next = CGSize(width:base.width + value.translation.width, height:base.height + value.translation.height)
+                        pan = HistoryZoom.offset(next, in:area.size, scale:zoom)
+                    }, including: zoom > 1 ? .all : .subviews)
+                .onTapGesture(count:2) { setZoom(zoom > 1 ? 1 : 2) }
+                .help("Pinch to zoom, drag to move, double-click to zoom or fit.")
+            }.aspectRatio(image.size.width / max(1,image.size.height), contentMode:.fit)
+            HStack {
+                Button("−") { setZoom(zoom / 1.5) }.disabled(zoom <= 1).accessibilityLabel("Zoom out")
+                Text("\(Int((HistoryZoom.scale(zoom * pinch) * 100).rounded()))%").monospacedDigit()
+                Button("+") { setZoom(zoom * 1.5) }.disabled(zoom >= 8).accessibilityLabel("Zoom in")
+                Button("Fit") { setZoom(1) }
+            }.controlSize(.small)
+        }
+    }
+
+    private var annotated: some View {
         Image(nsImage: image).resizable().scaledToFit()
             .overlay {
                 Canvas { context, size in

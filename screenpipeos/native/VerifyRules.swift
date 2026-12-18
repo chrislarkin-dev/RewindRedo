@@ -242,10 +242,17 @@ import AppKit
         var access = ScreenAccess()
         var prompts = 0
         func denied() -> Bool { prompts += 1; return false }
-        precondition(!access.allowed(manual:false,check:{false},request:denied) && prompts == 0)
-        for _ in 0..<4 { precondition(!access.allowed(manual:true,check:{false},request:denied)) }
-        precondition(access.allowed(manual:true,check:{true},request:denied) && prompts == 1)
-        print("PASS no automatic screen prompt, single manual request and granted retry")
+        for _ in 0..<5 { precondition(!access.allowed(check: {false})) }
+        access.setup(check:{true},request:denied)
+        precondition(!access.requested && prompts == 0)
+        for _ in 0..<4 { access.setup(check:{false},request:denied) }
+        precondition(prompts == 1 && !access.allowed(check:{false}))
+        precondition(access.allowed(check:{true}) && prompts == 1)
+        precondition(HistoryZoom.scale(20) == 8 && HistoryZoom.scale(0.1) == 1)
+        let pan = HistoryZoom.offset(CGSize(width:500,height:-500), in:CGSize(width:200,height:100), scale:3)
+        precondition(pan == CGSize(width:200,height:-100))
+        precondition(HistoryZoom.offset(pan, in:CGSize(width:200,height:100), scale:1) == .zero)
+        print("PASS passive screen checks, explicit setup only, zoom limits and pan reset")
         let external = HistoryStorage.Choice(path:"/Volumes/Fixture/RewindHistory",fallback:true)
         precondition(HistoryStorage.resolve(external,mounted:false,localRunning:false) == HistoryStorage.defaultURL)
         precondition(HistoryStorage.resolve(external,mounted:true,localRunning:false).path == external.path)

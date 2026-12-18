@@ -273,7 +273,16 @@ struct CapturePreferences: View {
     private var health: some View {
         VStack(alignment:.leading,spacing:14) {
             LabeledContent("Engine",value:model.modeTitle)
-            LabeledContent("Screen Recording permission",value:CGPreflightScreenCaptureAccess() ? "Allowed" : "Not granted")
+            let allowed = model.screenAccess.allowed()
+            LabeledContent("Screen Recording permission", value: allowed ? "Allowed" : "Not granted")
+            if !allowed {
+                if !model.screenAccess.requested {
+                    Button("Request screen access…") { model.requestScreenAccess() }
+                }
+                Text("Check System Settings → Privacy & Security → Screen & System Audio Recording for this copy. If it’s already enabled, save your work, quit and reopen the app. Recording stays off until you start it.")
+                    .font(.callout).fixedSize(horizontal: false, vertical: true)
+                Text(Bundle.main.bundlePath).font(.caption).textSelection(.enabled)
+            }
             let mic = AVCaptureDevice.authorizationStatus(for:.audio)
             LabeledContent("Microphone permission",value:mic == .authorized ? "Allowed" : (mic == .notDetermined ? "Not requested" : "Unavailable"))
             LabeledContent("History drive",value:free)

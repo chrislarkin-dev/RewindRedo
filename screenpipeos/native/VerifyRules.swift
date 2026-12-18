@@ -35,7 +35,7 @@ import AppKit
         print("PASS staged Google and Zoom pages, duplicates, cancellations, all-day events, incomplete, malformed and cyclic results")
     }
 
-    static func main() throws {
+    @MainActor static func main() throws {
         let idle = QuitReview(recording:false,draft:false,paused:false,busy:false)
         precondition(idle.warnings.isEmpty)
         let active = QuitReview(recording:true,draft:true,paused:false,busy:false)
@@ -50,6 +50,16 @@ import AppKit
             vtt += "00:00:\(10+i*10).000 --> 00:00:\(14+i*10).000\nRobin: \(line)\n\n"
             rows.append(HistoryRecord(id:"audio:\(i)",kind:"audio",record_id:i,timestamp:"2026-12-16T11:00:\(10+i*10)Z",text:line,app_name:"Test",window_name:"",media_url:"",start_time:nil,end_time:nil,speaker_id:nil,speaker_name:nil,zoom_label:nil,audio_source:"mic"))
         }
+        let hybrid=HistoryModel()
+        precondition(hybrid.strip.id(at:0)==nil)
+        hybrid.records=rows;hybrid.selection=rows[0].id
+        hybrid.move(8);precondition(hybrid.selected==rows[2])
+        hybrid.togglePin(rows[2]);hybrid.togglePin(rows[0])
+        hybrid.togglePins();hybrid.move(1);precondition(hybrid.selected==rows[0])
+        hybrid.togglePin(rows[0]);precondition(hybrid.selected==rows[2])
+        hybrid.togglePins();hybrid.move(-9);precondition(hybrid.selected==rows[0])
+        hybrid.disconnect();precondition(hybrid.pins.isEmpty && hybrid.selected==nil)
+        print("PASS Hybrid timeline, selection, session pins, boundaries and disconnect")
         var draft=TaskDraft()
         draft.title="Prepare meeting notes"
         draft.add(rows[1],matching:"");draft.add(rows[0],matching:"")

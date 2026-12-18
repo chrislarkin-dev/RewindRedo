@@ -36,9 +36,11 @@ The browser companion shares the same history. Both clients let you add individu
 
 ## Build on macOS
 
-**v3.1.1 · Build 9BB295D9.028** · Apple Silicon · macOS 14 or later
+**v3.2.0 · Build 9BB29615.030** · Apple Silicon · macOS 14 or later
 
-Open [the three interactive designs](screenpipeos/docs/Concepts.html) locally in a browser to compare them using fictional history. In the app, pinch to zoom a screenshot or double-click to enlarge and fit it. Use **Capture settings → Health → Request screen access** for initial setup. Start and resume check screen access passively.
+Choose **Browse only** for the Hybrid workspace. Scrub thumbnails or use Play to advance through loaded captures every two seconds. Pin moments until you disconnect or quit. Intelligence (⌥⌘I) searches local evidence and links each result to its source. Use Filters for dates, order and capture type.
+
+Open [the four interactive designs](screenpipeos/docs/Concepts.html) locally in a browser to compare them using fictional history. In the app, pinch to zoom a screenshot or double-click to enlarge and fit it. Use **Capture settings → Health → Request screen access** for initial setup. Start and resume check screen access passively.
 
 The default build uses ad hoc signing. To maintain a stable identity, export `REWINDREDO_SIGN_IDENTITY` with your Apple Development certificate fingerprint before building and installing. The installer refuses to replace a team-signed Dev copy with an ad hoc or different-team build. The build runs a [local component audit](screenpipeos/docs/DISTRIBUTION.md#local-build-audit). It requires Xcode Command Line Tools, Rust 1.93.1 via rustup, CMake and Node.js 22 or newer in `/opt/homebrew/bin` or `/usr/local/bin`. The first build and model downloads require internet access.
 

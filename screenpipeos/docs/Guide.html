@@ -47,7 +47,11 @@
 <li><strong>Replay.</strong> Check the audio before labeling a detected speaker group. Find speaker searches that group across history. Save an empty label to remove the name.</li>
 <li><strong>Redo.</strong> Choose the task’s last moment and select Draft the preceding 10 minutes. This includes up to 100 nearby results across filters. Remove irrelevant steps, inspect each source and save the text. Drafts live in memory. They never run actions.</li></ol>
 <p class="fine" style="margin-top:18px"><strong>Browser companion.</strong> Choose Start browser companion, then enter <code>http://127.0.0.1:3035</code> in a browser on this Mac. Search with <kbd>⌘ K</kbd> and add steps manually. The bundled companion closes when you quit the app. It uses the same engine and saved rules.</p></section>
-<section id="ask"><h2>Ask your history</h2>
+<section id="ask"><h2>Browse the Hybrid timeline</h2>
+<p>Choose <strong>Browse only</strong> to explore without recording. Use Today, All history or an app from the loaded results. Select Filters to change capture type, order or dates. Load more extends the timeline. Play steps through loaded moments in the selected order every two seconds. Drag the slider or select a thumbnail to jump. Unavailable images keep their timestamp.</p>
+<p><strong>Pin</strong> keeps a moment in memory until you disconnect or quit. Select Pinned again to return. Use Steps to prepare and save a reusable workflow.</p>
+<p>Use <kbd>⌘ K</kbd> for search. Toggle Intelligence with <kbd>⌥ ⌘ I</kbd>. Its Ask field searches your chosen dates for local evidence and replaces the current results. Selecting a source also moves the timeline. Use All history to clear search filters.</p>
+<h2>Ask your history</h2>
 <p>Choose Browse only, then turn on <strong>Ask</strong>. Try <code>What did Robin say about blue cover?</code> Both clients search locally. They match all remaining words in one record after removing common English question words. Quotes keep a phrase together. Ordinary Search keeps literal matching.</p>
 <p>Try <code>person:"Robin Lee" pricing yesterday</code>, <code>app:Keynote "blue cover"</code> or <code>source:playback on:2026-12-16</code>. Sources are mic, playback, screen and audio. Use the date controls for longer ranges. A person filter uses the confirmed Zoom name first, then the speaker group. A name typed as plain text can also appear in someone else’s words.</p>
 <p>Each result shows a source excerpt and ID. Open the original to check the context, especially when results disagree. Decision and action mentions are keyword hints. Only explicit Owner and Due fields in the excerpt populate those values. Unknown means they were not found. No text goes to a language model.</p></section>
@@ -89,7 +93,7 @@
 <dl><dt>Direct download</dt><dd>Register the explicit ID under Certificates, Identifiers &amp; Profiles. The Account Holder can create a Developer ID Application certificate. Sign the helpers and app with hardened runtime and appropriate entitlements, notarize the disk image, staple the ticket and test on a clean Mac.</dd>
 <dt>Mac App Store</dt><dd>Plan for App Sandbox, Apple Distribution signing, permission prompts, a continuous recording indicator and review in App Store Connect. For sales, complete the Paid Apps Agreement, tax and banking steps.</dd>
 <dt>Third-party components</dt><dd>Check licenses even when the price is zero. This build excludes the optional OPF and Tinfoil text filters. Apple frameworks handle media. No FFmpeg or LAME installation is needed. Only record with permission and follow service and workplace rules. Stop capture for protected or private material. Display rules do not redact text.</dd></dl></section>
-</main><footer>RewindRedo &nbsp;·&nbsp; v3.1.1 · Build 9BB295D9.028 &nbsp;·&nbsp; Offline user guide</footer>
+</main><footer>RewindRedo &nbsp;·&nbsp; v3.2.0 · Build 9BB29615.030 &nbsp;·&nbsp; Offline user guide</footer>
 <script>
 let mode='matching';
 const methods=[...document.querySelectorAll('[data-mode]')],move=document.getElementById('mail'),outside=document.getElementById('outside');

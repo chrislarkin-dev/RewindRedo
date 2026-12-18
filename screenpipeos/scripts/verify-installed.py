@@ -54,8 +54,8 @@ with tempfile.TemporaryDirectory(prefix="RewindRedo test ",dir="/private/tmp") a
                 time.sleep(.4)
         assert status["data_dir"]==str(store)
         assert status["health"]["frame_status"]==status["health"]["audio_status"]=="disabled"
-        assert status["version"]=="3.1.1" and status["build"]=="9BB295D9.028"
-        assert "v3.1.1" in get("/").decode() and not json.loads(get("/api/history"))["items"]
+        assert status["version"]=="3.2.0" and status["build"]=="9BB29615.030"
+        assert "v3.2.0" in get("/").decode() and not json.loads(get("/api/history"))["items"]
         assert json.loads(get("/control/status"))["pid"]==control("status")["pid"]
         print("PASS installed runtime, isolated empty history, browser and engine agree, no audio or screen capture")
         token=sp.check_output(["target/debug/screenpipe","auth","token"],cwd=runtime,env=env,stderr=sp.DEVNULL).decode().strip()
@@ -107,6 +107,23 @@ with tempfile.TemporaryDirectory(prefix="RewindRedo test ",dir="/private/tmp") a
         assert not json.loads(get("/api/history?ask=true&q=nonexistenttopic"))["items"]
         if "--browser" in sys.argv[2:]:
             sp.run(["node",Path(__file__).resolve().parents[1]/"web/tests/ask.mjs",str(web)],check=True,timeout=55)
+        if "--hybrid" in sys.argv[2:]:
+            root=Path(__file__).resolve().parents[1]
+            synthetic=store/"data/fixtures"
+            synthetic.mkdir(parents=True,exist_ok=True)
+            jpg=synthetic/"example.jpg"
+            sp.run(["sips","-s","format","jpeg","-Z","960",root/"film/native/cover.png","--out",jpg],check=True,stdout=sp.DEVNULL)
+            with sqlite3.connect(store/"db.sqlite") as fixture_db:
+                for n in range(9):
+                    fixture_db.execute("INSERT INTO frames(timestamp,full_text,snapshot_path,app_name,window_name,device_name) VALUES(?,?,?,?,?,?)",
+                        (f"2026-12-16T16:0{n}:00Z","Send the blue cover for review",str(jpg),["Studio","Mail","Notes"][n%3],"Glacier field guide","Synthetic"))
+            fixture_db.close()
+            probe=Path(temp)/"Hybrid"
+            sp.run(["swiftc","-parse-as-library","-D","HISTORY_PROBE","-target","arm64-apple-macosx14.0","-module-cache-path",root/"native/.build/ModuleCache",
+                    *sorted((root/"native/Sources").glob("*.swift")),root/"native/VerifyHybrid.swift","-o",probe],check=True)
+            if os.getenv("RR_HYBRID_PREVIEW"):
+                env["RR_HYBRID_PREVIEW"]=os.environ["RR_HYBRID_PREVIEW"]
+            sp.run([probe],check=True,env=dict(env,SCREENPIPEOS_API_KEY=token),timeout=40)
         print("PASS evidence ID, explicit owner and due, source isolation and unknown results")
         assert json.loads(get("/api/history?q=Robin"))["items"][0]["zoom_label"]=="Robin"
         try:

@@ -1,6 +1,6 @@
 # RewindRedo for Mac · source beta
 
-v3.1.1 · Build 9BB295D9.028
+v3.2.0 · Build 9BB29615.030
 
 This source edition is for people building from source on Apple Silicon running macOS 14 or later. We publish source only. Keep compiled builds local. Personal use is intended to stay free. [MIT](../../LICENSE.md) permits commercial use of the covered code. Future paid business tools and support are separate plans.
 

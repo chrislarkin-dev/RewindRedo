@@ -6,7 +6,7 @@ import SwiftUI
 import AppKit
 import AVKit
 
-let appBuildLabel = "v3.1.1 · Build 9BB295D9.028"
+let appBuildLabel = "v3.2.0 · Build 9BB29615.030"
 
 struct HistoryRecord: Codable, Identifiable, Hashable {
     let id: String
@@ -329,7 +329,7 @@ struct ScreenAccess {
 
     func disconnect() {
         generation += 1
-        loading = false; api = nil; status = nil; statusError = nil
+        pins=[];showPins=false;loading = false; api = nil; status = nil; statusError = nil
         selection = nil; records = []; nextCursor = nil; error = nil; question=nil; evidence=[:]
     }
 
@@ -378,9 +378,23 @@ struct ScreenAccess {
     private var generation = 0
     private var activeFilters: [URLQueryItem] = []
     init(pageSize: Int = 50) { self.pageSize = pageSize }
-    var selected: HistoryRecord? { records.first { $0.id == selection } }
+    @Published var pins:[HistoryRecord]=[]
+    @Published var showPins=false
+    var strip:HistoryStrip { HistoryStrip(rows:showPins ? pins : records,selected:selection) }
+    var selected:HistoryRecord? {strip.rows.first { $0.id==selection }}
+    func togglePins() {
+        showPins.toggle()
+        if selected == nil {selection=strip.rows.first?.id}
+    }
+    func togglePin(_ row:HistoryRecord) {
+        if let index=pins.firstIndex(where:{$0.id==row.id}) {
+            pins.remove(at:index)
+            if showPins && row.id==selection {selection=strip.id(at:index)}
+        } else {pins.append(row)}
+    }
     func reload() async {
         guard api != nil else { return }
+        showPins=false
         let term = query
         guard term.utf8.count <= 512 else { error = "Search must fit in 512 bytes."; return }
         generation += 1
@@ -447,9 +461,7 @@ struct ScreenAccess {
         }
     }
     func move(_ delta: Int) {
-        guard !records.isEmpty else { return }
-        let at = records.firstIndex { $0.id == selection } ?? 0
-        selection = records[min(max(at + delta, 0), records.count - 1)].id
+        selection=strip.id(at:strip.index+delta)
     }
     private func friendly(_ error: Error) -> String {
         if error is URLError { return "Engine offline. Start the capture engine, check its port, and reconnect the configured drive. Your retained history stays on disk." }
@@ -471,6 +483,7 @@ struct RecordDetail: View {
     let api: EngineAPI
     @ObservedObject var model: HistoryModel
     var review = false
+    var viewport:CGSize? = nil
     @State private var image: NSImage?
     @State private var player: AVPlayer?
     @State private var mediaError: String?
@@ -481,20 +494,37 @@ struct RecordDetail: View {
     @State private var labelError=""
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 10) {
                 HStack {
-                    Label(record.kind == "screen" ? "Screen capture" : record.channel + " transcript", systemImage: record.kind == "screen" ? "display" : "waveform")
+                    Label(record.kind == "screen" ? (record.app_name.isEmpty ? "Screen capture" : record.app_name) : record.channel + " transcript", systemImage: record.kind == "screen" ? "display" : "waveform")
+                        .font(.headline).lineLimit(1)
                     Spacer()
+                    if !review {
+                        let pinned=model.pins.contains{$0.id==record.id}
+                        Button(pinned ? "Unpin" : "Pin",systemImage:pinned ? "pin.fill":"pin"){model.togglePin(record)}
+                            .help("Keep this moment until you disconnect or quit.")
+                    }
                     Text(record.date, format: .dateTime.year().month().day().hour().minute().second()).foregroundStyle(.secondary)
                 }.font(.subheadline)
-                if !review,let hit=model.evidence[record.id] {
+                if mediaLoading { ProgressView("Loading retained media…") }
+                if let image {
+                    let width = viewport.map { size in
+                        min(max(1,size.width-32),max(130,size.height-104)*image.size.width/max(1,image.size.height))
+                    }
+                    SearchScreenshot(image:image,matches:highlights)
+                        .frame(width:width)
+                        .clipShape(RoundedRectangle(cornerRadius:10))
+                        .frame(maxWidth:.infinity)
+                        .accessibilityLabel("Screenshot from \(record.date.formatted())")
+                }
+                if !review,let hit=model.evidence[record.id], !model.showPins {
                     VStack(alignment:.leading,spacing:7) {
                         Text(highlights.styled(hit.summary)).textSelection(.enabled)
                         TextActions(text:hit.summary+"\n"+record.source,filename:"RewindRedo-evidence")
                     }.padding(14).frame(maxWidth:.infinity,alignment:.leading).background(.teal.opacity(0.09),in:RoundedRectangle(cornerRadius:12))
                 }
-                Text(highlights.styled(record.app_name.isEmpty ? "Capture" : record.app_name)).font(.largeTitle.bold())
-                if !record.window_name.isEmpty { Text(highlights.styled(record.window_name)).foregroundStyle(.secondary) }
+                if record.kind != "screen" { Text(highlights.styled(record.app_name.isEmpty ? "Capture" : record.app_name)).font(.title2.bold()) }
+                if !record.window_name.isEmpty { Text(highlights.styled(record.window_name)).lineLimit(2).foregroundStyle(.secondary) }
                 HStack {
                     TextActions(text: record.evidence, filename: "RewindRedo-\(record.kind)-\(record.record_id)")
                     if !review {
@@ -512,8 +542,6 @@ struct RecordDetail: View {
                     }.disabled(model.reconstructing)
                     .help("Add up to 100 nearby screens and transcripts across all apps, including this moment. Review before sharing.")
                 }
-                if mediaLoading { ProgressView("Loading retained media…") }
-                if let image { SearchScreenshot(image: image, matches: highlights).clipShape(RoundedRectangle(cornerRadius: 10)).accessibilityLabel("Screenshot from \(record.date.formatted())") }
                 if let player {
                     NativeAudioPlayer(player: player).frame(height: 68)
                     HStack {
@@ -558,7 +586,7 @@ struct RecordDetail: View {
                 Text(record.kind == "screen" ? "Screen text" : "Transcript").font(.headline)
                 Text(record.text.isEmpty ? AttributedString("No text was indexed for this capture.") : highlights.styled(record.text)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
                 Text("\(record.id) · \(TimeZone.current.identifier)").font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
-            }.padding(28)
+            }.padding(16)
         }
         .task(id: record.id) {
             clearMedia(); mediaLoading = true; mediaError = nil
@@ -598,27 +626,10 @@ struct HistoryWindow: View {
     @State private var exploring = false
     @State private var confirmCapture = false
     @State private var meetingsOpen=false
-    var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 14) {
-                Image(systemName: "backward.end.fill").font(.title2)
-                Text("RewindRedo").font(.title2.bold())
-                #if !GUEST_DEMO
-                Button("Capture settings",systemImage:"slider.horizontal.3") { model.settingsOpen=true }.keyboardShortcut(",")
-                Button("Meetings",systemImage:"calendar"){meetingsOpen=true}.disabled(model.api==nil)
-                    .sheet(isPresented:$meetingsOpen){MeetingInbox(model:model)}
-                Button("Guide",systemImage:"book") { model.guideOpen=true }
-                #endif
-                Button("Steps (\(model.draft.steps.count))") { model.editing = true }
-                    .keyboardShortcut("d", modifiers: [.command,.shift])
-                Spacer()
-                TextField(model.ask ? "What did Robin say about pricing?" : "Search screen text and transcripts", text: $model.query)
-                    .textFieldStyle(.roundedBorder).frame(maxWidth: 420).focused($searchFocused)
-                    .onSubmit { Task { await model.reload() } }.accessibilityIdentifier("history-search")
-                Button("Search") { Task { await model.reload() } }
-                Button { Task { await model.update(); await model.reload() } } label: { Image(systemName: "arrow.clockwise") }.help("Refresh (⌘R)").keyboardShortcut("r")
-            }.padding()
-            HStack {
+    @State private var expanded=true
+    @State private var showFilters=false
+    private var filters:some View {
+            VStack(alignment:.leading,spacing:12) {
                 Picker("Show", selection: Binding(get: { model.kind }, set: { kind in
                     model.kind = kind; model.speakerID = nil; Task { await model.reload() }
                 })) {
@@ -627,19 +638,44 @@ struct HistoryWindow: View {
                 if let id = model.speakerID {
                     Button("Speaker \(id) ×") { model.speakerID = nil; Task { await model.reload() } }
                 }
-                Toggle("Ask",isOn:$model.ask).toggleStyle(.button)
+                Toggle("Ask",isOn:Binding(get:{model.ask},set:{model.ask=$0;Task {await model.reload()}})).toggleStyle(.button)
                     .help("Search across words and labels. Use person:Robin, app:Keynote, source:mic or yesterday.")
-                    .onChange(of:model.ask) { _,_ in Task {await model.reload()} }
+
                 Toggle("All Time", isOn: $model.allTime).toggleStyle(.checkbox)
                 if !model.allTime {
                     DatePicker("From", selection: $model.start, displayedComponents: .date)
                     DatePicker("Through", selection: $model.end, displayedComponents: .date)
                     Button("Apply dates") { Task { await model.reload() } }
                 }
-                Spacer()
+                Divider()
                 Picker("Order", selection: $model.ascending) { Text("Newest first").tag(false); Text("Oldest first").tag(true) }.labelsHidden().frame(width: 128)
-                Button("Earliest capture") { Task { await model.earliest() } }.keyboardShortcut("e", modifiers: [.command, .shift])
-            }.padding(.horizontal).padding(.bottom, 12)
+                Button("Earliest capture") { showFilters=false;Task { await model.earliest() } }
+            }.padding().frame(width:260)
+    }
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 9) {
+                Text("RewindRedo").font(.title2.bold())
+                #if !GUEST_DEMO
+                if model.api == nil { Button("Capture settings",systemImage:"slider.horizontal.3") { model.settingsOpen=true }.keyboardShortcut(",") }
+                Button("Meetings",systemImage:"calendar"){meetingsOpen=true}.disabled(model.api==nil)
+                    .sheet(isPresented:$meetingsOpen){MeetingInbox(model:model)}
+                if model.api == nil { Button("Guide",systemImage:"book") { model.guideOpen=true } }
+                #endif
+                Button("Steps (\(model.draft.steps.count))") { model.editing = true }
+                    .keyboardShortcut("d", modifiers: [.command,.shift])
+                Spacer()
+                TextField(model.ask ? "What did Robin say about pricing?" : "Search screen text and transcripts", text: $model.query)
+                    .textFieldStyle(.roundedBorder).frame(maxWidth: 420).focused($searchFocused)
+                    .onSubmit { Task { await model.reload() } }.accessibilityIdentifier("history-search")
+                Button(model.ask ? "Ask" : "Search") { Task { await model.reload() } }
+                Button(model.allTime && model.kind.isEmpty && !model.ascending && model.speakerID == nil ? "Filters" : "Filtered",systemImage:"line.3.horizontal.decrease.circle") { showFilters.toggle() }
+                    .popover(isPresented:$showFilters){ filters }
+                if model.api != nil {
+                    Toggle("Intelligence",systemImage:"sparkles",isOn:$expanded).toggleStyle(.button).keyboardShortcut("i",modifiers:[.command,.option])
+                }
+                Button { Task { await model.update(); await model.reload() } } label: { Image(systemName: "arrow.clockwise") }.help("Refresh (⌘R)").keyboardShortcut("r")
+            }.padding(10)
             Divider()
             HStack(spacing: 12) {
                 Label(model.modeTitle, systemImage: model.process?.mode == "record" ? "record.circle" : "clock")
@@ -667,7 +703,7 @@ struct HistoryWindow: View {
                     }
                 }
             }.disabled(model.busy).padding(12).background(.quaternary.opacity(0.45))
-            if model.ask {
+            if model.ask && !expanded {
                 HStack {
                     Image(systemName:"text.magnifyingglass")
                     Text(model.question.map{"Matched locally · "+$0.summary} ?? "Try person:Robin pricing yesterday   or   app:Keynote \u{22}blue cover\u{22}")
@@ -683,7 +719,7 @@ struct HistoryWindow: View {
                 VStack(alignment: .leading, spacing: 18) {
                     Text("Pick up where you left off.").font(.largeTitle.bold())
                     Text("Browse only").font(.headline)
-                    Text("Search retained screen text and transcripts without recording. Add moments to a draft, check the sources and save your steps.")
+                    Text("Choose Browse only to open the timeline without recording. Scrub through captures, ask Intelligence for sources and pin moments for this session.")
                     #if GUEST_DEMO
                     Text("Guest demo").font(.headline)
                     Text("Browse only loads a fictional design review. Explore Apple.com can save a public page to this guest. No desktop or microphone recording.")
@@ -696,33 +732,9 @@ struct HistoryWindow: View {
                     if let path = model.process?.data_dir { Text(path).font(.caption.monospaced()).textSelection(.enabled) }
                 }.frame(maxWidth: 530, maxHeight: .infinity, alignment: .leading).padding(36)
             } else {
-            HSplitView {
-                VStack(spacing: 0) {
-                    HStack { Text("HISTORY").font(.caption.bold()); Spacer(); Text("\(model.records.count) loaded").font(.caption).foregroundStyle(.secondary) }.padding(12)
-                    if model.records.isEmpty && !model.loading {
-                        ContentUnavailableView(model.question == nil ? "No captures found" : "No supporting evidence found", systemImage: "clock", description: Text("Try All Time, clear the search, or start recording."))
-                    } else {
-                        List(selection: $model.selection) {
-                            ForEach(model.records) { record in
-                                VStack(alignment: .leading, spacing: 6) {
-                                    HStack { Image(systemName: record.kind == "screen" ? "display" : "waveform"); Text(model.highlights.styled(record.app_name.isEmpty ? "Capture" : record.app_name)).fontWeight(.medium); Spacer() }
-                                    Text(model.highlights.styled(model.evidence[record.id]?.quote ?? (record.text.isEmpty ? "No indexed text" : record.excerpt(matching: model.searchTerm)))).lineLimit(2).font(.callout)
-                                    if record.kind == "audio" { Text(model.highlights.styled([record.channel,record.speaker].compactMap{$0}.joined(separator:" · "))).font(.caption.bold()) }
-                                    Text(record.date, format: .dateTime.year().month().day().hour().minute().second()).font(.caption).foregroundStyle(.secondary)
-                                }.padding(.vertical, 7).tag(record.id)
-                            }
-                            if model.nextCursor != nil {
-                                Button("Load older / more captures") { Task { await model.more() } }.disabled(model.loading).frame(maxWidth: .infinity)
-                            }
-                        }.listStyle(.inset).accessibilityIdentifier("history-timeline")
-                    }
-                    if model.loading { ProgressView("Loading history…").padding(10) }
-                }.frame(minWidth: 300, idealWidth: 350, maxWidth: 460)
-                Group {
-                    if let record = model.selected, let api = model.api { RecordDetail(record: record, api: api, model: model).id(record.id) }
-                    else { ContentUnavailableView("Your retained history", systemImage: "rectangle.on.rectangle", description: Text("Select a capture to view its screenshot, text or audio.")) }
-                }.frame(minWidth: 460, maxWidth: .infinity, maxHeight: .infinity)
-            }
+                if let api=model.api {
+                    HybridDesk(model:model,api:api,expanded:$expanded)
+                }
             }
             Divider()
             VStack(alignment: .leading, spacing: 4) {
@@ -759,8 +771,12 @@ struct HistoryWindow: View {
                 }
             }.font(.caption).padding(10).frame(maxWidth: .infinity, alignment: .leading)
         }
-        .frame(minWidth: 1000, minHeight: 650)
-        .background(Button("Focus search") { searchFocused = true }.keyboardShortcut("f").hidden())
+        .frame(minWidth: 1000, minHeight: 700)
+        .background {
+            Button("Focus search") { searchFocused = true }.keyboardShortcut("f").hidden()
+            Button("Search history") { searchFocused = true }.keyboardShortcut("k").hidden()
+            Button("Earliest") {Task{await model.earliest()}}.keyboardShortcut("e",modifiers:[.command,.shift]).hidden()
+        }
         .onChange(of: model.allTime) { _, _ in Task { await model.reload() } }
         .onChange(of: model.ascending) { _, _ in Task { await model.reload() } }
         #if GUEST_DEMO
@@ -800,7 +816,7 @@ struct HistoryWindow: View {
                 #if !GUEST_DEMO
                 .onAppear { quitDelegate.model = model }
                 #endif
-        }.defaultSize(width: 1240, height: 800)
+        }.defaultSize(width: 1280, height: 870)
             .commands {
                 CommandMenu("History") {
                     Button("Latest capture") { Task { await model.latest() } }.keyboardShortcut("n", modifiers: [.command, .shift])

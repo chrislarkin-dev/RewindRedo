@@ -10,6 +10,21 @@ try {
  p.on('request',r=>{if(!r.url().startsWith('file:'))errors.push(r.url())});
  await p.goto(new URL('../../docs/Concepts.html',import.meta.url).href);
  const click=t=>p.getByText(t,{exact:true}).first().click();
+ assert.equal(await p.locator('.hybrid').count(),1);
+ const openWidth=(await p.locator('.viewer').boundingBox()).width;
+ await p.getByLabel('Close Intelligence').click();
+ assert((await p.locator('.viewer').boundingBox()).width>openWidth);
+ assert(await p.locator('#inspector').isHidden());
+ await p.locator('input[type=range]').fill('2');
+ await p.locator('#assistant').click();
+ assert.match(await p.locator('.context').innerText(),/Print specifications/);
+ await click('Which cover did Robin choose?');
+ assert.match(await p.locator('.detail h2').innerText(),/Design review/);
+ await p.locator('#inspector .list button').nth(1).click();
+ assert.equal(await p.locator('input[type=range]').inputValue(),'3');
+ await p.locator('input[type=range]').fill('4');
+ assert.match(await p.locator('.context').innerText(),/alternate/);
+ await click('01 Native Mac');
  await p.fill('#search','blue');
  assert.equal(await p.locator('.list button').count(),4);
  await p.locator('.viewer').dispatchEvent('wheel',{ctrlKey:true,deltaY:-40});
@@ -25,15 +40,18 @@ try {
  assert.match(await p.locator('.answer p').innerText(),/blue/);
  await click('Steps (1)');await click('Done');
  await click('Compare & rate');
+ await p.getByLabel('Notes for Hybrid').fill('Keep the sidebar');
+ await p.getByLabel('Rating for Hybrid').selectOption('5');
  await p.locator('textarea').first().fill('Keep');
  await Promise.all([p.waitForEvent('download'),click('Download notes')]);
  await click('Done');
  await click('01 Native Mac');await click('Mail');
  assert.equal(await p.locator('.list button').count(),2);
  await click('Today');
- for(const width of [1380,390]){
+ await p.fill("#search","first cover");
+ for(const width of [1380,1024,390]){
   await p.setViewportSize({width,height:990});
-  for(let n=0;n<3;n++){
+  for(let n=0;n<4;n++){
    await p.locator('nav button').nth(n).click();
    assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&document.querySelector('main').scrollWidth<=document.querySelector('main').clientWidth+1));
    if(width===1380&&process.env.RR_PREVIEW)await p.screenshot({path:process.env.RR_PREVIEW+n+'.png',fullPage:true});

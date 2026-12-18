@@ -29,11 +29,51 @@ input[type=range]{padding:0;accent-color:var(--accent)}.ask{--paper:#fffdf8;--wa
 dialog{width:min(540px,95vw);border:none;padding:25px;max-height:90vh;overflow:auto}dialog::backdrop{background:#0a142777}dialog p,dialog label{display:block;margin:14px 0}dialog input[type=checkbox]{width:auto}footer{color:#465362}mark{background:#ffe288;color:#282419}
 @media(max-width:1000px){.grid{grid-template-columns:240px minmax(0,1fr)}aside{grid-column:1/-1;display:flex;flex-wrap:wrap;padding:6px}aside button{width:auto}aside .cap{display:none}.answer{grid-template-columns:1fr}.detail{padding:15px}}
 @media(max-width:680px){.grid{display:flex;flex-direction:column}.grid .list{display:flex;overflow:auto;max-width:94vw;padding:5px}.grid .list>button{min-width:190px}.question{padding:18px}.question h1{font-size:28px}nav button{padding:7px;font-size:12px}.bar{padding:12px}.film .detail{padding:12px}.tracks{padding:12px}main{min-height:0}}
+.hybrid{--wash:#f3f6fa;--accent:#165ac2;--soft:#e3eeff}
+.hybrid .bar{padding:12px 18px}
+.hybrid h1{font-size:19px;letter-spacing:-.4px}
+.hybrid .grow{max-width:520px}
+.desk{display:grid;grid-template-columns:175px minmax(0,1fr) auto}
+.desk aside{display:flex;flex-direction:column;gap:3px;padding-top:6px}
+.desk aside button{display:flex;align-items:center;gap:9px}
+.desk aside small{margin-left:auto}
+.desk aside .icon{width:21px;height:21px;font-size:12px;border-radius:6px}
+.drive{margin-top:auto;padding:20px 10px 4px;border-top:1px solid var(--line)}
+.stage{min-width:0}
+.hybrid .detail{padding:16px 22px}
+.hybrid .viewer{max-width:min(100%,max(540px,74vh));margin-top:12px}
+.desk:has(#inspector[hidden]) .viewer{max-width:min(100%,92vh)}
+.hybrid blockquote{font-size:14px;margin-top:9px;padding:8px 12px}
+.hybrid .tracks{border-top:1px solid var(--line);padding:10px 18px 14px}
+.hybrid .strip{margin:0}
+.hybrid .strip button{min-width:80px;max-width:155px}
+.hybrid .strip .active{background:white}
+.hybrid .tracks input{margin:5px 0}
+#inspector{width:306px;border-left:1px solid var(--line);background:linear-gradient(160deg,#eef2ff 0%,white 42%);padding:19px}
+#inspector h2{color:#393579;font-size:17px}
+#inspector form{display:flex;margin:15px 0 10px;gap:5px}
+#inspector p{margin:10px 0;line-height:1.65;overflow-wrap:anywhere}
+#inspector .questionBtn{display:block;text-align:left;font-size:13px;margin-bottom:6px;width:100%}
+#inspector .list{padding:0;border:none}
+#inspector .list button{font-size:13px;padding:10px 7px}
+#inspector .cap{margin-top:19px}
+#inspector .context{padding:11px 0;border-bottom:1px solid var(--line)}
+@media(max-width:1130px){
+ .desk{grid-template-columns:minmax(0,1fr) auto}
+ .desk aside{flex-direction:row;flex-wrap:wrap;padding:7px;border-bottom:1px solid var(--line)}
+ .desk aside button{width:auto;padding:5px 8px}.desk aside .cap,.drive{display:none}
+}
+@media(max-width:840px){
+ .desk{display:flex;flex-direction:column}
+ #inspector{width:100%;border-left:none;border-top:1px solid var(--line)}
+ .hybrid .detail{padding:12px}.hybrid .tracks{padding:9px}
+ .hybrid .bar .grow{order:3;flex-basis:100%;max-width:none}
+}
 </style>
 <header><div class="row"><b>◀◀</b><strong>RewindRedo</strong> Design studio</div>
-<nav aria-label="Design"><button onclick="mode(0)">01 Native Mac</button><button onclick="mode(1)">02 Timeline</button><button onclick="mode(2)">03 Intelligence</button></nav>
+<nav aria-label="Design"><button onclick="mode(0)">01 Native Mac</button><button onclick="mode(1)">02 Timeline</button><button onclick="mode(2)">03 Intelligence</button><button onclick="mode(3)">04 Hybrid</button></nav>
 <button class="outline" onclick="compare()">Compare &amp; rate</button></header>
-<main></main><footer><span>Fictional history · Offline simulation · No capture or AI calls</span><span>← → Browse · Pinch to zoom · ⌘ K Search</span><span>v3.1.1 · Build 9BB295D9.028</span></footer>
+<main></main><footer><span>Fictional history · Offline simulation · No capture or AI calls</span><span>← → Browse · Pinch to zoom · ⌘ K Search</span><span>Design studio v3.1.2 · Build 9BB2960C.029</span></footer>
 <dialog></dialog>
 <script>
 function imageZoom(view, image, tools) {
@@ -82,8 +122,8 @@ const data=[
 ['11:17','Mail','Proof sent','Nora received Glacier-proof.pdf for the design team to review.','#2465c3']
 ]
 const main=document.querySelector('main'), dlg=document.querySelector('dialog')
-let m=0,i=3,filter='Today',query='',answer='',saved=new Set([3]),steps=[],running=true,playing,screen='Studio Display',audio='Mic + playback',ratings=[0,0,0],notes=['','','']
-const names=['Native Mac','Timeline','Intelligence'],esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+let m=0,i=3,filter='Today',query='',answer='',saved=new Set([3]),steps=[],running=true,playing,screen='Studio Display',audio='Mic + playback',ratings=[0,0,0,0],notes=['','','','']
+const names=['Native Mac','Timeline','Intelligence','Hybrid'],esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 function art(n){
  const [t,a,title,body,c]=data[n], orange=n===4, studio=a==='Studio'||a==='Safari'
  const peaks='<rect width="900" height="466" fill="'+(orange?'#efbd8e':'#86c2cf')+'"/><circle cx="683" cy="116" r="78" fill="#ffe0a3"/><path fill="#f5f6f0" d="M0 302L235 150 337 213 522 53 790 254 900 178V466H0Z"/><path fill="'+(orange?'#ba5539':'#3584a0')+'" d="M0 362L235 150 168 294 337 213 522 53 437 252 583 202 790 254 900 178V466H0Z"/><path fill="'+(orange?'#853825':'#135774')+'" d="M0 254L139 309 235 150 268 267 412 331 522 53 583 202 720 332 900 178V466H0Z"/><path fill="'+(orange?'#502638':'#11374e')+'" d="M0 303L252 360 330 305 545 377 900 258V466H0Z"/><path fill="#ffffff27" d="M522 53L412 331 545 377 583 202Z"/>'
@@ -93,7 +133,7 @@ function art(n){
  if(n===6)content+='<rect x="480" y="180" width="355" height="190" rx="12" fill="white"/><text x="510" y="230" font-size="25">Glacier-proof.pdf</text><text x="510" y="278" font-size="21">A4   ·   3 mm bleed</text><text x="710" y="335" font-size="23" fill="#2767cc">Export</text>'
  return '<svg viewBox="0 0 900 508" role="img" aria-label="'+title+'" font-family="Arial"><rect width="900" height="42" fill="#e9ecef"/><circle cx="23" cy="21" r="6" fill="#fa6860"/><circle cx="43" cy="21" r="6" fill="#efbd3b"/><circle cx="63" cy="21" r="6" fill="#4ac087"/><text x="450" y="28" font-size="18" text-anchor="middle">'+a+' · '+t+'</text><g transform="translate(0 42)">'+content+'</g></svg>'
 }
-function mode(n){stop();m=n;filter='Today';query='';answer='';render()}
+function mode(n){stop();m=n;filter='Today';query='';answer=questionDraft='';render()}
 function stop(){clearInterval(playing);playing=null}
 function pick(n){i=n;render()}
 function toggle(set,n){set.has(n)?set.delete(n):set.add(n);render()}
@@ -107,20 +147,30 @@ function detail(){
 }
 function search(){return '<input id="search" type="search" aria-label="Search history" placeholder="Search history…   ⌘ K" value="'+esc(query)+'" oninput="find(this.value)">'}
 function find(v){stop();query=v;const ids=matches();if(!ids.includes(i)&&ids.length)i=ids[0];render();const el=document.querySelector('#search');el.focus();el.setSelectionRange(v.length,v.length)}
+function revealSelection(){
+ const strip=main.querySelector('.strip'), button=strip?.querySelector('.active')
+ if(!button)return
+ const rect=button.getBoundingClientRect(), box=strip.getBoundingClientRect()
+ if(rect.left<box.left)strip.scrollLeft+=rect.left-box.left
+ if(rect.right>box.right)strip.scrollLeft+=rect.right-box.right
+}
 function render(){
  document.querySelectorAll('nav button').forEach((b,n)=>b.setAttribute('aria-pressed',b.classList.toggle('active',n===m)))
- main.className=['','film','ask'][m]
+ main.className=['','film','ask','hybrid'][m]
  const ids=matches()
  const bar='<div class="bar row between"><h1>'+(m===0?'History':m===1?'Thursday · Dec 17':'RewindRedo')+'</h1>'+(m!==2?'<div class="grow">'+search()+'</div>':'')+'<div class="row"><button class="outline" onclick="config()"><span class="dot">'+(running?'●':'Ⅱ')+'</span> '+(running?'Recording':'Paused')+' · '+screen+' ⌄</button><button class="soft" onclick="draft()">Steps ('+steps.length+')</button></div></div>'
  const content=ids.length?detail():'<div class="detail">No results. Clear your search to browse again.</div>'
- main.innerHTML=bar+(m===0?'<div class="grid"><aside><div class="cap">Library</div>'+['Today','Saved','Mail','Notes','Safari','Studio','Zoom'].map((name,k)=>(k===2?'<div class="cap">Applications</div>':'')+'<button class="'+(filter===name?'active':'')+'" onclick="filter=this.textContent; find(\'\')">'+name+'</button>').join('')+'<div class="cap">Capture</div><button onclick="config()">Settings…</button></aside>'+list(ids)+content+'</div>':
- m===1?content+(ids.length?'<section class="tracks"><div class="row between"><div><button onclick="move(-1)">◀</button><button class="primary" onclick="play()">'+(playing?'Pause':'▶ Play')+'</button><button onclick="move(1)">▶</button></div><b>'+data[i][0]+' AM</b><small>One stop per capture · '+ids.length+' moments</small></div><input type="range" aria-label="Scrub history" min="0" max="'+(ids.length-1)+'" value="'+ids.indexOf(i)+'" oninput="scrub(this)"><div class="strip">'+ids.map(j=>'<button class="'+(i===j?'active':'')+'" onclick="stop();pick('+j+')">'+data[j][0]+art(j)+data[j][1]+'</button>').join('')+'</div></section>':''):intelligence())
+ main.innerHTML=(m===3?"":bar)+(m===0?'<div class="grid"><aside><div class="cap">Library</div>'+['Today','Saved','Mail','Notes','Safari','Studio','Zoom'].map((name,k)=>(k===2?'<div class="cap">Applications</div>':'')+'<button class="'+(filter===name?'active':'')+'" onclick="filter=this.textContent; find(\'\')">'+name+'</button>').join('')+'<div class="cap">Capture</div><button onclick="config()">Settings…</button></aside>'+list(ids)+content+'</div>':
+ m===1?content+tracks(ids):m===3?hybrid(ids):intelligence())
+ revealSelection()
  const viewer=main.querySelector('.viewer')
  if(viewer)imageZoom(viewer,viewer.firstChild,main.querySelector('.tools'))
 }
+function tracks(ids){return (ids.length?'<section class="tracks"><div class="row between"><div><button onclick="move(-1)">◀</button><button class="primary" onclick="play()">'+(playing?'Pause':'▶ Play')+'</button><button onclick="move(1)">▶</button></div><b>'+data[i][0]+' AM</b><small>One stop per capture · '+ids.length+' moments</small></div><input type="range" aria-label="Scrub history" min="0" max="'+(ids.length-1)+'" value="'+ids.indexOf(i)+'" oninput="scrub(this)"><div class="strip">'+ids.map(j=>'<button class="'+(i===j?'active':'')+'" onclick="stop();pick('+j+')">'+data[j][0]+art(j)+data[j][1]+'</button>').join('')+'</div></section>':'')}
 function scrub(el){
  stop()
  i=matches()[+el.value]
+ if(m===3)main.querySelector('#inspector').innerHTML=panel()
  const temp=document.createElement('div')
  temp.innerHTML=detail()
  main.querySelector('.detail').replaceWith(temp.firstChild)
@@ -130,6 +180,7 @@ function scrub(el){
  bar.querySelector('b').textContent=data[i][0]+' AM'
  bar.querySelector('.primary').textContent='▶ Play'
  main.querySelectorAll('.strip button').forEach((b,j)=>b.classList.toggle('active',j===+el.value))
+ revealSelection()
 }
 function move(d){const a=m===2?sources():matches();if(a.length)pick(a[(a.indexOf(i)+d+a.length)%a.length])}
 function play(){if(playing){stop();render();return}if(i===matches().at(-1))i=matches()[0];playing=setInterval(()=>{if(i===matches().at(-1))stop();else move(1);render()},1600);render()}
@@ -146,9 +197,66 @@ function sources(){
  const terms=answer.toLowerCase().match(/[a-z0-9]+/g)||[]
  return data.map((r,j)=>[j,terms.filter(t=>t.length>2&&r.join(' ').toLowerCase().includes(t)).length]).filter(r=>r[1]).sort((a,b)=>b[1]-a[1]).map(r=>r[0])
 }
+const responses=['Robin chose the blue from the first Glacier cover during the 10:45 review. The orange version was the alternate.','Nora received the PDF at 11:17 for design team review.','Use the approved blue cover. Set A4 with 3 mm bleed and export Glacier-proof.pdf.']
+let expanded=true,questionDraft=''
+function hybrid(ids){
+ if(!ids.includes(i)&&ids.length)i=ids[0]
+ if(!ids.length)stop()
+ const filters=['Today','Saved','Mail','Notes','Safari','Studio','Zoom']
+ const library=filters.map((name,k)=>{
+  const rows=data.filter((r,j)=>k===0||(k===1?saved.has(j):r[1]===name))
+  const glyph=k<2?(k?'☆':'◷'):'<span class="icon" style="background:'+rows[0][4]+'">'+name[0]+'</span>'
+  return (k===2?'<div class="cap">Applications</div>':'')+
+   '<button class="'+(filter===name?'active':'')+'" onclick="filter=\''+name+'\';find(\'\')">'+glyph+' '+name+'<small>'+rows.length+'</small></button>'
+ }).join('')
+ return `<div class="bar row between">
+  <h1>Thursday, Dec 17</h1><div class="grow">${search()}</div>
+  <div class="row"><button class="outline" onclick="config()"><span class="dot">${running?'●':'Ⅱ'}</span> ${running?'Recording':'Paused'}</button>
+  <button onclick="draft()">Steps (${steps.length})</button>
+  <button id="assistant" class="soft" aria-controls="inspector" aria-expanded="${expanded}" onclick="showPanel(!expanded)">✦ Intelligence</button></div></div>
+  <div class="desk"><aside><div class="cap">Library</div>${library}
+  <div class="drive"><b>T9 · RewindHistory</b><br><small>${screen}<br>${audio}</small></div>
+  <button onclick="config()">⚙ Settings…</button></aside>
+  <div class="stage">${ids.length?detail()+tracks(ids):'<div class="detail"><h2>No matching captures</h2><button class="soft" onclick="mode(3)">Show all of today</button></div>'}</div>
+  <section id="inspector" aria-label="Intelligence" ${expanded?'':'hidden'}>${panel()}</section></div>`
+}
+function showPanel(open){
+ expanded=open
+ const el=document.querySelector('#inspector')
+ el.hidden=!open
+ revealSelection()
+ document.querySelector('#assistant').setAttribute('aria-expanded',open)
+ if(open){el.querySelector('input').focus();el.scrollIntoView({block:'nearest'})}
+ else document.querySelector('#assistant').focus()
+}
+function panel(){
+ const ids=answer?sources():[], idx=prompts.indexOf(answer)
+ const context=matches().length?data[i][0]+' · '+data[i][2]:'No selection'
+ return `<div class="row between"><h2>✦ Intelligence</h2><button aria-label="Close Intelligence" onclick="showPanel(false)">×</button></div>
+ <small>Scripted answers · Local keyword search</small>
+ <div class="context"><small>Selected moment</small><br><b>${context}</b></div>
+ <form onsubmit="event.preventDefault();askHybrid(this.elements.q.value)"><input name="q" aria-label="Ask about today" placeholder="Ask about today…" value="${esc(questionDraft)}" onfocus="if(playing){stop();main.querySelector('.tracks .primary').textContent='▶ Play'}" oninput="questionDraft=this.value"><button class="primary">Ask</button></form>
+ ${prompts.map((q,j)=>'<button class="questionBtn '+(j===idx?'active':'outline')+'" onclick="askHybrid(prompts['+j+'])">'+q+'</button>').join('')}
+ ${answer?'<div aria-live="polite"><p>'+ (responses[idx]||(ids.length?'Select a matching capture to see it in context.':'No evidence found. Try “proof” or a suggested question.'))+'</p></div>':''}
+ ${ids.length?'<div class="cap">Sources · Today</div>'+list(ids).replaceAll('onclick="pick(', 'onclick="openSource('):''}
+ ${!answer?'<div class="cap">From this moment</div><p>Scrub the timeline to review a capture. Choose Add step to keep it in your workflow draft.</p>':''}`
+}
+function askHybrid(v){
+ stop();answer=questionDraft=v.trim()
+ const ids=answer?sources():[]
+ if(ids.length)openSource(ids[0])
+ else render()
+}
+function openSource(n){
+ stop()
+ if(!matches().includes(n)){query='';filter='Today'}
+ pick(n)
+ if(innerWidth<=840)main.querySelector('.stage').scrollIntoView({block:'start'})
+}
+
 function intelligence(){
  const ids=sources(),idx=prompts.indexOf(answer)
- const result=['Robin chose the blue from the first Glacier cover during the 10:45 review. The orange version was the alternate.','Nora received the PDF at 11:17 for design team review.','Use the approved blue cover. Set A4 with 3 mm bleed and export Glacier-proof.pdf.'][idx]
+ const result=responses[idx]
  return '<section class="question"><div class="cap">Local demo · scripted answers & keyword search</div><h1>What do you want to remember?</h1><form class="row" onsubmit="event.preventDefault();ask(this.elements.q.value)"><input class="grow" id="search" name="q" placeholder="Ask about your morning…" value="'+esc(answer)+'"><button class="primary">Ask ↗</button></form><div class="row">'+prompts.map((q,j)=>'<button class="soft" onclick="ask(prompts['+j+'])">'+q+'</button>').join('')+'</div><div class="answer"><div><div class="cap">'+(answer?'From your history':'Recent evidence')+'</div><p>'+(result||(answer?(ids.length?'Matching excerpts from your morning':'No matching evidence. Try a suggested question.'):'Choose a question or inspect the original captures.'))+'</p>'+list(ids)+'</div>'+(ids.length?detail():'')+'</div></section>'
 }
 function modal(title,html){stop();render();dlg.innerHTML='<div class="row between"><h2>'+title+'</h2><button class="outline" onclick="dlg.close()">Done</button></div>'+html;if(!dlg.open)dlg.showModal()}
@@ -170,5 +278,6 @@ document.onkeydown=e=>{
  if(e.target.matches('input,textarea,select'))return
  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){stop();move(e.key==='ArrowRight'?1:-1)}
 }
-mode(Math.max(0,['#native','#timeline','#intelligence'].indexOf(location.hash)))
+const startMode=['#native','#timeline','#intelligence','#hybrid'].indexOf(location.hash)
+mode(startMode<0?3:startMode)
 </script></html>

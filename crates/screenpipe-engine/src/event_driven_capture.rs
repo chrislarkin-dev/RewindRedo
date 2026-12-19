@@ -587,6 +587,75 @@ pub async fn event_driven_capture_loop(
         monitor_id, device_name
     );
 
+    if crate::rewind_rules::isolated() {
+        // Exit before any full-display stream, change detector, AX tree or
+        // foreground-app lookup. OCR and metadata belong to the same window.
+        let paused = || {
+            stop_signal.load(Ordering::Relaxed)
+                || crate::sleep_monitor::screen_is_locked()
+                || crate::schedule_monitor::schedule_paused()
+                || crate::drm_detector::drm_content_paused()
+                || power_profile_rx.as_ref().is_some_and(|rx| {
+                    let profile = rx.borrow();
+                    profile.capture_paused || profile.screenshot_disabled
+                })
+        };
+        let mut cursor = 0;
+        let mut seen = HashMap::<u32, (u64, Instant)>::new();
+        let mut failures = crate::rewind_overload::WindowFailures::default();
+        while !stop_signal.load(Ordering::Relaxed) {
+            tokio::time::sleep(Duration::from_secs(1)).await;
+            if paused() || !crate::rewind_rules::allowed(monitor_id)
+                || crate::drm_detector::pre_capture_drm_check(pause_on_drm_content, None)
+            {
+                continue;
+            }
+            vision_metrics.record_capture_attempt();
+            let next = crate::rewind_rules::window(monitor_id, cursor).await;
+            cursor = cursor.wrapping_add(1);
+            let repeated_failure = failures.observe(next.is_err());
+            let (owner, id, image) = match next {
+                Ok(Some(frame)) => frame,
+                Ok(None) => continue,
+                Err(_) => {
+                    vision_metrics.record_drop();
+                    if repeated_failure {
+                        crate::rewind_overload::WINDOW_FAILURE.notify_one();
+                        anyhow::bail!("Window capture stopped after repeated errors");
+                    }
+                    continue;
+                }
+            };
+            if paused() || !crate::rewind_rules::allowed(monitor_id) { continue; }
+            use std::hash::{Hash, Hasher};
+            let mut hash = std::collections::hash_map::DefaultHasher::new();
+            owner.hash(&mut hash);
+            image.as_bytes().hash(&mut hash);
+            let hash = hash.finish();
+            seen.retain(|_,(_,at)| at.elapsed() < Duration::from_secs(30));
+            if seen.get(&id).is_some_and(|(h,_)| *h == hash) {
+                vision_metrics.record_dedup_skip();
+                continue;
+            }
+            let label = format!("Window {id}");
+            let ctx = CaptureContext {
+                db: &db, snapshot_writer: &snapshot_writer, image: Arc::new(image),
+                captured_at: Utc::now(), monitor_id, device_name: &device_name,
+                app_name: Some(&owner), window_name: Some(&label),
+                browser_url: None, document_path: None, focused: false,
+                capture_trigger: "app-window", use_pii_removal, languages: languages.clone(),
+                elements_ref_frame_id: None, screenshot_disabled: false,
+            };
+            let result = paired_capture(&ctx, None).await?;
+            seen.insert(id,(hash,Instant::now()));
+            vision_metrics.record_capture();
+            if let Some(cache) = &hot_frame_cache {
+                push_to_hot_cache(cache, &result, &device_name, &CaptureTrigger::Manual).await;
+            }
+        }
+        return Ok(());
+    }
+
     let mut visual_check_enabled = config.visual_check_interval_ms > 0;
     let mut visual_check_interval = Duration::from_millis(config.visual_check_interval_ms);
     let mut visual_change_threshold = config.visual_change_threshold;

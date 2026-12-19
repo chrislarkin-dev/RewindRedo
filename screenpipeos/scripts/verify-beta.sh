@@ -19,7 +19,7 @@ python3 screenpipeos/scripts/verify-movie.py
 python3 screenpipeos/scripts/verify-sounds.py
 python3 screenpipeos/scripts/verify-restore.py "$APP"
 python3 screenpipeos/scripts/verify-installed.py "$APP" --speech --browser --hybrid
-for test in restart security-unit guide redo concepts; do
+for test in overload restart security-unit guide redo concepts; do
   node "screenpipeos/web/tests/$test.mjs"
 done
 echo "PASS workspace beta checks. Independent Mac acceptance remains separate."

@@ -16,7 +16,7 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$ROOT/screenpipeos/nat
 swiftc -parse-as-library -O -target arm64-apple-macosx14.0 -module-cache-path "$ROOT/screenpipeos/native/.build/ModuleCache" "$ROOT/screenpipeos/native/Sources/"*.swift -o "$APP/Contents/MacOS/RewindRedo"
 cat > "$APP/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict>
-<key>CFBundleExecutable</key><string>RewindRedo</string><key>CFBundleIdentifier</key><string>com.13to5.RewindRedo</string><key>CFBundleName</key><string>RewindRedo</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleShortVersionString</key><string>3.2.0</string><key>CFBundleVersion</key><string>30</string>
+<key>CFBundleExecutable</key><string>RewindRedo</string><key>CFBundleIdentifier</key><string>com.13to5.RewindRedo</string><key>CFBundleName</key><string>RewindRedo</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleShortVersionString</key><string>3.4.1</string><key>CFBundleVersion</key><string>38</string>
 <key>CFBundleIconFile</key><string>RewindRedo.icns</string>
 <key>NSMicrophoneUsageDescription</key><string>RewindRedo records audio for local transcripts when you choose Start recording.</string>
 <key>NSAudioCaptureUsageDescription</key><string>Include system audio in your local history while recording.</string>
@@ -39,7 +39,7 @@ cp screenpipeos/web/{engine-control,storage,server,access}.mjs "$R/screenpipeos/
 cp screenpipeos/web/dist/{style.css,index.html,app.js,features.js} "$R/screenpipeos/web/dist/"
 printf '[]\n' > "$R/screenpipeos/docs/features.json"
 cp target/debug/screenpipe "$D/"
-swiftc -parse-as-library -O -D RR_POLICY -emit-library -Xlinker -install_name -Xlinker @loader_path/libRewindRules.dylib -target arm64-apple-macosx14.0 -module-cache-path "$ROOT/screenpipeos/native/.build/ModuleCache" screenpipeos/native/Sources/CapturePlan.swift -o target/debug/libRewindRules.dylib
+swiftc -parse-as-library -O -D RR_POLICY -emit-library -Xlinker -install_name -Xlinker @loader_path/libRewindRules.dylib -target arm64-apple-macosx14.0 -module-cache-path "$ROOT/screenpipeos/native/.build/ModuleCache" screenpipeos/native/Sources/CapturePlan.swift screenpipeos/native/Sources/WindowCapture.swift -o target/debug/libRewindRules.dylib
 codesign --force --sign - target/debug/libRewindRules.dylib
 cp target/debug/libRewindRules.dylib "$D/"
 NODE=$(command -v node)

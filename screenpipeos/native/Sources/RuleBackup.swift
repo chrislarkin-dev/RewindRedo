@@ -34,6 +34,7 @@ struct RuleBackup: Codable {
         // A restored profile never opts into whole-Mac audio.
         plan.audio = false
         plan.audioSource = .off
+        plan.audioBundleID = nil
         return plan
     }
 }
@@ -75,7 +76,7 @@ struct RuleBackupControls: View {
             if let candidate {
                 Text("Current · \(plan.summary)")
                 Text("Proposed · \(candidate.summary)").bold()
-                Text(verbatim:"App matches · \(candidate.apps.isEmpty ? "None" : candidate.apps)\nBlocked · \(candidate.blocked.isEmpty ? "None" : candidate.blocked)")
+                Text(verbatim:"App matches · \(candidate.windowApps?.values.sorted().joined(separator:", ") ?? (candidate.apps.isEmpty ? "None" : candidate.apps))\nBlocked · \(candidate.blocked.isEmpty ? "None" : candidate.blocked)")
                 Text("This replaces the current rules, including app blocks. Check displays and hours before saving.")
                 HStack {
                     Button("Load for review") {

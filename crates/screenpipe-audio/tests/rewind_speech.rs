@@ -60,8 +60,12 @@ async fn indexed_speech_both_directions() {
             Default::default(),
         )
         .await
-        .unwrap(),
+        .unwrap()
+        .with_audio_history(true),
     );
+    // Keep both clips inside the live similarity window. A historical
+    // timestamp masks loss of the second source to the 45-second filter.
+    let captured = chrono::Utc::now().timestamp() as u64;
     let path = std::env::var("RR_SYNTHETIC_AUDIO").unwrap();
     let (samples, rate) = read_audio_from_file(std::path::Path::new(&path)).unwrap();
     let engine = Arc::new(AudioTranscriptionEngine::WhisperTiny);
@@ -71,20 +75,25 @@ async fn indexed_speech_both_directions() {
     let mut session = local.create_session().unwrap();
     let metrics = Arc::new(AudioPipelineMetrics::new());
     let (tx, rx) = crossbeam::channel::unbounded();
-    for direction in [DeviceType::Input, DeviceType::Output] {
-        let device = Arc::new(AudioDevice::new("Synthetic".into(), direction));
+    for (name, direction) in [
+        ("Synthetic", DeviceType::Input),
+        ("Synthetic", DeviceType::Output),
+        ("App-com.example.lesson", DeviceType::Output),
+        ("App-com.example.chat", DeviceType::Output),
+    ] {
+        let device = Arc::new(AudioDevice::new(name.into(), direction));
         let input = AudioInput {
             device: device.clone(),
             data: Arc::new(samples.clone()),
             sample_rate: rate,
             channels: 1,
-            capture_timestamp: 1797422400,
+            capture_timestamp: captured,
         };
         let clip = dir.path().join(format!("{}.mp4", device));
         screenpipe_audio::utils::ffmpeg::write_audio_to_file(&samples, rate, &clip, false).unwrap();
         let intent = screenpipe_db::audio_media::AudioWriteIntent::new(
             clip.to_string_lossy().into_owned(),
-            chrono::DateTime::from_timestamp(1797422400, 0).unwrap(),
+            chrono::DateTime::from_timestamp(captured as i64, 0).unwrap(),
             samples.len() as f64 / rate as f64,
         );
         db.register_audio_write(&intent).await.unwrap();
@@ -131,6 +140,13 @@ async fn indexed_speech_both_directions() {
         .await
         .unwrap();
         println!("{kind} indexed rows {}", result.items.len());
+        if kind == "playback" {
+            for app in ["App-com.example.lesson", "App-com.example.chat"] {
+                assert!(result.items.iter().any(|item|
+                    item.app_name.starts_with(app) && item.text.to_lowercase().contains("blue")
+                ), "Missing synthetic playback transcript for {app}");
+            }
+        }
         assert!(result
             .items
             .iter()

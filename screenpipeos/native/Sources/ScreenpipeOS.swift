@@ -6,7 +6,7 @@ import SwiftUI
 import AppKit
 import AVKit
 
-let appBuildLabel = "v3.2.0 · Build 9BB29615.030"
+let appBuildLabel = "v3.4.1 · Build 9BB2DB63.038"
 
 struct HistoryRecord: Codable, Identifiable, Hashable {
     let id: String
@@ -103,7 +103,7 @@ struct SourceHealth: Decodable {
         return state + " · Last transcript " + date.formatted(date:.abbreviated,time:.shortened)
     }
 }
-struct EngineStatus: Decodable { let sources: [String:SourceHealth]?; let data_dir: String; let storage_available: Bool; let health: Health; let retention: Retention? }
+struct EngineStatus: Decodable { var audio_app: String? = nil; var missing_playback: Int? = nil; let sources: [String:SourceHealth]?; let data_dir: String; let storage_available: Bool; let health: Health; let retention: Retention? }
 
 struct ClientError: LocalizedError {
     let message: String
@@ -220,7 +220,31 @@ struct ScreenAccess {
     @Published var highlights = SearchHighlights([])
     let engine = LocalEngine()
     #if !GUEST_DEMO
-    @Published var plan = (try? HistoryStorage.readPlan(HistoryStorage.current())) ?? CapturePlan()
+    @Published var plan = CapturePlan()
+    @Published var planReady = false
+    @Published private(set) var checkingAccess = false
+    @Published private(set) var accessFailed = false
+    var accessMessage: String {
+        accessFailed ? "Could not read capture rules. Check drive access and review Capture settings." :
+            "Checking history access… Look on all displays for a macOS drive permission prompt."
+    }
+
+    // An external volume can block open() until a macOS prompt is answered.
+    // Present the window first. Never record with placeholder settings.
+    func preparePlan(read: @escaping @Sendable () throws -> CapturePlan = {
+        try HistoryStorage.readPlan(HistoryStorage.current())
+    }) async {
+        guard !planReady, !checkingAccess else { return }
+        checkingAccess = true
+        accessFailed = false
+        defer { checkingAccess = false }
+        do {
+            plan = try await Task.detached(priority:.userInitiated) { try read() }.value
+            planReady = true
+        } catch {
+            accessFailed = true
+        }
+    }
     @Published var settingsOpen = false
     @Published var guideOpen = false
     @Published var webActive = false
@@ -238,13 +262,15 @@ struct ScreenAccess {
         let approved = plan
         guard let location = try? HistoryStorage.current() else { return }
         await update(.stop)
-        guard process?.running == false && actionError == nil else { return }
+        guard process?.running == false && process?.safetyStop == nil && actionError == nil else { return }
         resumeAt = Date().addingTimeInterval(Double(minutes * 60))
         timer = Task { [weak self] in
             do { try await Task.sleep(for:.seconds(minutes * 60)) } catch { return }
             guard let self, !Task.isCancelled else { return }
             self.resumeAt=nil
-            guard let saved = try? HistoryStorage.readPlan(location), saved == approved,
+            let latest = try? await self.engine.control(.status)
+            guard !Task.isCancelled, latest?.running == false, latest?.safetyStop == nil,
+                  let saved = try? HistoryStorage.readPlan(location), saved == approved,
                   (try? HistoryStorage.current()) == location,
                   FileManager.default.fileExists(atPath:location.appendingPathComponent(CapturePlan.filename).path),
                   self.process?.running == false else {
@@ -257,10 +283,14 @@ struct ScreenAccess {
     #endif
     private var checking = false
     private var controlGeneration = 0
-    var external: Bool { engine.direct || (engine.env["SCREENPIPEOS_API_KEY"] != nil && process?.running != true && engine.env["SCREENPIPEOS_API_URL"] != nil) }
+    var external: Bool { engine.direct || (ProcessInfo.processInfo.environment["SCREENPIPEOS_API_KEY"] != nil && process?.running != true && ProcessInfo.processInfo.environment["SCREENPIPEOS_API_URL"] != nil) }
     var modeTitle: String {
         if busy { return "Updating engine…" }
         #if !GUEST_DEMO
+        if checkingAccess { return "Checking history access…" }
+        if process?.mode == "record", let id = status?.audio_app {
+            return (status?.health.frame_status == "disabled" ? "Training Mode · " : "App + mic · ") + id
+        }
         if let resumeAt { return "Paused until " + resumeAt.formatted(date:.omitted,time:.shortened) }
         #endif
         if process?.mode == "browse" { return "Browse only · recording off" }
@@ -270,6 +300,13 @@ struct ScreenAccess {
     }
 
     func update(_ action: EngineAction = .status) async {
+        #if !GUEST_DEMO
+        if checkingAccess && action != .stop { return }
+        if (action == .start || action == .browse) && !planReady {
+            actionError = accessMessage
+            return
+        }
+        #endif
         if busy || (checking && action == .status) { return }
         controlGeneration += 1
         let current = controlGeneration
@@ -287,7 +324,8 @@ struct ScreenAccess {
                 if !FileManager.default.fileExists(atPath:location.appendingPathComponent(CapturePlan.filename).path) {
                     try HistoryStorage.save(plan,to:location)
                 }
-                guard screenAccess.allowed() else {
+                try AppAudio.validate(plan)
+                guard plan.source == .training || screenAccess.allowed() else {
                     throw ClientError(message:"Recording has not started. Open Capture settings → Health to set up screen access. If already enabled, quit and reopen this copy.")
                 }
             }
@@ -298,7 +336,7 @@ struct ScreenAccess {
                 guard current == controlGeneration else { return }
                 process = result
                 #if !GUEST_DEMO
-                if result.running && resumeAt != nil { cancelTimer() }
+                if (result.running || result.safetyStop != nil) && resumeAt != nil { cancelTimer() }
                 if webActive { webActive = await engine.webRunning() }
                 #endif
             }
@@ -512,6 +550,7 @@ struct RecordDetail: View {
                         min(max(1,size.width-32),max(130,size.height-104)*image.size.width/max(1,image.size.height))
                     }
                     SearchScreenshot(image:image,matches:highlights)
+                        .id(record.id)
                         .frame(width:width)
                         .clipShape(RoundedRectangle(cornerRadius:10))
                         .frame(maxWidth:.infinity)
@@ -657,7 +696,7 @@ struct HistoryWindow: View {
             HStack(spacing: 9) {
                 Text("RewindRedo").font(.title2.bold())
                 #if !GUEST_DEMO
-                if model.api == nil { Button("Capture settings",systemImage:"slider.horizontal.3") { model.settingsOpen=true }.keyboardShortcut(",") }
+                if model.api == nil { Button("Capture settings",systemImage:"slider.horizontal.3") { model.settingsOpen=true }.keyboardShortcut(",").disabled(model.checkingAccess) }
                 Button("Meetings",systemImage:"calendar"){meetingsOpen=true}.disabled(model.api==nil)
                     .sheet(isPresented:$meetingsOpen){MeetingInbox(model:model)}
                 if model.api == nil { Button("Guide",systemImage:"book") { model.guideOpen=true } }
@@ -698,7 +737,7 @@ struct HistoryWindow: View {
                     } else if !model.external {
                         Button("Browse only") { Task { await model.update(.browse) } }
                         #if !GUEST_DEMO
-                        Button("Start recording…") { confirmCapture = true }
+                        Button("Start recording…") { confirmCapture = true }.disabled(!model.planReady)
                         #endif
                     }
                 }
@@ -726,7 +765,15 @@ struct HistoryWindow: View {
                     #else
                     FirstWorkflowButton(model:model)
                     Text("Choose what to capture").font(.headline)
-                    Text(model.plan.summary).bold().foregroundStyle(.teal)
+                    if model.planReady {
+                        Text(model.plan.summary).bold().foregroundStyle(.teal)
+                        if let app = model.plan.audioBundleID { Text(app).textSelection(.enabled) }
+                    } else {
+                        Text(model.accessMessage).bold().foregroundStyle(.orange)
+                        if model.accessFailed {
+                            Button("Check access again") { Task { await model.preparePlan(); await model.update() } }
+                        }
+                    }
                     Text("Open Capture settings to choose displays, block apps or set hours. Start recording uses the saved rules. Stop the engine to change them.")
                     #endif
                     if let path = model.process?.data_dir { Text(path).font(.caption.monospaced()).textSelection(.enabled) }
@@ -740,16 +787,19 @@ struct HistoryWindow: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
                     Circle().fill(model.statusError == nil && model.status?.health.status == "healthy" ? .green : .orange).frame(width: 7, height: 7)
-                    Text(model.statusError ?? model.status?.health.message ?? (model.process?.running == true ? "Connecting to the local engine…" : "Start in Browse only to search without recording.")).lineLimit(2)
+                    Text(model.process?.safetyStop ?? model.statusError ?? model.status?.health.message ?? (model.process?.running == true ? "Connecting to the local engine…" : "Start in Browse only to search without recording.")).lineLimit(2)
                     Spacer()
                     if let retention = model.status?.retention {
                         Text(retention.enabled ? "Retention: \(retention.retention_days) days · \(retention.mode)" : "Indefinite lookback")
                     } else { Text("Retention status unavailable") }
                 }
                 if let status = model.status {
+                    if let app = status.audio_app, status.sources?["playback"]?.devices == 0 {
+                        Text("No audio stream from " + app + ". Check playback and restart capture.").foregroundStyle(.orange)
+                    }
                     Text("Screen: \(status.health.frame_status) · Audio: \(status.health.audio_status) · \(status.data_dir)").textSelection(.enabled)
                     if let pipeline = status.health.audio_pipeline {
-                        Text("This session · \(pipeline.db_inserted ?? 0) transcripts indexed · \(pipeline.segments_deferred ?? 0) chunks deferred")
+                        Text("This session · \(pipeline.db_inserted ?? 0) transcript writes · \(pipeline.segments_deferred ?? 0) chunks deferred")
                     }
                     if let instructions = status.health.verbose_instructions { Text(instructions).foregroundStyle(.orange).lineLimit(3) }
                     if let ui = status.health.ui_recorder, ui.configured && !ui.running {
@@ -763,10 +813,10 @@ struct HistoryWindow: View {
                     Text("· Times in \(TimeZone.current.identifier)").foregroundStyle(.secondary)
                     #if !GUEST_DEMO
                     Spacer()
-                    if HistoryStorage.usingFallback { Label("Local fallback", systemImage:"internaldrive").bold() }
+                    if model.planReady && HistoryStorage.usingFallback { Label("Local fallback", systemImage:"internaldrive").bold() }
                     if let path = model.process?.data_dir { Text(HistoryStorage.capacity(URL(fileURLWithPath:path))) }
                     if model.webActive { Text("http://127.0.0.1:3035").textSelection(.enabled) }
-                    Button(model.webActive ? "Stop browser companion" : "Start browser companion") { Task { await model.toggleWeb() } }
+                    Button(model.webActive ? "Stop browser companion" : "Start browser companion") { Task { await model.toggleWeb() } }.disabled(!model.planReady)
                     #endif
                 }
             }.font(.caption).padding(10).frame(maxWidth: .infinity, alignment: .leading)
@@ -791,11 +841,14 @@ struct HistoryWindow: View {
             Button("Start recording") { Task { await model.update(.start) } }
         } message: {
             #if !GUEST_DEMO
-            Text((HistoryStorage.usingFallback ? "Using local Application Support and its capture rules.\n" : "") + model.plan.summary + "\nEntire qualifying displays are captured." + (model.plan.sound ? " Audio applies to this whole Mac." : "") + " Recording continues after you quit. Choose Stop engine to end it.")
+            Text((model.planReady && HistoryStorage.usingFallback ? "Using local Application Support and its capture rules.\n" : "") + model.plan.summary + "\n" + (model.plan.audioBundleID.map { $0 + "\n" } ?? "") + model.plan.recordingNotice + " Recording continues after you quit. Choose Stop engine to end it.")
             #endif
         }
         .task {
             guard observeEngine else { return }
+            #if !GUEST_DEMO
+            await model.preparePlan()
+            #endif
             while !Task.isCancelled {
                 await model.update()
                 try? await Task.sleep(for: .seconds(model.status == nil && model.process?.running == true ? 2 : 8))

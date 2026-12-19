@@ -40,17 +40,25 @@ def browse(store, runtime=runtime):
 
     try:
         assert control("browse")["mode"]=="browse"
-        token = sp.check_output(["target/debug/screenpipe","auth","token"],cwd=runtime,env=env,
-                                stderr=sp.DEVNULL).decode().strip()
+        # The controller reports process launch before a new store necessarily
+        # has its local API credential. Wait for it within the readiness budget.
+        token = ""
         def get(path):
             request = urllib.request.Request(f"http://127.0.0.1:{port}"+path,
                                               headers={"Authorization":"Bearer "+token})
             return http.open(request,timeout=5).read()
         for _ in range(60):
             try:
+                if not token:
+                    token = sp.check_output(["target/debug/screenpipe","auth","token"],
+                                            cwd=runtime,env=env,timeout=5,
+                                            stderr=sp.DEVNULL).decode().strip()
+                    if not token:
+                        time.sleep(.5)
+                        continue
                 status = json.loads(get("/history/status"))
                 break
-            except (urllib.error.URLError,TimeoutError):
+            except (sp.CalledProcessError,urllib.error.URLError,TimeoutError):
                 time.sleep(.5)
         else:
             raise RuntimeError("Browse-only test engine unavailable")

@@ -47,6 +47,60 @@ mod tests {
     // CROSS-DEVICE DEDUPLICATION TESTS (The main bug we're fixing)
     // ===========================================================================
 
+    #[tokio::test]
+    async fn local_history_preserves_simultaneous_app_tracks() {
+        use screenpipe_db::history::{page, Filter};
+        let db = setup_test_db().await.with_audio_history(true);
+        let time = chrono::Utc::now();
+        for name in ["App-com.example.lesson", "App-com.example.chat"] {
+            let device = AudioDevice { name: name.into(), device_type: DeviceType::Output };
+            let path = format!("{name} (output)_same.mp4");
+            db.insert_audio_chunk_and_transcription(&path, "same spoken sentence", 0, "whisper",
+                &device, None, None, None, Some(time), None).await.unwrap();
+        }
+        let result = page(&db.pool, Filter { ask:true, q:"source:playback spoken".into(),
+            ..Default::default() }, None, 20).await.unwrap();
+        assert_eq!(result.items.len(),2);
+        assert_ne!(result.items[0].app_name,result.items[1].app_name);
+        assert!(result.items.iter().all(|r| r.app_name.starts_with("App-com.example.")));
+    }
+
+    #[tokio::test]
+    async fn local_history_preserves_matching_playback_and_mic_in_both_orders() {
+        use screenpipe_db::history::{page, Filter};
+        for first in [true, false] {
+            let db = setup_test_db().await.with_audio_history(true);
+            let text = "Training lesson five starts with a blue cover";
+            for mic in [first, !first] {
+                let (path, device) = if mic {
+                    ("lecture (input).mp4", input_device())
+                } else {
+                    ("lecture (output).mp4", output_device())
+                };
+                let id = db.insert_audio_chunk(path, None).await.unwrap();
+                // Combined live writer followed by an exact retry via the other writer.
+                for _ in 0..2 {
+                    assert_eq!(db.insert_audio_chunk_and_transcription(
+                        path, text, 0, "whisper", &device, None, None, None, None, None
+                    ).await.unwrap(), id);
+                }
+                db.insert_audio_transcription(id, text, 0, "whisper", &device,
+                    None, None, None, None).await.unwrap();
+            }
+            for kind in ["mic", "playback"] {
+                let result = page(&db.pool, Filter {
+                    ask: true, q: format!("source:{kind} lesson"), ..Default::default()
+                }, None, 20).await.unwrap();
+                assert_eq!(result.items.len(), 1);
+                assert_eq!(result.items[0].audio_source.as_deref(), Some(kind));
+                assert_eq!(result.items[0].text, text);
+            }
+            let id = db.insert_audio_chunk("repeat (output).mp4", None).await.unwrap();
+            assert!(db.insert_audio_transcription(id, text, 0, "whisper", &output_device(),
+                None, None, None, None).await.unwrap() > 0);
+        }
+    }
+
     /// THE CRITICAL TEST: Same content captured by different devices should be deduplicated.
     /// This is the exact scenario from production logs.
     #[tokio::test]

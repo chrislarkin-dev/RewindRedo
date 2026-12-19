@@ -43,7 +43,17 @@ pub fn limit_session_sources(input: bool, output: bool) -> Result<()> {
     SESSION_SOURCES.set((input, output)).map_err(|_| anyhow!("Audio policy already set"))
 }
 
+// App streams enter the transcription queue directly. Neither direction
+// of the physical/default device manager is permitted in this mode.
+static APP_TRACKS: OnceLock<()> = OnceLock::new();
+pub fn limit_to_app_tracks() -> Result<()> {
+    limit_session_sources(false, false)?;
+    APP_TRACKS.set(()).map_err(|_| anyhow!("App tracks already configured"))
+}
+pub fn app_tracks() -> bool { APP_TRACKS.get().is_some() }
+
 pub fn managed_session() -> bool {
+    if app_tracks() { return true; }
     SESSION_SOURCES.get().is_some_and(|&(mic, playback)| mic || playback)
 }
 

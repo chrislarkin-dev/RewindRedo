@@ -42,7 +42,17 @@ try {
   await button('Add step').click();
   await page.locator('.image-viewport').dispatchEvent('wheel',{ctrlKey:true,deltaY:-40});
   assert.equal(await page.locator('.image-zoom span').innerText(),'182%');
+  const viewport=page.locator('.image-viewport');
+  const wheel=(dx,dy)=>viewport.evaluate((v,[deltaX,deltaY])=>{
+    const event=new WheelEvent('wheel',{deltaX,deltaY,cancelable:true});
+    v.dispatchEvent(event);
+    const {e,f}=new DOMMatrix(v.querySelector('img').style.transform);
+    return [event.defaultPrevented,e,f];
+  },[dx,dy]);
+  assert.deepEqual(await wheel(5,-7),[true,-5,7]);
+  assert.deepEqual(await wheel(-10,14),[true,5,-7]);
   await button('Fit image').click();
+  assert.deepEqual(await wheel(5,-7),[false,0,0]);
   assert.equal(await page.locator('.image-zoom span').innerText(),'100%');
   await button('Review steps (2)').click();
   const text=page.getByLabel('Editable task steps');

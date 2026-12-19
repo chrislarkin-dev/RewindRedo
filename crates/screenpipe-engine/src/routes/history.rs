@@ -93,22 +93,36 @@ pub async fn status(State(state): State<Arc<AppState>>) -> Json<Value> {
         .ok()
         .map(|v| v.0);
     use screenpipe_audio::core::device::{source_allowed, DeviceType};
+    #[cfg(target_os = "macos")]
+    let audio_app = screenpipe_audio::core::process_tap::selected_app();
+    #[cfg(not(target_os = "macos"))]
+    let audio_app: Option<&str> = None;
     let active = state.audio_manager.current_devices();
     let mut sources = serde_json::Map::new();
     for (name, kind) in [("mic", DeviceType::Input), ("playback", DeviceType::Output)] {
         let last = sqlx::query_scalar::<_, String>(
-            "SELECT timestamp FROM audio_transcriptions WHERE is_input_device=? ORDER BY id DESC LIMIT 1"
+            "SELECT timestamp FROM audio_transcriptions WHERE is_input_device=? ORDER BY julianday(timestamp) DESC, id DESC LIMIT 1"
         ).bind(kind == DeviceType::Input).fetch_optional(&state.db.pool).await.ok().flatten();
+        let tracks = kind == DeviceType::Output && crate::rewind_rules::tracks();
         sources.insert(name.into(), json!({
-            "enabled": source_allowed(&kind) && health.audio_status != "disabled",
-            "devices": active.iter().filter(|d| d.device_type == kind).count(),
+            "enabled": (tracks || source_allowed(&kind)) && health.audio_status != "disabled",
+            "devices": if tracks { crate::rewind_rules::active_tracks() } else { active.iter().filter(|d| d.device_type == kind).count() },
             "last_transcript": last,
         }));
     }
+    // Older releases marked a matching playback chunk "transcribed" even
+    // when only its mic counterpart was searchable. Count bounded recent
+    // gaps without reading the audio files or returning any content.
+    let missing_playback = sqlx::query_scalar::<_, i64>(
+        "SELECT count(*) FROM audio_chunks c WHERE c.evicted_at IS NULL
+         AND c.id > (SELECT COALESCE(MAX(id),0)-500 FROM audio_chunks)
+         AND c.transcription_status='transcribed' AND c.file_path GLOB '*(output)_*'
+         AND NOT EXISTS (SELECT 1 FROM audio_transcriptions WHERE audio_chunk_id=c.id)"
+    ).fetch_one(&state.db.pool).await.ok();
     let available = crate::storage::validate_capture_directory(&state.screenpipe_dir).is_ok();
     Json(
-        json!({"version":"3.2.0", "build":"9BB29615.030", "data_dir":state.screenpipe_dir,
-        "sources":sources,"storage_available": available, "health": health, "retention":retention}),
+        json!({"version":"3.4.1", "build":"9BB2DB63.038", "data_dir":state.screenpipe_dir,
+        "missing_playback":missing_playback,"audio_app":audio_app,"sources":sources,"storage_available": available, "health": health, "retention":retention}),
     )
 }
 
@@ -328,15 +342,15 @@ pub async fn missing_audio(State(state): State<Arc<AppState>>) -> Result<Json<Va
     if !state.audio_disabled || !state.vision_disabled {
         return Err(error(StatusCode::CONFLICT,"Use Browse only"));
     }
-    let rows = sqlx::query_as::<_,(i64,String,String)>(
-        "SELECT id,timestamp,file_path FROM audio_chunks c WHERE evicted_at IS NULL
+    let rows = sqlx::query_as::<_,(i64,String,String,String)>(
+        "SELECT id,timestamp,file_path,transcription_status FROM audio_chunks c WHERE evicted_at IS NULL
          AND id>(SELECT COALESCE(MAX(id),0)-500 FROM audio_chunks)
          AND NOT EXISTS(SELECT 1 FROM audio_transcriptions WHERE audio_chunk_id=c.id)
-         ORDER BY id DESC"
+         ORDER BY (transcription_status='transcribed' AND file_path GLOB '*(output)_*') DESC, id DESC"
     ).fetch_all(&state.db.pool).await.map_err(|_| error(StatusCode::SERVICE_UNAVAILABLE,"History unavailable"))?;
-    let clips:Vec<_>=rows.into_iter().filter_map(|(id,timestamp,path)| {
+    let clips:Vec<_>=rows.into_iter().filter_map(|(id,timestamp,path,status)| {
         let input=direction(&path)?;
-        Some(json!({"id":id,"timestamp":timestamp,"input":input}))
+        Some(json!({"id":id,"timestamp":timestamp,"input":input,"missing_index":status=="transcribed"}))
     }).take(20).collect();
     Ok(Json(json!(clips)))
 }
@@ -351,6 +365,11 @@ pub async fn recover_audio(State(state): State<Arc<AppState>>,Path(id):Path<i64>
     let path=sqlx::query_scalar::<_,String>("SELECT file_path FROM audio_chunks WHERE id=? AND evicted_at IS NULL AND NOT EXISTS(SELECT 1 FROM audio_transcriptions WHERE audio_chunk_id=?)")
         .bind(id).bind(id).fetch_optional(&state.db.pool).await.map_err(|_|unavailable())?.ok_or_else(unavailable)?;
     let input=direction(&path).ok_or_else(unavailable)?;
+    let track_label = std::path::Path::new(&path).file_name().and_then(|name| name.to_str())
+        .and_then(|name| name.split_once(" (output)_")).map(|(source,_)| source)
+        .filter(|name| name.starts_with("App-") && name.len() <= 204
+            && name.bytes().all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b)));
+    let label = if input { "Microphone" } else { track_label.unwrap_or("Mac playback") };
     let file=std::path::Path::new(&path).canonicalize().map_err(|_|unavailable())?;
     let root=state.screenpipe_dir.canonicalize().map_err(|_|unavailable())?.join("data");
     if !file.starts_with(root) || file.extension().and_then(|s|s.to_str())!=Some("mp4") ||
@@ -369,7 +388,7 @@ pub async fn recover_audio(State(state): State<Arc<AppState>>,Path(id):Path<i64>
     let count=sqlx::query("INSERT INTO audio_transcriptions(audio_chunk_id,offset_index,timestamp,transcription,device,is_input_device,transcription_engine,text_length)
         SELECT id,0,timestamp,?,?,?,'WhisperTiny',? FROM audio_chunks c WHERE id=? AND file_path=? AND evicted_at IS NULL
         AND NOT EXISTS(SELECT 1 FROM audio_transcriptions WHERE audio_chunk_id=c.id)")
-        .bind(text).bind(if input {"Microphone"} else {"Mac playback"}).bind(input).bind(text.chars().count() as i64).bind(id).bind(path)
+        .bind(text).bind(label).bind(input).bind(text.chars().count() as i64).bind(id).bind(&path)
         .execute(&mut *tx).await.map_err(|_|unavailable())?.rows_affected();
     if count!=1 {return Err(unavailable())}
     sqlx::query("UPDATE audio_chunks SET transcription_status='transcribed', transcription_failure_reason=NULL WHERE id=?")

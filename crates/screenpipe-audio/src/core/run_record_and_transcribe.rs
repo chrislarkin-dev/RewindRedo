@@ -486,16 +486,20 @@ async fn flush_audio(
     };
     let send_data = std::mem::replace(collected_audio, overlap_tail);
 
-    match whisper_sender.send_timeout(
-        AudioInput {
-            data: Arc::new(send_data),
-            device: audio_stream.device.clone(),
-            sample_rate: audio_stream.device_config.sample_rate().0,
-            channels: RECORDER_OUTPUT_CHANNELS,
-            capture_timestamp,
-        },
-        Duration::from_secs(30),
-    ) {
+    let input = AudioInput {
+        data: Arc::new(send_data),
+        device: audio_stream.device.clone(),
+        sample_rate: audio_stream.device_config.sample_rate().0,
+        channels: RECORDER_OUTPUT_CHANNELS,
+        capture_timestamp,
+    };
+    let result = if super::device::managed_session() {
+        // Never park a Tokio worker behind a stalled transcription consumer.
+        enqueue_managed(whisper_sender, input, Duration::from_secs(5)).await
+    } else {
+        whisper_sender.send_timeout(input, Duration::from_secs(30))
+    };
+    match result {
         Ok(_) => {
             debug!("sent audio segment to audio model");
             metrics.record_chunk_sent();
@@ -506,6 +510,10 @@ async fn flush_audio(
                 return Err(anyhow!("Whisper channel disconnected"));
             } else if e.is_timeout() {
                 metrics.record_channel_full();
+                if super::device::managed_session() {
+                    super::session_guard::trip(super::session_guard::Fault::Overloaded);
+                    return Err(anyhow!("Audio processing queue stalled"));
+                }
                 warn!(
                     "whisper channel still full after 30s, dropping audio segment for {}",
                     device_name
@@ -754,5 +762,47 @@ mod tests {
             .expect("pipeline shutdown timeout")
             .expect("pipeline task");
         pipeline_result.expect("pipeline result");
+    }
+}
+
+async fn enqueue_managed<T>(
+    sender: &crossbeam::channel::Sender<T>,
+    mut item: T,
+    limit: Duration,
+) -> std::result::Result<(), crossbeam::channel::SendTimeoutError<T>> {
+    use crossbeam::channel::{SendTimeoutError, TrySendError};
+    let deadline = tokio::time::Instant::now() + limit;
+    loop {
+        match sender.try_send(item) {
+            Ok(()) => return Ok(()),
+            Err(TrySendError::Disconnected(item)) => return Err(SendTimeoutError::Disconnected(item)),
+            Err(TrySendError::Full(value)) => item = value,
+        }
+        let now = tokio::time::Instant::now();
+        if now >= deadline {
+            return Err(SendTimeoutError::Timeout(item));
+        }
+        tokio::time::sleep_until(deadline.min(now + Duration::from_millis(50))).await;
+    }
+}
+
+#[cfg(test)]
+mod overload_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn full_queue_yields_and_recovers_or_times_out() {
+        let (tx, rx) = crossbeam::channel::bounded(1);
+        tx.send(1).unwrap();
+        let (result, first) = tokio::join!(
+            enqueue_managed(&tx, 2, Duration::from_secs(1)),
+            async { tokio::task::yield_now().await; rx.try_recv().unwrap() }
+        );
+        assert_eq!(first, 1);
+        result.unwrap();
+        assert!(enqueue_managed(&tx, 3, Duration::from_millis(5)).await.unwrap_err().is_timeout());
+        assert_eq!(rx.try_recv().unwrap(), 2);
+        drop(rx);
+        assert!(enqueue_managed(&tx, 4, Duration::ZERO).await.unwrap_err().is_disconnected());
     }
 }

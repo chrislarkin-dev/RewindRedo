@@ -13,10 +13,14 @@ try{
  const active=()=>page.locator('.monitor.on').count();
  assert.equal(await active(),1);
  await page.locator('#mail').check();assert.equal(await active(),0);
- await page.locator('[data-mode=all]').click();assert.equal(await active(),2);
+ await page.locator('[data-mode=selected]').click();assert.equal(await active(),0);
+ await page.locator('[data-mode=all]').click();assert.equal(await active(),0);
+ await page.locator('#isolated').uncheck();assert.equal(await active(),2);
  await page.locator('#outside').check();assert.equal(await active(),0);
  await page.locator('#outside').uncheck();await page.locator('#mail').uncheck();
  await page.locator('[data-mode=selected]').click();assert.equal(await active(),1);
+ await page.locator('#isolated').check();assert.equal(await active(),1);
+ assert.equal(await page.locator('.monitor.on output').innerText(),'Keynote window only');
  for(const width of [960,760,390]){
    await page.setViewportSize({width,height:790});
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));

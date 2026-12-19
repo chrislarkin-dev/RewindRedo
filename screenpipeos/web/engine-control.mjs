@@ -64,6 +64,38 @@ export async function acquireControl(dataDir) {
 export function ownsCommand(command, binary, dataDir, port) {
   return command.trim().startsWith(`${binary} record --data-dir ${dataDir} --port ${port} `);
 }
+// Never return raw journal text. Only inspect private, bounded journal files.
+const safetyReasons = new Map([
+  ['WindowFailed','Repeated window capture errors'],
+  ['MemoryPressure','Sustained memory pressure'],
+  ['RuntimeStalled','Engine heartbeat stalled'],
+  ['MonitorFailed','Health monitor stopped'],
+  ['AudioOverloaded','Audio processing overloaded'],
+  ['AudioStalled','Audio stopped responding'],
+  ['AudioFailed','Audio source failed'],
+  ['RetryLimit','Too many audio restarts'],
+  ['TeardownTimeout','Audio shutdown timed out'],
+  ['ShutdownTimeout','Engine shutdown timed out'],
+]);
+async function lastSafetyStop(dataDir) {
+  for (const name of ['rewind-health.log','rewind-health.previous.log']) {
+    let file;
+    try {
+      file=await open(resolve(dataDir,name),constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK);
+      const info=await file.stat();
+      if(!info.isFile() || info.nlink!==1 || info.uid!==process.getuid() || (info.mode&0o077) || info.size>65536) return;
+      const bytes=Buffer.alloc(info.size);
+      const read=await file.read(bytes,0,bytes.length,0);
+      if(read.bytesRead!==bytes.length) return;
+      for(const line of bytes.toString('utf8').split('\n').reverse()){
+        const event=/^\d{13} [A-F0-9]{8}\.\d{3,} ([A-Za-z]+)$/.exec(line)?.[1];
+        if(event==='CaptureStart'||event==='BrowseStart') return;
+        if(safetyReasons.has(event)) return safetyReasons.get(event)+'. Recording stopped. Review Health before a manual restart.';
+      }
+    } catch { return; }
+    finally { await file?.close(); }
+  }
+}
 export function createEngineControl({repo, dataDir, port, enabled=true, capture=true}) {
   const binary=resolve(repo,'target/debug/screenpipe');
   const pidFile=resolve(dataDir,'engine.pid');
@@ -85,7 +117,8 @@ export function createEngineControl({repo, dataDir, port, enabled=true, capture=
     const done=value=>{socket.destroy();resolveBusy(value);};
     socket.once('connect',()=>done(true));socket.once('error',()=>done(false));socket.setTimeout(1000,()=>done(true));
   });}
-  async function status(){const current=await inspect();return {...current,enabled,data_dir:dataDir,port};}
+  async function status(){const current=await inspect();const safetyStop=current.running?undefined:await lastSafetyStop(dataDir);
+    return {...current,enabled,data_dir:dataDir,port,...(safetyStop?{safetyStop}:{})};}
   async function action(action){
     if(!enabled)throw new Error('Process controls are disabled for this engine URL.');
     if(!['start','browse','stop'].includes(action))throw new Error('Unsupported engine action.');
@@ -116,19 +149,18 @@ export function createEngineControl({repo, dataDir, port, enabled=true, capture=
         }
         await access(resolve(repo,'target/debug/libRewindRules.dylib'));
       }
-      await mkdir(resolve(dataDir,'logs'),{recursive:true,mode:0o700});
-      const log=await open(resolve(dataDir,'logs/engine-launch.log'),'a',0o600);
+      // Child libraries can print decoded speech to stderr. The engine writes only typed lifecycle events.
       let child;
-      try{
+      {
         checkVolume(dataDir);
         child=spawn(binary,['record','--data-dir',dataDir,'--port',String(port),'--disable-telemetry','--audio-transcription-engine','whisper-tiny','--transcription-mode','realtime','--disable-keyboard-capture','--disable-clipboard-capture',...(browse?['--browse-only']:[])],{
-          detached:true,stdio:['ignore',log.fd,log.fd],env:{...process.env,REWINDREDO_REQUIRE_RULES:'1',SCREENPIPE_DATA_DIR:dataDir,RUST_LOG:'error',SCREENPIPE_LOG:'error',SCREENPIPE_NO_REMINDERS:'1',SCREENPIPE_NO_UPDATE_CHECK:'1'}
+          detached:true,stdio:'ignore',env:{...process.env,REWINDREDO_REQUIRE_RULES:'1',SCREENPIPE_DATA_DIR:dataDir,RUST_LOG:'error',SCREENPIPE_LOG:'error',SCREENPIPE_NO_REMINDERS:'1',SCREENPIPE_NO_UPDATE_CHECK:'1'}
         });
         await new Promise((ok,bad)=>{child.once('spawn',ok);child.once('error',bad);});
         await writeFile(pidFile,String(child.pid)+'\n',{mode:0o600});child.unref();
-      }finally{await log.close();}
+      }
       await sleep(500);
-      if(!(await inspect()).running)throw new Error('Engine exited during startup. Check its local log and capture drive.');
+      if(!(await inspect()).running)throw new Error('Engine exited during startup. Check rewind-health.log in the history folder and verify the drive.');
       return status();
     }finally{await release();}
   }

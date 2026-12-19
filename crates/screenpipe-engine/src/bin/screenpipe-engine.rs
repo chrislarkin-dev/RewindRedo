@@ -58,6 +58,7 @@ use std::{
 use tokio::{runtime::Handle, signal, sync::broadcast};
 use tracing::{debug, error, info, warn};
 use tracing_appender::non_blocking::WorkerGuard;
+use screenpipe_engine::rewind_diagnostics::{self as diagnostics, Event as HealthEvent};
 use tracing_subscriber::util::SubscriberInitExt;
 use tracing_subscriber::{fmt, EnvFilter};
 use tracing_subscriber::{prelude::__tracing_subscriber_SubscriberExt, Layer};
@@ -450,7 +451,24 @@ async fn main() -> anyhow::Result<()> {
         Command::Record(args) => args,
     };
 
+    let local_edition = screenpipe_engine::routes::history::local_edition();
+    if local_edition {
+        // Keep the auth subcommand's pipe intact. Only the long-running server
+        // silences native libraries and raw output, including direct CLI starts.
+        #[cfg(unix)]
+        {
+            use std::os::fd::AsRawFd;
+            let null = std::fs::OpenOptions::new().write(true).open("/dev/null")?;
+            for fd in [libc::STDERR_FILENO, libc::STDOUT_FILENO] {
+                anyhow::ensure!(unsafe { libc::dup2(null.as_raw_fd(),fd) } >= 0);
+            }
+        }
+        screenpipe_audio::silence_local_decoder();
+    }
     let local_data_dir = get_base_dir(&record_args.data_dir)?;
+    if local_edition {
+        diagnostics::start(&local_data_dir, record_args.browse_only)?;
+    }
     let saved_retention = local_data_dir.join("screenpipeos-retention.json");
     if saved_retention.exists() {
         let saved: screenpipe_engine::retention::RetentionConfig =
@@ -486,9 +504,9 @@ async fn main() -> anyhow::Result<()> {
         "Recording refused. This build excludes the requested AI text redaction worker."
     );
 
-    let local_edition = screenpipe_engine::routes::history::local_edition();
     if local_edition {
         anyhow::ensure!(config.api_auth && !record_args.enable_sync, "Local history requires authentication and sync off");
+        config.analytics_enabled = false;
         config.enable_workflow_events = false;
         config.audio_transcription_engine = screenpipe_audio::core::engine::AudioTranscriptionEngine::WhisperTiny;
     }
@@ -505,9 +523,19 @@ async fn main() -> anyhow::Result<()> {
     }
     #[cfg(target_os = "macos")]
     if !record_args.browse_only {
-        if let Some((mic, playback, turbo)) = screenpipe_engine::rewind_rules::load(&local_data_dir)? {
-            screenpipe_audio::core::device::limit_session_sources(mic, playback)?;
+        if let Some((mic, playback, turbo, training)) = screenpipe_engine::rewind_rules::load(&local_data_dir).inspect_err(|_| diagnostics::record(HealthEvent::RulesRejected))? {
+            if screenpipe_engine::rewind_rules::tracks() {
+                screenpipe_audio::core::device::limit_to_app_tracks()?;
+                config.disable_meeting_detector = true;
+            } else {
+                screenpipe_audio::core::device::limit_session_sources(mic, playback)?;
+            }
             config.disable_audio = !mic && !playback;
+            // Do not enable an experimental tap through old global preferences.
+            if local_edition && playback && config.experimental_coreaudio_system_audio {
+                diagnostics::record(HealthEvent::RulesRejected);
+                anyhow::bail!("Experimental audio tap on hold pending hardware verification");
+            }
             config.audio_devices.clear();
             config.use_system_default_audio = true;
             use screenpipe_audio::core::engine::AudioTranscriptionEngine;
@@ -516,7 +544,11 @@ async fn main() -> anyhow::Result<()> {
             } else {
                 AudioTranscriptionEngine::WhisperTiny
             };
-            config.disable_vision = record_args.disable_vision;
+            config.disable_vision = training || record_args.disable_vision;
+            if training {
+                config.disable_meeting_detector = true;
+                config.disable_snapshot_compaction = true;
+            }
             config.use_all_monitors = true; // the native UUID policy gates every display
             config.monitor_ids.clear();
             config.schedule_enabled = false; // the session policy handles local time
@@ -544,11 +576,13 @@ async fn main() -> anyhow::Result<()> {
     screenpipe_connect::mdns::set_enabled(record_args.enable_mdns);
 
     // Store the guard in a variable that lives for the entire main function
-    let _log_guard = Some(setup_logging(
-        &local_data_dir,
-        record_args.debug,
-        !config.analytics_enabled,
-    )?);
+    // The general subscriber forwards free-form fields to both files and
+    // unified logging. Managed sessions use the typed journal exclusively.
+    let _log_guard = if local_edition {
+        None
+    } else {
+        Some(setup_logging(&local_data_dir, record_args.debug, !config.analytics_enabled)?)
+    };
 
     // Non-blocking update check — runs in background, prints banner if outdated
     tokio::spawn(async {
@@ -725,7 +759,7 @@ async fn main() -> anyhow::Result<()> {
     // regardless of telemetry, so analytics-disabled customers still get a
     // local crash record. Mirrors the desktop app's hook in
     // apps/screenpipe-app-tauri/src-tauri/src/main.rs.
-    {
+    if !local_edition {
         // Write to the resolved data dir (honors --data-dir) so the crash log
         // sits next to screenpipe.log, and an embedder running with its own
         // --data-dir doesn't collide with the desktop app's
@@ -972,14 +1006,14 @@ async fn main() -> anyhow::Result<()> {
         list_monitors().await
     };
 
-    let audio_devices = if config.disable_audio {
+    let audio_devices = if config.disable_audio || screenpipe_engine::rewind_rules::tracks() {
         Vec::new()
     } else {
         resolve_audio_devices_for_capture(&config.audio_devices, config.use_system_default_audio)
             .await
     };
 
-    if !config.disable_audio && audio_devices.is_empty() {
+    if !config.disable_audio && !screenpipe_engine::rewind_rules::tracks() && audio_devices.is_empty() {
         warn!("no audio devices available.");
     }
 
@@ -1004,7 +1038,8 @@ async fn main() -> anyhow::Result<()> {
         .map_err(|e| {
             eprintln!("failed to initialize database: {:?}", e);
             e
-        })?,
+        })?
+        .with_audio_history(local_edition),
     );
 
     // Start sleep/wake monitor for telemetry (macOS only)
@@ -1259,6 +1294,9 @@ async fn main() -> anyhow::Result<()> {
     }
 
     // Create VisionManager for event-driven capture on all monitors
+    let mut overload = (local_edition && !record_args.browse_only)
+        .then(screenpipe_engine::rewind_overload::Monitor::start)
+        .transpose()?;
     let (handle, capture_trigger_tx, linker_tx) = if !config.disable_vision {
         let vision_config =
             config.to_vision_manager_config(output_path_clone.to_string(), vision_metrics.clone());
@@ -1845,13 +1883,54 @@ async fn main() -> anyhow::Result<()> {
             .italic()
     );
 
-    // start recording after all this text
-    if !config.disable_audio {
+    // Isolated audio is delivered by a single coordinator. It never starts
+    // an ordinary input/output device or a Core Audio process tap.
+    let (track_stop, mut stop_tracks) = tokio::sync::oneshot::channel::<()>();
+    let mut track_task = None;
+    let mut audio_start = None;
+    if screenpipe_engine::rewind_rules::tracks() {
+        let manager = audio_manager.clone();
+        track_task = Some(tokio::spawn(async move {
+            use screenpipe_audio::core::session_guard::{trip, Fault};
+            use screenpipe_engine::rewind_rules::poll_tracks;
+            diagnostics::record(HealthEvent::AudioStarting);
+            if !matches!(tokio::time::timeout(Duration::from_secs(20), manager.start()).await, Ok(Ok(()))) {
+                trip(Fault::StartupFailed);
+                return;
+            }
+            diagnostics::record(HealthEvent::AudioReady);
+            loop {
+                let stopping = tokio::select! {
+                    _ = &mut stop_tracks => true,
+                    _ = tokio::time::sleep(Duration::from_millis(750)) => false,
+                };
+                if poll_tracks(&manager, stopping).await.is_err() {
+                    trip(Fault::SourceChanged);
+                    // A queue/decode failure can happen after Swift delivered
+                    // packets. Release active streams without flushing to the
+                    // failed consumer, even if the coordinator is exiting.
+                    if !stopping {
+                        let _ = screenpipe_engine::rewind_rules::discard_tracks().await;
+                    }
+                    break;
+                }
+                if stopping { break; }
+            }
+        }));
+    } else if !config.disable_audio {
         let audio_manager_clone = audio_manager.clone();
         let drm_pause = config.pause_on_drm_content;
-        tokio::spawn(async move {
+        audio_start = Some(tokio::spawn(async move {
             tokio::time::sleep(Duration::from_secs(10)).await;
-            audio_manager_clone.start().await.unwrap();
+            if screenpipe_audio::core::session_guard::fault().is_some() { return; }
+            diagnostics::record(HealthEvent::AudioStarting);
+            if audio_manager_clone.start().await.is_err() {
+                screenpipe_audio::core::session_guard::trip(screenpipe_audio::core::session_guard::Fault::StartupFailed);
+                diagnostics::record(HealthEvent::AudioFailed);
+                error!("Audio manager startup failed");
+                return;
+            }
+            diagnostics::record(HealthEvent::AudioReady);
             // If DRM content was already focused at launch, the DRM callback
             // fired before audio was ready. Stop the output device now so we
             // don't hold an SCK session while DRM is active.
@@ -1860,7 +1939,7 @@ async fn main() -> anyhow::Result<()> {
                     tracing::warn!("failed to stop SCK audio after late DRM detection: {:?}", e);
                 }
             }
-        });
+        }));
     }
 
     // Start UI event recording (database recording of accessibility events)
@@ -1914,6 +1993,7 @@ async fn main() -> anyhow::Result<()> {
 
     // Keep request serving independent of capture and shutdown work. A failed
     // recorder must not make retained history unreachable.
+    diagnostics::record(HealthEvent::ServerStarting);
     let mut server_task = tokio::spawn(server.start());
     tokio::spawn(async move {
         if let Err(error) = handle.await {
@@ -2216,25 +2296,64 @@ async fn main() -> anyhow::Result<()> {
         });
     }
 
+    use screenpipe_audio::core::session_guard::{self, Fault};
+    let audio_fault = async {
+        loop {
+            // The external sampler reports its own reason and shutdown signal.
+            if let Some(fault) = session_guard::fault() {
+                if fault != Fault::SystemOverload { break fault; }
+            }
+            tokio::time::sleep(Duration::from_secs(1)).await;
+        }
+    };
     let ctrl_c_future = signal::ctrl_c();
     pin_mut!(ctrl_c_future);
 
     tokio::select! {
+        _ = async { if let Some(monitor) = &mut overload { monitor.wait().await; } }, if overload.is_some() => {}
+        fault = audio_fault, if local_edition && !config.disable_audio => {
+            diagnostics::record(match fault {
+                Fault::Stalled => HealthEvent::AudioStalled,
+                Fault::Overloaded => HealthEvent::AudioOverloaded,
+                Fault::SystemOverload => HealthEvent::MonitorFailed,
+                Fault::TeardownTimeout => HealthEvent::TeardownTimeout,
+                Fault::RetryLimit => HealthEvent::RetryLimit,
+                Fault::SourceChanged | Fault::StartupFailed => HealthEvent::AudioFailed,
+            });
+        }
         result = &mut server_task => {
+            diagnostics::record(HealthEvent::ServerExited);
             if !matches!(result, Ok(Ok(()))) { error!("local API server stopped unexpectedly"); }
         }
         _ = ctrl_c_future => {
+            diagnostics::record(HealthEvent::StopRequested);
             eprintln!("ScreenpipeOS stopping capture and local API.");
         }
     }
     // Close the listener immediately, even if a native recorder takes time to
     // stop. Never leave a bound-but-unpolled server future behind.
+    drop(overload);
+    if let Some(start) = audio_start {
+        start.abort();
+    }
     server_task.abort();
     if let Some(ref handle) = ui_recorder_handle {
         handle.stop();
     }
     let _ = shutdown_tx.send(());
-    let _ = tokio::time::timeout(std::time::Duration::from_secs(5), audio_manager.shutdown()).await;
+    let _ = track_stop.send(());
+    if let Some(mut task) = track_task {
+        if tokio::time::timeout(Duration::from_secs(7), &mut task).await.is_err() {
+            task.abort();
+            diagnostics::record(HealthEvent::ShutdownTimeout);
+        }
+    }
+    if !matches!(tokio::time::timeout(Duration::from_secs(5), audio_manager.shutdown()).await, Ok(Ok(()))) {
+        diagnostics::record(HealthEvent::ShutdownTimeout);
+    }
+    if session_guard::fault() == Some(Fault::TeardownTimeout) {
+        diagnostics::record(HealthEvent::TeardownTimeout);
+    }
     if let Some(ref handle) = sync_service_handle {
         let _ = handle.stop().await;
     }
@@ -2246,6 +2365,7 @@ async fn main() -> anyhow::Result<()> {
         drop(audio_manager);
     });
 
+    diagnostics::record(HealthEvent::Stopped);
     info!("shutdown complete");
 
     Ok(())

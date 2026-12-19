@@ -194,6 +194,8 @@ impl Drop for ImmediateTx {
 }
 
 pub struct DatabaseManager {
+    // Local history needs independent evidence for every captured source.
+    preserve_audio_chunks: bool,
     /// Read-only pool. Used for all SELECT queries.
     /// Separated from writes so read bursts (search, timeline, API) can never
     /// starve the write pipeline. Size depends on DbConfig tier.
@@ -268,6 +270,17 @@ async fn flush_level0_bulk(
 }
 
 impl DatabaseManager {
+    /// Keep each recording independently searchable. The unique index on
+    /// (audio_chunk_id, transcription) still makes exact retries idempotent.
+    pub fn with_audio_history(mut self, enabled: bool) -> Self {
+        self.preserve_audio_chunks = enabled;
+        self
+    }
+
+    pub fn preserves_audio_chunks(&self) -> bool {
+        self.preserve_audio_chunks
+    }
+
     pub async fn new(database_path: &str, config: DbConfig) -> Result<Self, sqlx::Error> {
         debug!(
             "Initializing DatabaseManager with database path: {} (mmap={}MB, cache={}KB, read_pool={})",
@@ -359,6 +372,7 @@ impl DatabaseManager {
             Arc::from(database_path),
         );
         let db_manager = DatabaseManager {
+            preserve_audio_chunks: false,
             pool: read_pool,
             write_pool,
             write_semaphore,
@@ -1480,6 +1494,9 @@ impl DatabaseManager {
         transcription: &str,
         time_window_secs: i64,
     ) -> Result<bool, sqlx::Error> {
+        if self.preserve_audio_chunks {
+            return Ok(false);
+        }
         // Fetch recent transcriptions from ALL devices
         let recent: Vec<(String,)> = sqlx::query_as(
             "SELECT transcription FROM audio_transcriptions

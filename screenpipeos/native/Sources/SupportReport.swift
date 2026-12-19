@@ -20,9 +20,9 @@ struct SupportReport {
         var rows: [String] = []
         if !driveAvailable { rows.append("Reconnect the history drive before starting.") }
         if plan.invalid != nil { rows.append("Review display and schedule settings.") }
-        if !screenAllowed { rows.append("To capture screens, allow this app in Privacy & Security → Screen & System Audio Recording.") }
+        if plan.source != .training && !screenAllowed { rows.append("To capture screens, allow this app in Privacy & Security → Screen & System Audio Recording.") }
         if plan.microphone && !micAllowed { rows.append("To record the microphone, check Privacy & Security → Microphone.") }
-        if plan.guarded { rows.append("App rules or scheduled hours keep audio off.") }
+        if plan.guarded && !plan.tracks { rows.append("Audio is off for these capture rules.") }
         if let diagnostic = status?.health.audio_pipeline?.diagnostic,
            process?.mode == "record", plan.sound { rows.append(diagnostic) }
         if process?.running == true && status == nil { rows.append("The engine is starting or unavailable. Refresh status.") }
@@ -57,7 +57,7 @@ struct SupportReport {
             "Timeouts · " + count(pipeline?.stream_timeouts),
             "Processing errors · " + count(pipeline?.process_errors),
             "Transcription errors · " + count(pipeline?.transcription_errors),
-            "Indexed segments · " + count(pipeline?.db_inserted)
+            "Transcript writes · " + count(pipeline?.db_inserted)
         ].joined(separator:"\n")
     }
 }

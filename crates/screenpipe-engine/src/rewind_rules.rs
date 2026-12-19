@@ -11,11 +11,26 @@ struct Plan {
     data: Vec<u8>,
     decide: Decide,
     restricted: bool,
+    sample: Option<Sample>,
+    apps: std::collections::HashSet<String>,
+}
+fn app_audio_permitted(flags: i32) -> bool {
+    flags & 32 == 0
+}
+
+#[test]
+fn app_audio_on_hold_even_for_saved_plans() {
+    for flags in 16..=31 {
+        assert!(app_audio_permitted(flags));
+    }
+    for flags in [52, 53, 54, 55, 60, 61, 62, 63] {
+        assert!(!app_audio_permitted(flags));
+    }
 }
 static PLAN: OnceLock<Plan> = OnceLock::new();
 
 #[cfg(target_os = "macos")]
-pub fn load(dir: &std::path::Path) -> anyhow::Result<Option<(bool, bool, bool)>> {
+pub fn load(dir: &std::path::Path) -> anyhow::Result<Option<(bool, bool, bool, bool)>> {
     use std::os::unix::ffi::OsStrExt;
     let file = dir.join("rewindredo-rules.json");
     if !file.try_exists()? && std::env::var_os("REWINDREDO_REQUIRE_RULES").is_none() {
@@ -27,22 +42,69 @@ pub fn load(dir: &std::path::Path) -> anyhow::Result<Option<(bool, bool, bool)>>
     let path = std::ffi::CString::new(path.as_os_str().as_bytes())?;
     // The library is signed alongside this executable and kept open for the
     // process lifetime. rr_decide takes a borrowed, immutable byte buffer.
-    let decide = unsafe {
+    let (handle, decide) = unsafe {
         let handle = libc::dlopen(path.as_ptr(), libc::RTLD_NOW | libc::RTLD_LOCAL);
         anyhow::ensure!(!handle.is_null(), "RewindRedo capture rules unavailable");
         let sym = libc::dlsym(handle, c"rr_decide".as_ptr());
         anyhow::ensure!(!sym.is_null(), "Invalid capture rules library");
-        std::mem::transmute::<*mut libc::c_void, Decide>(sym)
+        (
+            handle,
+            std::mem::transmute::<*mut libc::c_void, Decide>(sym),
+        )
     };
     let flags = unsafe { decide(data.as_ptr(), data.len(), 0, 0) };
-    anyhow::ensure!((16..=31).contains(&flags), "Invalid RewindRedo capture rules");
+    anyhow::ensure!(
+        (16..=31).contains(&flags)
+            || matches!(flags, 52 | 53 | 54 | 55 | 60 | 61 | 62 | 63 | 82 | 86 | 94),
+        "Invalid RewindRedo capture rules"
+    );
+    let scoped = flags & 32 != 0;
+    // Release hold. Reject these rules before enumerating processes or
+    // opening any hardware, even when the web client initiates startup.
+    anyhow::ensure!(
+        app_audio_permitted(flags),
+        "App audio unavailable pending hardware verification"
+    );
+    if scoped {
+        let rules: serde_json::Value = serde_json::from_slice(&data)?;
+        let bundle = rules["audioBundleID"]
+            .as_str()
+            .ok_or_else(|| anyhow::anyhow!("Choose an app for audio"))?;
+        screenpipe_audio::core::process_tap::select_app(bundle)?;
+    }
+    let mut apps = std::collections::HashSet::new();
+    let sample = if flags & 64 != 0 {
+        if flags & 4 != 0 {
+            let rules: serde_json::Value = serde_json::from_slice(&data)?;
+            let ids = rules["windowApps"]
+                .as_object()
+                .ok_or_else(|| anyhow::anyhow!("Missing apps"))?;
+            anyhow::ensure!(
+                (1..=4).contains(&ids.len()),
+                "Choose up to four apps for audio"
+            );
+            apps.extend(ids.keys().cloned());
+        }
+        let symbol = unsafe { libc::dlsym(handle, c"rr_sample".as_ptr()) };
+        anyhow::ensure!(!symbol.is_null(), "Window capture unavailable");
+        Some(unsafe { std::mem::transmute::<*mut libc::c_void, Sample>(symbol) })
+    } else {
+        None
+    };
     let plan = Plan {
+        sample,
+        apps,
         data,
         decide,
         restricted: flags & 2 != 0,
     };
     anyhow::ensure!(PLAN.set(plan).is_ok(), "Rules already loaded");
-    Ok(Some((flags & 1 != 0, flags & 4 != 0, flags & 8 != 0)))
+    Ok(Some((
+        flags & 1 != 0,
+        flags & 4 != 0,
+        flags & 8 != 0,
+        scoped && flags & 1 == 0,
+    )))
 }
 
 pub fn managed() -> bool {
@@ -65,4 +127,195 @@ pub fn selected(id: u32) -> bool {
 }
 pub fn allowed(id: u32) -> bool {
     check(id, 2)
+}
+
+type Sink = unsafe extern "C" fn(
+    *mut std::ffi::c_void,
+    *const std::ffi::c_char,
+    u32,
+    usize,
+    usize,
+    *const u8,
+    usize,
+);
+type Sample =
+    unsafe extern "C" fn(*const u8, usize, u32, u32, i32, *mut std::ffi::c_void, Sink) -> i32;
+
+pub fn isolated() -> bool {
+    PLAN.get().is_some_and(|p| p.sample.is_some())
+}
+
+static ACTIVE_TRACKS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+pub fn active_tracks() -> usize {
+    ACTIVE_TRACKS.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+pub fn tracks() -> bool {
+    PLAN.get().is_some_and(|p| !p.apps.is_empty())
+}
+
+struct Packet {
+    name: String,
+    id: u32,
+    width: usize,
+    height: usize,
+    bytes: Vec<u8>,
+}
+
+unsafe extern "C" fn receive(
+    ctx: *mut std::ffi::c_void,
+    name: *const std::ffi::c_char,
+    id: u32,
+    width: usize,
+    height: usize,
+    bytes: *const u8,
+    count: usize,
+) {
+    if ctx.is_null() || name.is_null() || bytes.is_null() || count > 1920 * 1920 * 4 {
+        return;
+    }
+    // Swift calls this synchronously on the original worker after the async
+    // result arrives. No borrowed pointers or context survive rr_sample.
+    let packets = unsafe { &mut *ctx.cast::<Vec<Packet>>() };
+    if packets.len() >= 4 {
+        return;
+    }
+    let Ok(name) = unsafe { std::ffi::CStr::from_ptr(name) }.to_str() else {
+        return;
+    };
+    packets.push(Packet {
+        name: name.to_owned(),
+        id,
+        width,
+        height,
+        bytes: unsafe { std::slice::from_raw_parts(bytes, count) }.to_vec(),
+    });
+}
+
+async fn sample(display: u32, cursor: u32, action: i32) -> anyhow::Result<Vec<Packet>> {
+    let plan = PLAN.get().ok_or_else(|| anyhow::anyhow!("No session"))?;
+    let read = plan
+        .sample
+        .ok_or_else(|| anyhow::anyhow!("No isolated source"))?;
+    tokio::task::spawn_blocking(move || {
+        let mut packets = Vec::<Packet>::new();
+        let ctx = std::ptr::from_mut(&mut packets).cast();
+        let result = unsafe {
+            read(
+                plan.data.as_ptr(),
+                plan.data.len(),
+                display,
+                cursor,
+                action,
+                ctx,
+                receive,
+            )
+        };
+        if action != 0 {
+            ACTIVE_TRACKS.store(result.max(0) as usize, std::sync::atomic::Ordering::Relaxed);
+        }
+        anyhow::ensure!(result >= 0, "Window source unavailable");
+        Ok(packets)
+    })
+    .await?
+}
+
+pub async fn window(
+    display: u32,
+    cursor: u32,
+) -> anyhow::Result<Option<(String, u32, image::DynamicImage)>> {
+    let Some(p) = sample(display, cursor, 0).await?.pop() else {
+        return Ok(None);
+    };
+    anyhow::ensure!(
+        p.id != 0
+            && (1..=1920).contains(&p.width)
+            && (1..=1920).contains(&p.height)
+            && p.bytes.len() == p.width * p.height * 4,
+        "Invalid window image"
+    );
+    let image = image::RgbaImage::from_raw(p.width as u32, p.height as u32, p.bytes)
+        .ok_or_else(|| anyhow::anyhow!("Invalid pixels"))?;
+    Ok(Some((p.name, p.id, image::DynamicImage::ImageRgba8(image))))
+}
+
+fn decode_track(
+    p: Packet,
+    apps: &std::collections::HashSet<String>,
+) -> anyhow::Result<(String, Vec<f32>)> {
+    anyhow::ensure!(
+        apps.contains(&p.name)
+            && p.id == 0
+            && p.width == 0
+            && p.height == 0
+            && (64000..=1280000).contains(&p.bytes.len())
+            && p.bytes.len() % 4 == 0,
+        "Invalid track"
+    );
+    let samples: Vec<_> = p
+        .bytes
+        .chunks_exact(4)
+        .map(|b| f32::from_ne_bytes([b[0], b[1], b[2], b[3]]))
+        .collect();
+    anyhow::ensure!(samples.iter().all(|s| s.is_finite()), "Invalid audio");
+    Ok((p.name, samples))
+}
+
+pub async fn discard_tracks() -> anyhow::Result<()> {
+    sample(0, 0, 2).await.map(|_| ())
+}
+
+pub async fn poll_tracks(
+    manager: &screenpipe_audio::audio_manager::AudioManager,
+    stopping: bool,
+) -> anyhow::Result<()> {
+    let plan = PLAN
+        .get()
+        .filter(|p| !p.apps.is_empty())
+        .ok_or_else(|| anyhow::anyhow!("Tracks off"))?;
+    let paused = || {
+        crate::sleep_monitor::screen_is_locked()
+            || crate::drm_detector::drm_content_paused()
+            || crate::schedule_monitor::schedule_paused()
+    };
+    let action = if paused() {
+        2
+    } else if stopping {
+        3
+    } else {
+        1
+    };
+    let packets = sample(0, 0, action).await?;
+    if paused() {
+        return Ok(());
+    }
+    for packet in packets {
+        let (bundle, samples) = decode_track(packet, &plan.apps)?;
+        let timestamp = chrono::Utc::now().timestamp_millis() - (samples.len() / 16) as i64;
+        manager.submit_app_track(&bundle, samples, (timestamp / 1000) as u64)?;
+    }
+    Ok(())
+}
+
+#[test]
+fn isolated_packets_require_an_exact_selected_app() {
+    let apps = ["com.example.One".to_owned(), "com.example.Two".to_owned()]
+        .into_iter()
+        .collect();
+    let packet = |name: &str, sample: f32| Packet {
+        name: name.into(),
+        id: 0,
+        width: 0,
+        height: 0,
+        bytes: sample.to_ne_bytes().repeat(16000),
+    };
+    for name in ["com.example.One", "com.example.Two"] {
+        let (source, data) = decode_track(packet(name, 0.25), &apps).unwrap();
+        assert_eq!(source, name);
+        assert_eq!(data, vec![0.25; 16000]);
+    }
+    assert!(decode_track(packet("com.example.One.helper", 0.5), &apps).is_err());
+    assert!(decode_track(packet("System Audio", 0.5), &apps).is_err());
+    assert!(decode_track(packet("com.example.Two", f32::NAN), &apps).is_err());
 }

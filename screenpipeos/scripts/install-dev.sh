@@ -63,6 +63,20 @@ if [[ -e "$DEST" ]]; then
     fi
 fi
 verify_id "$APP" "$ID"
+# Team alone does not identify a development certificate. Require both
+# signatures to satisfy the other build's designated requirement.
+verify_continuity() {
+    local requirement
+    requirement=$(codesign -d -r- "$1" 2>&1 | sed -n 's/^designated => //p')
+    [[ -n "$requirement" ]] && codesign --verify --strict -R="$requirement" "$2"
+}
+if [[ -e "$DEST" && "$previous_team" != "not set" ]]; then
+    if ! verify_continuity "$DEST" "$APP" || ! verify_continuity "$APP" "$DEST"; then
+        echo "Dev signing requirements changed. Keep the same Apple signing identity." >&2
+        exit 1
+    fi
+    echo "Existing and staged Dev signatures meet both designated requirements."
+fi
 if [[ "${1:-}" == "--check-only" ]]; then
     rm -rf "$STAGE"
     echo "Verified Dev bundle. No changes to installed applications."

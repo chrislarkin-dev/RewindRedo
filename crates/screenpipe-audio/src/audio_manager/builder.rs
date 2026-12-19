@@ -305,6 +305,11 @@ impl AudioManagerBuilder {
         self.validate_options()?;
         let options = &mut self.options;
 
+        if crate::core::device::app_tracks() {
+            options.enabled_devices.clear();
+            options.use_system_default_audio = false;
+            return Ok(options.clone());
+        }
         if !options.is_disabled && options.enabled_devices.is_empty() {
             // Gracefully collect available devices — don't crash if input or output is missing
             // (e.g., Mac Mini with no microphone, headless server with no audio hardware)

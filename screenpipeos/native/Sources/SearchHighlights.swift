@@ -54,10 +54,57 @@ struct SearchHighlights {
 
 enum HistoryZoom {
     static func scale(_ value: CGFloat) -> CGFloat { min(8, max(1, value)) }
+    static func scroll(from position: CGSize, by delta: CGSize, in size: CGSize, scale: CGFloat) -> CGSize? {
+        guard scale > 1, size.width > 0, size.height > 0 else { return nil }
+        let base = offset(position, in:size, scale:scale)
+        return offset(CGSize(width:base.width + delta.width, height:base.height + delta.height),
+                      in:size, scale:scale)
+    }
+
     static func offset(_ value: CGSize, in size: CGSize, scale: CGFloat) -> CGSize {
         let x = size.width * (scale - 1) / 2
         let y = size.height * (scale - 1) / 2
         return CGSize(width: min(x,max(-x,value.width)), height: min(y,max(-y,value.height)))
+    }
+}
+
+// SwiftUI's outer scroll view normally consumes wheel events first. A local
+// listener only while enlarged keeps pinch, double-click and drag hit testing
+// intact. Do not intercept events in another window, sheet or clipped region.
+private struct ScreenshotScroll: NSViewRepresentable {
+    let move: (CGSize) -> Void
+
+    final class Region: NSView {
+        var token: Any?
+        var move: ((CGSize) -> Void)?
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+        func stop() {
+            if let token { NSEvent.removeMonitor(token) }
+            token = nil
+        }
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            stop()
+            guard window != nil else { return }
+            token = NSEvent.addLocalMonitorForEvents(matching:.scrollWheel) { [weak self] event in
+                guard let self, let window = self.window, event.window === window,
+                      window.attachedSheet == nil, !self.isHiddenOrHasHiddenAncestor,
+                      self.visibleRect.contains(self.convert(event.locationInWindow,from:nil)),
+                      event.modifierFlags.intersection([.control,.command,.option]).isEmpty,
+                      let move = self.move else { return event }
+                // AppKit already applies the user's natural scrolling preference.
+                let unit: CGFloat = event.hasPreciseScrollingDeltas ? 1 : 16
+                move(CGSize(width:event.scrollingDeltaX * unit,height:event.scrollingDeltaY * unit))
+                return nil
+            }
+        }
+    }
+
+    func makeNSView(context: Context) -> Region { Region() }
+    func updateNSView(_ view: Region, context: Context) { view.move = move }
+    static func dismantleNSView(_ view: Region, coordinator: ()) {
+        view.stop()
+        view.move = nil
     }
 }
 
@@ -101,7 +148,17 @@ struct SearchScreenshot: View {
                         pan = HistoryZoom.offset(next, in:area.size, scale:zoom)
                     }, including: zoom > 1 ? .all : .subviews)
                 .onTapGesture(count:2) { setZoom(zoom > 1 ? 1 : 2) }
-                .help("Pinch to zoom, drag to move, double-click to zoom or fit.")
+                .background {
+                    if zoom > 1 {
+                        ScreenshotScroll { delta in
+                            if let next = HistoryZoom.scroll(from:pan, by:delta, in:area.size, scale:zoom) {
+                                pan = next
+                            }
+                        }
+                        .frame(width:area.size.width, height:area.size.height)
+                    }
+                }
+                .help("Pinch to zoom, scroll with two fingers or drag to pan, double-click to zoom or fit.")
             }.aspectRatio(image.size.width / max(1,image.size.height), contentMode:.fit)
             HStack {
                 Button("−") { setZoom(zoom / 1.5) }.disabled(zoom <= 1).accessibilityLabel("Zoom out")

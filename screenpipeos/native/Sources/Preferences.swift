@@ -51,6 +51,7 @@ struct MissingAudio: View {
         let id:Int
         let timestamp:String
         let input:Bool
+        let missing_index:Bool?
     }
     @ObservedObject var model:HistoryModel
     let api:EngineAPI
@@ -74,6 +75,7 @@ struct MissingAudio: View {
             ForEach(clips) { clip in
                 HStack {
                     Text(clip.input ? "Microphone" : "Mac playback")
+                    if clip.missing_index == true { Text("Missing text").foregroundStyle(.orange) }
                     Text(clip.timestamp).font(.caption.monospaced())
                     Spacer()
                     Button("Retry locally") {
@@ -156,17 +158,54 @@ struct CapturePreferences: View {
             }.fixedSize()
         }
     }
+    @State private var runningApps = [String:String]()
+    private func refreshApps() {
+        var available = [String:String]()
+        for app in NSWorkspace.shared.runningApplications where app.activationPolicy == .regular {
+            if let id = app.bundleIdentifier, let label = app.localizedName { available[id] = label }
+        }
+        runningApps = available
+    }
+    private var windowChoices: some View {
+        VStack(alignment:.leading,spacing:8) {
+            if plan.scope == .matching {
+                Text("Older rules now save separate windows for " + plan.apps + ". Choose apps again to limit displays or add audio.")
+                Button("Choose apps again") { plan.restrictApps(true);refreshApps() }
+            } else {
+                HStack {
+                    Menu("Add running app") {
+                        ForEach(runningApps.keys.sorted { runningApps[$0]! < runningApps[$1]! },id:\.self) { id in
+                            Button(runningApps[id] ?? id) {
+                                plan.windowApps = (plan.windowApps ?? [:]).merging([id:runningApps[id] ?? id]) { _,new in new }
+                            }.disabled(plan.windowApps?[id] != nil)
+                        }
+                    }.fixedSize()
+                    Button("Refresh apps",systemImage:"arrow.clockwise") { refreshApps() }
+                }
+                ForEach((plan.windowApps ?? [:]).keys.sorted(),id:\.self) { id in
+                    HStack {
+                        Text(plan.windowApps?[id] ?? id).bold()
+                        Text(id).font(.caption).foregroundStyle(.secondary)
+                        Spacer()
+                        Button("Remove"){ plan.windowApps?.removeValue(forKey:id) }
+                    }
+                }
+                Text(plan.tracks ? "Separate playback tracks · Microphone off" : "Audio off · Choose separate app tracks in Hours & audio.")
+                    .foregroundStyle(.secondary)
+            }
+            Toggle("Only the frontmost matching window on the Mac",isOn:$plan.topOnly)
+        }.onAppear { refreshApps() }
+    }
     private var displays: some View {
         VStack(alignment:.leading,spacing:12) {
-            Picker("Capture",selection:$plan.scope) {
-                Text("All displays").tag(CapturePlan.Scope.all)
-                Text("Selected displays").tag(CapturePlan.Scope.selected)
-                Text("When apps appear").tag(CapturePlan.Scope.matching)
-            }.pickerStyle(.segmented).labelsHidden().disabled(locked)
-            if plan.scope == .matching {
-                appField("Required apps, e.g. Keynote, Pages",$plan.apps).disabled(locked)
-                Toggle("Only match the topmost normal window on the Mac",isOn:$plan.topOnly).disabled(locked)
-            }
+            if plan.source == .training { Text("Training Mode keeps all screens off. Change the audio source in Hours & audio to record displays.").bold() }
+            Picker("Displays",selection:Binding(get:{plan.someDisplays},set:{plan.selectDisplays($0)})) {
+                Text("All displays").tag(false)
+                Text("Selected displays").tag(true)
+            }.pickerStyle(.segmented).labelsHidden().disabled(locked || plan.scope == .matching)
+            Toggle("Only capture windows from selected apps",isOn:Binding(get:{plan.isolated},set:{plan.restrictApps($0)}))
+                .disabled(locked)
+            if plan.isolated { windowChoices.disabled(locked) }
             HStack {
                 Text("DISPLAY PREVIEW").font(.caption.bold()).foregroundStyle(.secondary)
                 Spacer()
@@ -174,7 +213,7 @@ struct CapturePreferences: View {
             }
             ForEach(screens) { screen in
                 HStack {
-                    if plan.scope == .selected {
+                    if plan.someDisplays {
                         Toggle(screen.label,isOn:Binding(get:{plan.displays.contains(screen.id)},set:{ on in
                             if on { plan.displays.insert(screen.id) } else { plan.displays.remove(screen.id) }
                         })).disabled(locked)
@@ -186,7 +225,7 @@ struct CapturePreferences: View {
                     } else { Label("Eligible",systemImage:"checkmark.circle.fill").foregroundStyle(.green) }
                 }.padding(10).background(.quaternary.opacity(0.5),in:RoundedRectangle(cornerRadius:9))
             }
-            if plan.scope == .selected {
+            if plan.someDisplays {
                 ForEach(Array(plan.displays.subtracting(screens.map(\.id))).sorted(),id:\.self) { id in
                     HStack {
                         Text("Disconnected display · \(id.prefix(8)) · Waiting")
@@ -194,7 +233,7 @@ struct CapturePreferences: View {
                     }
                 }
             }
-            Text("Check now reads window owners and positions without saving a screenshot. A covered or straddling window can qualify a display. The entire eligible display is captured, including other apps.").font(.callout).foregroundStyle(.secondary)
+            Text(plan.isolated ? "Windows are saved separately, even when covered. With selected displays or blocks, keep each window entirely on one eligible display. Check now saves no images." : "The entire eligible display is captured, including other apps. Check now reads window positions without saving images.").font(.callout).foregroundStyle(.secondary)
             Divider()
             Text("Skip a display when any of these apps appear").font(.headline)
             appField("Blocked apps, e.g. Passwords, 1Password",$plan.blocked).disabled(locked)
@@ -218,14 +257,24 @@ struct CapturePreferences: View {
             }.disabled(!plan.hours)
             Text("Local time. An end time earlier than the start rolls into the next day. Start recording yourself to arm the schedule.").foregroundStyle(.secondary)
             Divider()
-            Picker("Audio source",selection:Binding(get:{plan.source},set:{plan.audioSource=$0;plan.audio=false})) {
-                ForEach(CapturePlan.AudioSource.allCases,id:\.self) { Text($0.rawValue).tag($0) }
-            }.pickerStyle(.segmented).disabled(plan.guarded)
+            Picker("Audio source",selection:Binding(get:{plan.isolated ? plan.source : (plan.audioSource ?? plan.source)},set:{ choice in
+                plan.audioSource=choice;plan.audio=false
+                if !choice.appScoped { plan.audioBundleID=nil }
+            })) {
+                ForEach(CapturePlan.AudioSource.allCases.filter { plan.isolated ? ($0 == .off || $0 == .tracks) : $0 != .tracks },id:\.self) { choice in
+                    Text(choice.rawValue).tag(choice).disabled((choice.appScoped && !AppAudio.verified) || (choice == .tracks ? (plan.scope == .matching || plan.hours || !CapturePlan.names(plan.blocked).isEmpty) : plan.guarded && choice != .off))
+                }
+            }
+            if plan.isolated {
+                Text("One playback track per selected app with an eligible window. All its tabs and windows can be heard, including those on other displays. The mic stays off. Schedules and app blocks require audio off.").font(.callout)
+            } else if !AppAudio.verified {
+                Text(AppAudio.hold).font(.callout).foregroundStyle(.secondary)
+            } else if plan.source.appScoped { AudioAppPicker(plan:$plan) }
             Picker("Local speech model",selection:Binding(get:{plan.turbo ?? false},set:{plan.turbo=$0})) {
                 Text("Whisper Tiny · efficient").tag(false)
                 Text("Whisper Large v3 Turbo · quantized").tag(true)
             }.disabled(!plan.sound)
-            Text(plan.guarded ? "Audio is off whenever an app rule, block or schedule is active. Audio cannot be limited to one display." : "Audio applies to the whole Mac, even with only one display selected. Local transcription may need a model download.").foregroundStyle(.secondary)
+            Text(plan.isolated ? "Separate tracks are experimental. Keep audio off until hardware testing is complete." : plan.guarded ? "Schedules and blocked apps keep audio off." : (plan.source.appScoped ? "Only the selected app supplies playback. Use headphones with App + mic." : "Mac playback includes all apps regardless of display. Local transcription may need a model download.")).foregroundStyle(.secondary)
         }.disabled(locked)
     }
     private var storage: some View {
@@ -286,6 +335,7 @@ struct CapturePreferences: View {
             let mic = AVCaptureDevice.authorizationStatus(for:.audio)
             LabeledContent("Microphone permission",value:mic == .authorized ? "Allowed" : (mic == .notDetermined ? "Not requested" : "Unavailable"))
             LabeledContent("History drive",value:free)
+            if plan.source.appScoped { LabeledContent("Selected audio app",value:plan.audioBundleID ?? "Choose an app") }
             LabeledContent("Screen capture",value:model.status?.health.frame_status ?? "Offline")
             LabeledContent("Audio pipeline",value:model.status?.health.audio_status ?? "Offline")
             if let sources=model.status?.sources {
@@ -300,10 +350,13 @@ struct CapturePreferences: View {
                 LabeledContent("Audio received",value:"\(pipeline.chunks_received ?? 0) chunks · \(pipeline.stream_timeouts ?? 0) timeouts")
                 LabeledContent("Speech detection",value:"\(pipeline.vad_passed ?? 0) passed · \(pipeline.vad_rejected ?? 0) skipped")
                 LabeledContent("Transcription results",value:"\(pipeline.transcriptions_empty ?? 0) empty · \(pipeline.transcription_errors ?? 0) errors")
-                LabeledContent("Transcripts indexed this session",value:"\(pipeline.db_inserted ?? 0)")
+                LabeledContent("Transcript writes this session",value:"\(pipeline.db_inserted ?? 0)")
                 LabeledContent("Deferred audio chunks",value:"\(pipeline.segments_deferred ?? 0)")
             }
             Text(model.statusError ?? model.status?.health.message ?? "Use Browse only to check the engine without recording.").foregroundStyle(.secondary)
+            if let gaps=model.status?.missing_playback, gaps>0 {
+                Text("Playback clips marked transcribed but missing searchable text in the last 500 clips · \(gaps). Use Browse only to review and retry them locally.").foregroundStyle(.orange)
+            }
             if model.process?.mode=="browse",let api=model.api {
                 MissingAudio(model:model,api:api)
             } else { Text("To retry missing transcripts, switch to Browse only.").font(.caption) }
@@ -344,9 +397,9 @@ struct CapturePreferences: View {
                 if !locked {
                     Button("Save settings") {
                         do {
-                            if plan.guarded { plan.audio=false;plan.audioSource = .off }
+                            if plan.guarded && !plan.tracks { plan.audio=false;plan.audioSource = .off;plan.audioBundleID=nil }
                             try HistoryStorage.save(plan,to:folder,fallback:keepPreferred ? nil : fallback)
-                            model.plan=plan;model.actionError=nil
+                            model.plan=plan;model.planReady=true;model.actionError=nil
                             model.disconnect()
                             Task { await model.update() }
                             dismiss()
@@ -387,7 +440,7 @@ struct TrayControls: View {
     @Environment(\.openWindow) var show
     var body: some View {
         Text(model.modeTitle)
-        Text(model.plan.summary)
+        Text(model.planReady ? model.plan.summary : "Checking history access…")
         Button("Show RewindRedo"){ show(id:"history"); NSApplication.shared.activate(ignoringOtherApps:true) }
         if model.process?.mode == "record" { PauseMenu(model:model) }
         if model.resumeAt != nil { Button("Cancel resume and stay stopped") { model.cancelTimer() } }

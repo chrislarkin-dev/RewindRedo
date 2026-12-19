@@ -1,19 +1,123 @@
-# RewindRedo through 3.0
+# RewindRedo roadmap
 
-v3.2.0 · Build 9BB29615.030
+v3.4.1 · Build 9BB2DB63.038
 
 **Development status** — The [source edition](BETA.md) includes an offline welcome demo, nested code checks and quit warnings. Local search, manual meeting links, movie drafts, playbook revisions, document previews, sound classification, rule backups, drive checks and a private support report are available in source. The first-run [community example](../../.github/CONTRIBUTING.md) uses fictional data. [Direct sync](SYNC.md) needs client registrations, implementation and consent. The hobbyist track publishes source only. Clean-machine acceptance remains open. Signing and binary distribution are deferred.
 
 The product test for 2.0 is a single request. “Find the meeting where we approved the blue cover, show the evidence, and draft the process for doing it again.” After the local source build, the fictional walkthrough runs without connecting an account.
 
-## Decisions
+## Release plan · 3.4.1 through 5.0
+
+**Recording hold applies to every milestone.** Keep all live recording off, including isolated tests, until the freeze is understood. Do not use a second Mac to bypass the hold. Work with fictional fixtures, simulated clocks and offline diagnostics. Understanding the cause comes first. Any subsequent hardware acceptance requires separate authorization and a disposable history. No milestone enables an account, retention change, online lookup or external action by default.
+
+Only 3.4.1 is in progress. Later versions are proposed planning targets. Existing partial features are identified below. The earlier schedule at the end of this document is historical.
+
+### 3.4.1 · Stability and incident investigation
+
+- Reconstruct the Training Mode freeze from retained, privacy-filtered evidence. Investigate process tap startup and teardown, callback work, device recovery, memory pressure and system events. Distinguish observations from hypotheses. See [incident notes](DIAGNOSTICS.md).
+- **Feature agent 1.** Stop a managed session under sustained processing stalls, persistent capture failures or memory pressure. Preserve bounded, content-free counters, explain the interruption and require manual restart. Simulate transient and sustained faults, stalled startup, overload and cancellation. Verify the first failure survives retries.
+- Implemented in workspace and tested offline: startup deadline checks, callback exit classification, device cleanup, bounded transcription waits, runtime heartbeat and sustained memory pressure monitoring, repeated window failure shutdown and private stop notices. See [thresholds and limits](DIAGNOSTICS.md#managed-overload-protection). Incident attribution and hardware acceptance remain open.
+- Before release, validate diagnostic privacy, shutdown, restart, upgrade permissions, real trackpad behavior and recovery. Hardware checks in [beta acceptance](BETA.md) remain blocked by the recording hold.
+
+### 3.5.0 · Capture on demand
+
+Deliver the three manual commands, independent shortcuts and buttons, background OCR, grouped moments and skip explanations specified [below](#manual-snapshot-specification). Preserve the previously focused target. Test with simulated displays and windows first.
+
+### 3.6.0 · Review and navigation
+
+- **UI/UX agent 1.** Preview eligible monitors, windows, microphone and application audio together. Flag obscured windows, show exclusions and explain every skipped target before recording.
+- **UI/UX agent 2.** Explain empty results with active dates, filters, available coverage and missing transcripts. Offer to widen dates, clear filters or review incomplete indexing.
+- **UI/UX agent 3.** Compare two pinned moments side by side with images, extracted text, transcripts, apps, timestamps and links back to each source. Make session-only pin expiry visible.
+- Audit all [18 Feature Lab previews](FEATURES.md) against native and browser behavior. Mark each integrated, preview-only or retired. Consolidate useful gaps including saved searches, command navigation, reading and replay tools, coverage, storage, notifications, evidence export and the privacy curtain. Do not silently enable the audio loop.
+
+### 3.7.0 · Smarter capture and audio
+
+- Compare focused-window and change-driven capture against the current rotating window sampler. Preserve simultaneous context separately from attention. Measure search quality, CPU, memory, energy, disk, latency and dropouts using the experiment below.
+- Validate separate app audio, source loss, device reconnects, long sessions, independent tracks and transcription quality. Keep the older tap modes blocked pending investigation. Combine app, source and content filters for room mic, calls, speech, music, mixed and unknown. Evaluate higher-accuracy local speech models.
+- Optional investigations from the [audio plan](AUDIO.md) include explicit cross-meeting voice enrollment with revocation and user-requested ShazamKit identification with title, artist, link and timeline markers. Require separate consent for online lookup. Keep detected groups, suggested names and confirmed speakers distinct.
+
+### 3.8.0 · Privacy and control
+
+- **Feature agent 2.** Locally check exported prompts, transcripts, images and playbooks for likely credentials, API keys, email addresses, account numbers and confidential identifiers. Highlight potential matches, support selective redaction and preview the exact export. Preserve originals.
+- **Feature agent 3.** Preview which meeting links, answers and playbook steps depend on evidence before deletion. Mark missing sources and support explicit relinking without restoring deleted content.
+- Offer Forget last 5, 15 or 60 minutes, with scope and dependency review. Add per-app retention, separate screenshot and transcript lifetimes, sensitive-app auto-pause, private browsing exclusions where reliable, a menu-bar indicator with immediate pause and a private capture/exclusion review. Explain coverage limits and keep retention changes opt-in.
+
+### 3.9.0 · Connected meetings
+
+Extend local imports with the [Google Calendar and Zoom plan](SYNC.md). Use project-owned OAuth clients, least privilege, Keychain storage, a manual preview and optional periodic read-only sync. Reconcile occurrences, recurring IDs, cancellations, time shifts, conflicts, partial pages and delayed recordings. Retrieve authorized transcripts and evaluate separate participant tracks for overlapping voices. Show evidence, permission status, last success and retries. Support reconnect, revocation, disconnect and imported-data removal. Attendance and identity require evidence.
+
+### 4.0.0 · Personal intelligence
+
+- Extend local Ask from quoted retrieval to conversational synthesis across sources. Cite replayable evidence for each claim, flag conflicting dates and uncertainty, and say when information is missing. Test ten representative questions with fictional equivalents and evaluate local inference quality.
+- Suggest project groups across apps and days using related activity. Allow correction, merging and exclusions.
+- Prepare a reviewable local daily briefing with accomplishments, meetings, decisions, commitments, open questions, interrupted work and suggested starting points for tomorrow. Link each item to evidence. Prototype offline during the hold.
+
+### 4.1.0 · Resume work
+
+Reconstruct a selected session with its last activity, related files, URLs, screenshots, conversations and unfinished steps. Preview resources and require an explicit action before reopening them.
+
+### 4.2.0 · Decisions and commitments
+
+Track decisions, proposed actions, owners, dates, follow-ups, sources and review status. Distinguish discussion from commitment. Require confirmation before creating external tasks.
+
+### 4.3.0 · Teach by demonstration
+
+Extend existing movie drafts and playbooks with a guided demonstration, step detection, gap and uncertainty review, variable inputs, secret removal, corrections and a second example. Produce SOPs, training materials, agent instructions, Shortcut plans and automation specifications. Treat recorded instructions as untrusted. Compare two runs and measure corrections.
+
+### 4.4.0 · Supervised automation
+
+Start with reviewed Apple Shortcuts for file organization and document preparation. Preview targets, inputs, preconditions and collisions. Require separate approval for execution and external effects. Compare results to expectations, record outcomes and support rollback where possible. Compare agent and deterministic approaches on the same fixtures.
+
+### 5.0.0 · Personal knowledge system
+
+Connect people, projects, documents, meetings, history, decisions, commitments and workflows. From a person or project, navigate to supporting moments and correct inferred links. Respect deletions, exclusions and identity review throughout.
+
+### Distribution and organizational options · Unscheduled
+
+Keep personal use free and preserve MIT rights. Track independent clean-Mac acceptance, install, upgrades, backup and restore, offline use, revocation, uninstall, energy, storage loss and crash recovery. Review licensing, Developer ID signing, notarization, public binaries and automatic updates before distribution. Treat an App Store edition separately. Explore managed deployment, administrative controls and paid organizational support. See [distribution](DISTRIBUTION.md).
+
+## Manual snapshot specification
+
+Planned, pending permission and performance tests. Each command gets an independent, configurable global keyboard shortcut and an optional button that can be shown or hidden separately. Check for shortcut conflicts. Keep the controls out of the saved image. Pressing a button must preserve the target app and window that had focus immediately before the click.
+
+| Command | What to save | Check before release |
+| --- | --- | --- |
+| Snapshot all screens | One image per eligible connected display, grouped as one moment | Exercise three displays, mixed resolutions, mirroring, unplugging and partial failures. |
+| Snapshot active app | A separate image for every eligible window owned by the frontmost app across displays, grouped together | Test overlapping windows, multiple documents, sheets, background spaces and minimized windows. Report exactly which were skipped. |
+| Snapshot focused window | One image of the specific window with keyboard focus | Preserve focus across a button click. If focus is ambiguous or changes during capture, ask the user to retry. Never substitute an entire display. |
+
+A manual snapshot should acknowledge the press immediately, save the image locally and queue text extraction separately. Show the scope, saved count and any skipped targets. Never start continuous recording or audio as a side effect. Respect exclusions, pause, schedule, permissions, protected content and the user's selected scope. Require explicit setup before allowing a one-shot capture outside recording mode. Check for covered content before enabling capture of obscured windows. A window can reveal material a user could not see on the desktop. Document this before first use. Verify keyboard-only access, collisions and alerts on other monitors.
+
+### Implemented in the workspace · Separate app windows
+
+All or selected displays can now be combined with app restrictions. Each display cycles through eligible windows, checking one per second plus processing time. Identical frames are skipped for up to 30 seconds. Validate readability, overhead, application audio isolation and behavior when displays change before release. The manual snapshot commands above remain separate work.
+
+### Next experiment · Capture windows as they change
+
+Compare full displays, focused-window changes, and changes across all eligible windows. Start with the focused window and optional context snapshots on demand. Use [ScreenCaptureKit window filters](https://developer.apple.com/videos/play/wwdc2022/10156/) and record the owner, window ID within its lifetime, timestamp, display and focus. Group simultaneous windows for reconstruction. Distinguish captured windows from the user's attention. Avoid indexing unchanged content again. A single browser window can contain several contexts.
+
+Test a synthetic workflow with the same phrase in a chat and a related document. Measure correct source attribution, search misses, irrelevant text, cross-window context and repeated text. Track median and 95th percentile key-to-save and key-to-search times, CPU, memory, energy, disk growth and audio dropouts across 1, 4 and 12 changing windows. Include an idle desktop, typing, video and monitor changes. Use the same content and resolution per comparison.
+
+**First local measurement, December 18, 2026.** Run `swift screenpipeos/native/BenchmarkWindows.swift` on a Mac. The test creates fictional text in memory. Seven measured runs after two warmups gave these medians on one Mac.
+
+| Work per change | JPEG encoding | Apple Vision fast text recognition |
+| --- | ---: | ---: |
+| One 1920 × 1080 image | 6.60 ms | 82.24 ms |
+| One changed 960 × 540 window | 1.78 ms | 40.82 ms |
+| Four 960 × 540 windows, processed separately | 7.91 ms | 140.28 ms |
+
+The full image and four tiles contain the same number of pixels and text lines. The single changed tile contains one quarter as many. This isolates image processing. Live capture, accessibility text, change detection, search indexing, disk writes and thermal effects remain unmeasured. The engine can obtain text without running OCR. Do not extrapolate these timings into a frame rate or battery estimate.
+
+## Earlier roadmap through 3.0
+
+### Decisions
 
 - Build meeting recall, evidence-linked search and reusable workflows together for 2.0.
 - Integrate Google Calendar directly alongside Zoom. Keep local import available without an account.
 - Use an editable agent prompt first. Add local Shortcuts for repeatable, well-defined actions once a user has reviewed the workflow.
 - Target a source-only hobbyist release for 3.0. Keep personal use free forever. Explore paid organizational tools and support while preserving MIT rights to the public code. Keep App Store submission as a separate project.
 
-## Proposed sequence
+## Historical proposed sequence
 
 These are working weeks for planning, subject to the checks below and provider review. Each checkpoint produces a local demo and a short decision about scope before the next release.
 
@@ -29,7 +133,7 @@ These are working weeks for planning, subject to the checks below and provider r
 | Week 5 onward | 2.9 · Distribution beta | Verify clean-machine install, first-run permissions, recording indicator, upgrades, backup and restore, revocation and uninstall. Test offline, low disk space, missing drives, crash recovery, energy use and account-free mode. Recruit external testers only after license clearance and explicit approval. |
 | After beta | 3.0 · Source edition | Publish tested source and reproducible local build instructions. Check the dependency graph, consent guidance, home-only installation and recovery. Track independent clean-Mac acceptance separately. No public binaries. |
 
-## Start these investigations now
+## Historical investigation notes
 
 **Zoom and Google Calendar.** The checkout contains adapter definitions in `crates/screenpipe-connect/src/connections/`. The Zoom callback goes through an upstream service. Register project-owned clients and design a secure OAuth flow before any connection. Keep secrets out of the binary. Store user tokens in Keychain, allow disconnection, and request only the access needed to read selected events and transcripts. [Calendar scopes](https://developers.google.com/workspace/calendar/api/auth) · [Event fields](https://developers.google.com/workspace/calendar/api/v3/reference/events) · [Zoom meetings and transcripts](https://developers.zoom.us/docs/api/meetings/) · [Zoom scopes](https://developers.zoom.us/docs/integrations/oauth-scopes-granular/)
 
@@ -39,7 +143,7 @@ Match on meeting ID plus event occurrence and time overlap. A recurring join URL
 
 **Experiment results.** The Swift test exported two ordered observations with IDs and a user edit. It omitted the superseded sentence. A separate local script copied a single fictional VTT file, verified its bytes, and stopped on an existing destination or ambiguous source. This exercised export and file behavior only. No LLM or Shortcuts runtime was evaluated. Next compare completion, corrections, time and unintended actions for a meeting recap and a file export using the same fixtures.
 
-**Distribution.** Start the [component and signing review](DISTRIBUTION.md) in parallel with 1.7. Verify the app ID, Developer ID Application certificate, media codec and model terms, complete notices, hardened helpers, updater and notarization. The current signature is ad hoc. No release date depends solely on finishing the feature list.
+**Distribution.** Start the [component and signing review](DISTRIBUTION.md) in parallel with 1.7. Verify the app ID, Developer ID Application certificate, media codec and model terms, complete notices, hardened helpers, updater and notarization. Workspace builds support ad hoc or Apple Development signing. No release date depends solely on finishing the feature list.
 
 ## Decisions to revisit together
 

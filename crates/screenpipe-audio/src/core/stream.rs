@@ -123,6 +123,11 @@ impl StreamControl {
     }
 }
 
+async fn stop_ack(rx: oneshot::Receiver<()>, limit: std::time::Duration) -> bool {
+    // A closed channel can also mean the native worker has already exited.
+    tokio::time::timeout(limit, rx).await.is_ok()
+}
+
 impl AudioStream {
     /// Build an AudioStream for `device`.
     ///
@@ -166,9 +171,17 @@ impl AudioStream {
             // Gated behind `use_coreaudio_tap` so the SCK path stays the
             // default until the experimental flag is explicitly turned on.
             #[cfg(target_os = "macos")]
+            let scoped_output = super::process_tap::selected_app().is_some()
+                && device.device_type == super::device::DeviceType::Output;
+            #[cfg(target_os = "macos")]
             let use_process_tap = {
                 use super::device::{DeviceType, MACOS_OUTPUT_AUDIO_DEVICE_NAME};
-                use_coreaudio_tap
+                if scoped_output {
+                    anyhow::ensure!(device.name == MACOS_OUTPUT_AUDIO_DEVICE_NAME
+                        && super::process_tap::is_process_tap_available(),
+                        "Selected app audio requires a supported process tap");
+                }
+                (scoped_output || use_coreaudio_tap)
                     && device.device_type == DeviceType::Output
                     && device.name == MACOS_OUTPUT_AUDIO_DEVICE_NAME
                     && super::process_tap::is_process_tap_available()
@@ -183,11 +196,12 @@ impl AudioStream {
                         tx.clone(),
                         is_running.clone(),
                         is_disconnected.clone(),
-                    ) {
+                    ).await {
                         Ok((config, thread)) => {
                             drop(stream_control_rx);
                             (config, thread)
                         }
+                        Err(e) if scoped_output || is_disconnected.load(Ordering::Acquire) || super::device::managed_session() => return Err(e),
                         Err(e) => {
                             tracing::warn!("Process Tap failed, falling back to SCK: {}", e);
                             Self::start_cpal_stream(
@@ -544,7 +558,14 @@ impl AudioStream {
             // signals the playback task to exit. Don't propagate this error.
             let (control, rx) = StreamControl::stop(StopMode::Immediate);
             if self.stream_control.send(control).is_ok() {
-                let _ = rx.await;
+                if super::device::managed_session() {
+                    if !stop_ack(rx, std::time::Duration::from_secs(2)).await {
+                        super::session_guard::trip(super::session_guard::Fault::TeardownTimeout);
+                        anyhow::bail!("Audio device stop acknowledgement timed out");
+                    }
+                } else {
+                    let _ = rx.await;
+                }
             }
         }
 
@@ -573,6 +594,7 @@ impl AudioStream {
                         tracing::warn!(
                             "audio stream thread did not exit within 3s; aborting (potential cpal/CoreAudio wedge)"
                         );
+                        super::session_guard::trip(super::session_guard::Fault::TeardownTimeout);
                         join_handle.abort();
                     }
                 }
@@ -1071,5 +1093,24 @@ mod wasapi_format_tests {
         assert!(!is_wasapi_unsupported_format(&err("device disconnected")));
         assert!(!is_wasapi_unsupported_format(&err("stream timeout")));
         assert!(!is_wasapi_unsupported_format(&err("no audio received")));
+    }
+}
+
+#[cfg(test)]
+mod teardown_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn stop_ack_handles_finished_closed_and_wedged_workers() {
+        let limit = std::time::Duration::from_millis(10);
+        let (tx, rx) = oneshot::channel();
+        tx.send(()).unwrap();
+        assert!(stop_ack(rx, limit).await);
+        let (tx, rx) = oneshot::channel();
+        drop(tx);
+        assert!(stop_ack(rx, limit).await);
+        let (tx, rx) = oneshot::channel();
+        assert!(!stop_ack(rx, limit).await);
+        assert!(tx.is_closed());
     }
 }

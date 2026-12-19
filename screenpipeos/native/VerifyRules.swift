@@ -35,7 +35,7 @@ import AppKit
         print("PASS staged Google and Zoom pages, duplicates, cancellations, all-day events, incomplete, malformed and cyclic results")
     }
 
-    @MainActor static func main() throws {
+    @MainActor static func main() async throws {
         let idle = QuitReview(recording:false,draft:false,paused:false,busy:false)
         precondition(idle.warnings.isEmpty)
         let active = QuitReview(recording:true,draft:true,paused:false,busy:false)
@@ -51,6 +51,14 @@ import AppKit
             rows.append(HistoryRecord(id:"audio:\(i)",kind:"audio",record_id:i,timestamp:"2026-12-16T11:00:\(10+i*10)Z",text:line,app_name:"Test",window_name:"",media_url:"",start_time:nil,end_time:nil,speaker_id:nil,speaker_name:nil,zoom_label:nil,audio_source:"mic"))
         }
         let hybrid=HistoryModel()
+        precondition(!hybrid.planReady)
+        await hybrid.preparePlan { throw ClientError(message:"No access") }
+        precondition(hybrid.accessFailed && !hybrid.planReady)
+        await hybrid.update(.start)
+        precondition(hybrid.process == nil && hybrid.actionError != nil)
+        await hybrid.preparePlan { CapturePlan() }
+        precondition(hybrid.planReady && !hybrid.accessFailed)
+        print("PASS deferred history access, recording blocked on denial, successful retry")
         precondition(hybrid.strip.id(at:0)==nil)
         hybrid.records=rows;hybrid.selection=rows[0].id
         hybrid.move(8);precondition(hybrid.selected==rows[2])
@@ -141,7 +149,7 @@ import AppKit
             health:Health(audio_pipeline:try pipeline(["db_inserted":4]),status:"Confidential status",frame_status:"",audio_status:"",
                           message:"Confidential transcript",verbose_instructions:"Confidential error",ui_recorder:nil),retention:nil)
         let report = SupportReport(process:fake,status:state,plan:sensitive,screenAllowed:false,micAllowed:false,driveAvailable:false,version:appBuildLabel)
-        precondition(report.text.contains("Indexed segments · 4") && report.text.contains("Recording mode"))
+        precondition(report.text.contains("Transcript writes · 4") && report.text.contains("Recording mode"))
         precondition(!report.text.contains("Confidential") && !report.checks.joined().contains("Confidential"))
         precondition(report.checks.contains { $0.contains("Reconnect") } && report.checks.contains { $0.contains("Privacy") })
         print("PASS support report excludes paths, app names, timestamps and freeform engine data")
@@ -231,6 +239,45 @@ import AppKit
         precondition(allowed(14,9) && !allowed(14,17) && !allowed(15,10))
         p.end=p.start;precondition(p.invalid != nil)
         print("PASS all, specific, missing, conditional, top window, overlapping block, no window data, audio and local times")
+        var isolated = CapturePlan()
+        isolated.audioSource = .both
+        isolated.restrictApps(true)
+        precondition(isolated.invalid != nil && !isolated.sound)
+        isolated.windowApps = ["com.test.notes":"Notes","com.test.slides":"Slides"]
+        let targets = [
+            WindowSample(owner:"Overlay",bounds:right,top:true,id:1,bundle:"com.other"),
+            WindowSample(owner:"Notes",bounds:right,top:false,id:2,bundle:"com.test.notes"),
+            WindowSample(owner:"Slides",bounds:right,top:false,id:3,bundle:"com.test.slides"),
+            WindowSample(owner:"Notes",bounds:right,top:false,id:4,bundle:"com.other.notes"),
+            WindowSample(owner:"Notes",bounds:left,top:false,id:5,bundle:"com.test.notes"),
+            WindowSample(owner:"Notes",bounds:mail.bounds,top:false,id:6,bundle:"com.test.notes")]
+        precondition(isolated.candidates(bounds:right,windows:targets).map { $0.id } == [2,3,6])
+        precondition(isolated.candidates(bounds:left,windows:targets).map { $0.id } == [5])
+        isolated.selectDisplays(true)
+        precondition(isolated.invalid != nil)
+        isolated.displays = ["right"]
+        precondition(isolated.reason(key:"left",bounds:left,windows:targets) != nil)
+        precondition(isolated.reason(key:"right",bounds:right,windows:targets) == nil)
+        precondition(isolated.candidates(bounds:right,windows:targets).map { $0.id } == [2,3])
+        isolated.topOnly = true
+        precondition(isolated.candidates(bounds:right,windows:targets).isEmpty)
+        isolated.topOnly = false
+        isolated.blocked = "Overlay"
+        precondition(isolated.reason(key:"right",bounds:right,windows:targets) != nil)
+        isolated.audioSource = .tracks
+        precondition(isolated.invalid != nil)
+        isolated.blocked = ""
+        isolated.displays = [UUID().uuidString]
+        precondition(isolated.invalid == nil && isolated.flags == 86 && !isolated.microphone)
+        let savedWindows = try RuleBackup.restore(RuleBackup(isolated).data())
+        precondition(savedWindows.windowApps == isolated.windowApps && savedWindows.scope == .selectedWindows && savedWindows.flags == 82)
+        for source in [CapturePlan.AudioSource.mic,.both,.playback,.training,.meeting] {
+            isolated.audioSource = source
+            precondition(isolated.invalid != nil && !isolated.sound)
+        }
+        isolated.restrictApps(false)
+        precondition(isolated.scope == .selected && !isolated.sound && isolated.windowApps == nil)
+        print("PASS app windows with all or selected displays, overlays, blocks, boundaries, spoofed names, track isolation and backup")
         var profile = CapturePlan()
         profile.blocked = "Private Example"
         profile.hours = true
@@ -262,6 +309,13 @@ import AppKit
         let pan = HistoryZoom.offset(CGSize(width:500,height:-500), in:CGSize(width:200,height:100), scale:3)
         precondition(pan == CGSize(width:200,height:-100))
         precondition(HistoryZoom.offset(pan, in:CGSize(width:200,height:100), scale:1) == .zero)
+        let viewport = CGSize(width:200,height:100)
+        let delta = CGSize(width:24,height:-17)
+        precondition(HistoryZoom.scroll(from:.zero,by:delta,in:viewport,scale:1) == nil)
+        precondition(HistoryZoom.scroll(from:.zero,by:delta,in:viewport,scale:2) == delta)
+        precondition(HistoryZoom.scroll(from:delta,by:CGSize(width:-48,height:34),in:viewport,scale:2) == CGSize(width:-24,height:17))
+        precondition(HistoryZoom.scroll(from:pan,by:delta,in:viewport,scale:2) == CGSize(width:100,height:-50))
+        print("PASS two-axis scroll, reverse diagonal, clamped edges and scroll pass-through at fit")
         print("PASS passive screen checks, explicit setup only, zoom limits and pan reset")
         let external = HistoryStorage.Choice(path:"/Volumes/Fixture/RewindHistory",fallback:true)
         precondition(HistoryStorage.resolve(external,mounted:false,localRunning:false) == HistoryStorage.defaultURL)
@@ -298,6 +352,39 @@ import AppKit
             return evaluate(data,data.count,id,op)
         }
         precondition(decision(0)==16 && decision(1)==1 && decision(2)==1)
+        precondition(dlsym(handle,"rr_sample") != nil)
+        p.restrictApps(true)
+        p.windowApps = ["com.test.one":"One"]
+        precondition(decision(0) == 82)
+        p.audioSource = .tracks
+        precondition(decision(0) == 86)
+        p.turbo = true
+        precondition(decision(0) == 94)
+        p.selectDisplays(true);p.displays = ["missing"]
+        precondition(decision(1) == 0 && decision(2) == 0)
+        p.windowApps = [:]
+        precondition(decision(0) == -1)
+        p = CapturePlan()
+        p.audioSource = .training
+        precondition(decision(0) == -1)
+        p.audioBundleID = "com.example.lesson"
+        precondition(decision(0) == 52 && decision(1) == 0 && decision(2) == 0)
+        precondition(!p.microphone && p.playback)
+        precondition((try? AppAudio.validate(p,available: { fatalError("Queried audio during hold") })) == nil)
+        precondition((try? AppAudio.validate(p,available: { ["com.example.lesson.helper"] })) == nil)
+        let safe = try RuleBackup.restore(RuleBackup(p).data())
+        precondition(!safe.sound && safe.audioBundleID == nil)
+        p.audioSource = .meeting
+        precondition((try? AppAudio.validate(p,available: { fatalError("Queried audio during hold") })) == nil)
+        precondition(decision(0) == 53 && p.microphone && p.playback && decision(1) == 1)
+        p.hours = true
+        precondition(decision(0) == -1)
+        p.hours = false; p.blocked = "Private"
+        precondition(decision(0) == -1)
+        p.blocked = "";p.audioBundleID="*"
+        precondition(decision(0) == -1)
+        print("PASS Training Mode, App + mic, app mismatch, protected rules and audio-off restore")
+        p=CapturePlan()
         p.audio=true
         precondition(decision(0)==21)
         p.audioSource = .mic;precondition(decision(0)==17)

@@ -1,18 +1,36 @@
-# Original v1.5 audio proposal
+# RewindRedo audio
 
-For current v1.6 behavior see the [offline guide](Guide.html) and [release roadmap](ROADMAP.md).
+For setup see the [offline guide](Guide.html) and [release roadmap](ROADMAP.md).
 
-v1.5.0 · Build 9BB26E09.006
+v3.4.1 · Build 9BB2DB63.038
 
 **First goal** — Find the moment someone made a decision, hear the original words, and see why a particular name was suggested. Keep everything local until a person explicitly opts into an integration.
 
-## What works today
+## Separate window and playback capture
+
+In Displays & apps choose all or selected displays. Turn on the app restriction and add running apps. In Hours & audio choose Off or Separate track per app. An app needs an eligible window. Each of up to four apps gets its own ScreenCaptureKit stream, mono sample buffer, local clip and playback source labeled by bundle ID. All tabs in that app can contribute audio. For example, put a lesson in Safari and play music in another app that is absent from the list. Audio has no microphone or whole-Mac fallback. Changes to window eligibility are sampled periodically. A change can discard the unfinished buffer. Keep audio off with schedules or blocked apps. Restoring settings turns audio off.
+
+This path is experimental. Live app separation and stability are unverified. Keep recording off on the affected Mac. Hardware acceptance needs a separate authorized system with synthetic sources. Check two simultaneous lessons with overlapping speech, a third unselected music source, source exit and relaunch, display changes, sleep, shutdown and recovery of each clip.
+
+## Core Audio process taps on hold
+
+Training Mode and App + mic are disabled pending hardware investigation. Saved rules for those modes are rejected. The following describes the intended behavior after verification.
+
+Training Mode disables screen and mic capture. App + mic keeps display rules and a separate microphone track. Both choose a Core Audio playback bundle ID on macOS 14.4 or newer. All output processes sharing that exact ID are eligible. An app may use a helper ID, and browser tabs may share it. Use a separate player for unrelated music. Closing a source must never enable global playback. Confirm isolation, permissions, restart behavior and device changes with authorized, disposable examples before relying on it.
+
+Mic and playback can now retain the same words independently. Exact replays of a transcript for one clip remain deduplicated. Health gives priority to playback clips marked transcribed but missing text. Local retry remains manual in Browse only.
+
+### Proposed song markers
+
+Start with a user-selected clip. If it matches, show the title and artist beside the time in the local recording. Distinguish the detection time from the offset within the song. A later opt-in experiment could mark songs automatically during a chosen session, combining repeated matches into one timeline entry. Keep it off by default. Never expand the selected audio scope to recognize music that Training Mode excludes. A recording can contain music and speech together, so a song match must never remove a transcript.
+
+## Earlier milestones
 
 The app requests local Whisper Tiny transcription when audio is enabled. Search **Transcripts**, play the clip and, if the engine detected a speaker group, choose **Save label** or **Find speaker**. A saved name applies to that entire group across history. Clear the name to remove it. A group can contain mistakes. No Zoom or music service is connected by this workflow.
 
 The installed engine transcribed generated speech about a Monday meeting and a blue folder with only a punctuation difference. Reproduce the file test with `python3 screenpipeos/scripts/verify-installed.py ~/Applications/RewindRedoDev.app --speech` using the cached Whisper Tiny model. It uses an isolated test store and does not turn on the microphone. The v1.7 hardware check indexed both audio sources in an isolated store. In v2.2 the optional clip classifier identifies likely speech or music in a local file. Synthetic speech, music and silence are covered by the verify-sounds.py test. Real mixed audio and device changes still need testing.
 
-For an authorized recording, stop the engine and open **Capture settings**. Use All or Selected displays, turn off conditions, blocks and hours only if appropriate, then opt into microphone and system audio. Audio covers the Mac regardless of display. Save and confirm recording. Under **Health**, distinguish a running pipeline from indexed transcripts. Choose **Stop engine** to finish. Keep privacy rules enabled if you need them. Login, app matching and a timed schedule do not start audio automatically.
+For an authorized recording, stop the engine and open **Capture settings**. Use All or Selected displays, turn off conditions, blocks and hours only if appropriate, then opt into microphone and system audio. The original Mac playback and Both settings include whole-Mac output regardless of display. Save and confirm recording. Under **Health**, distinguish a running pipeline from indexed transcripts. Choose **Stop engine** to finish. Keep privacy rules enabled if you need them. Login, app matching and a timed schedule do not start audio automatically.
 
 ## Build in this order
 

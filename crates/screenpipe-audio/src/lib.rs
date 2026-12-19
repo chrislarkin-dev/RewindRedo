@@ -73,3 +73,19 @@ pub mod stream_invalidation {
         }
     }
 }
+
+/// Process-wide setting for the standalone managed engine only. Install before
+/// loading any model. The callback must also be safe during C++ destruction.
+pub fn silence_local_decoder() {
+    use whisper_rs::whisper_rs_sys as sys;
+    unsafe extern "C" fn discard(
+        _: sys::ggml_log_level,
+        _: *const std::ffi::c_char,
+        _: *mut std::ffi::c_void,
+    ) {}
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| unsafe {
+        sys::whisper_log_set(Some(discard), std::ptr::null_mut());
+        sys::ggml_log_set(Some(discard), std::ptr::null_mut());
+    });
+}

@@ -5,6 +5,7 @@
 
 """Browse-only smoke test for a standalone local bundle. No desktop window."""
 import json
+import re
 import os
 from pathlib import Path
 import socket
@@ -54,8 +55,8 @@ with tempfile.TemporaryDirectory(prefix="RewindRedo test ",dir="/private/tmp") a
                 time.sleep(.4)
         assert status["data_dir"]==str(store)
         assert status["health"]["frame_status"]==status["health"]["audio_status"]=="disabled"
-        assert status["version"]=="3.2.0" and status["build"]=="9BB29615.030"
-        assert "v3.2.0" in get("/").decode() and not json.loads(get("/api/history"))["items"]
+        assert status["version"]=="3.4.1" and status["build"]=="9BB2DB63.038"
+        assert "v3.4.1" in get("/").decode() and not json.loads(get("/api/history"))["items"]
         assert json.loads(get("/control/status"))["pid"]==control("status")["pid"]
         print("PASS installed runtime, isolated empty history, browser and engine agree, no audio or screen capture")
         token=sp.check_output(["target/debug/screenpipe","auth","token"],cwd=runtime,env=env,stderr=sp.DEVNULL).decode().strip()
@@ -152,17 +153,20 @@ with tempfile.TemporaryDirectory(prefix="RewindRedo test ",dir="/private/tmp") a
             sp.run([helper,"encode","16000",media],input=pcm,check=True,timeout=20)
             db=sqlite3.connect(store/"db.sqlite")
             with db:
-                db.execute("INSERT INTO audio_chunks(file_path,timestamp) VALUES(?,?)",(str(media),stamp))
+                db.execute("INSERT INTO audio_chunks(file_path,timestamp,transcription_status) VALUES(?,?,'transcribed')",(str(media),stamp))
             db.close()
             def local(path,method="GET"):
                 req=urllib.request.Request(f"http://127.0.0.1:{engine}/history/missing-audio"+path,
                     method=method,headers={"Authorization":"Bearer "+token})
                 return json.load(http.open(req,timeout=60))
             clip=local("")[0]
-            assert not clip["input"]
+            assert not clip["input"] and clip["missing_index"]
+            assert json.loads(get("/api/history/status"))["missing_playback"] == 1
             assert local("/"+str(clip["id"]),"POST")["indexed"]==clip["id"]
             assert not local("")
-            assert json.loads(get("/api/history?kind=playback&q=blue"))["items"]
+            assert json.loads(get("/api/history/status"))["missing_playback"] == 0
+            results=json.loads(get("/api/history?kind=playback&q=monday"))["items"]
+            assert len(results)==1 and results[0]["audio_source"]=="playback"
             print("PASS local recovery from saved MP4, searchable and removed from retry list")
             assert all(word in text.lower() for word in ["meeting","monday","blue","design"])
     finally:
@@ -172,3 +176,11 @@ with tempfile.TemporaryDirectory(prefix="RewindRedo test ",dir="/private/tmp") a
         if control("status")["managed"]:
             assert not control("stop")["running"]
         print("Stopped test processes")
+    journal = store / "rewind-health.log"
+    assert journal.stat().st_size <= 65536 and journal.stat().st_mode & 0o077 == 0
+    lines = journal.read_text().splitlines()
+    assert lines and all(re.fullmatch(r"\d{13} 9BB2DB63\.038 (BrowseStart|ServerStarting|StopRequested|Stopped)",line) for line in lines)
+    assert lines[0].endswith(" BrowseStart") and lines[-1].endswith(" Stopped")
+    assert not (store / "logs/engine-launch.log").exists()
+    assert not list(store.glob("screenpipe.*.log")) and not list(store.glob("last-panic*"))
+    print("PASS browse-only journal, no raw engine output, tokens or freeform text")

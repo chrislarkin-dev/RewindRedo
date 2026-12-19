@@ -279,6 +279,22 @@ impl AudioManager {
         self.on_transcription_insert = Some(cb);
     }
 
+    pub fn submit_app_track(&self, bundle: &str, samples: Vec<f32>, timestamp: u64) -> Result<()> {
+        anyhow::ensure!(crate::core::device::app_tracks(), "App tracks are off");
+        if self.recording_sender.len() >= 8 {
+            use crate::core::session_guard::{trip, Fault};
+            trip(Fault::Overloaded);
+            anyhow::bail!("App audio queue full");
+        }
+        let device = AudioDevice::new(format!("App-{}", bundle), crate::core::device::DeviceType::Output);
+        self.recording_sender.try_send(AudioInput {
+            data: Arc::new(samples), device: Arc::new(device), sample_rate: 16000,
+            channels: 1, capture_timestamp: timestamp,
+        }).map_err(|_| anyhow!("App audio unavailable"))?;
+        self.metrics.record_chunk_sent();
+        Ok(())
+    }
+
     pub async fn start(&self) -> Result<()> {
         if self.options.read().await.is_disabled {
             info!("audio manager start skipped because audio capture is disabled");
@@ -300,6 +316,7 @@ impl AudioManager {
 
         let mut recording_receiver_handle = self.recording_receiver_handle.write().await;
         *recording_receiver_handle = Some(self.start_audio_receiver_handler().await?);
+        if crate::core::device::app_tracks() { return Ok(()); }
         let self_arc = Arc::new(self.clone());
 
         {

@@ -1,8 +1,10 @@
 # RewindRedo release checklist
 
-v3.2.0 · Build 9BB29615.030
+v3.4.1 · Build 9BB2DB63.038
 
-**Local testing only.** This ad hoc signed Apple Silicon build contains the engine, browser companion, Node, a Swift display policy library and media tools. It has no distribution signature or notarization. The [offline guide](Guide.html) explains setup and privacy. No purchase or checkout is required to test it locally.
+**Local testing only.** The Apple Silicon workspace build contains the engine, browser companion, Node, a Swift display policy library and media tools. It has no distribution signature or notarization. The [offline guide](Guide.html) explains setup and privacy. No purchase or checkout is required to test it locally.
+
+For Dev updates, build with the same Apple Development identity. The installer checks that the old and new Dev copies meet each other’s designated requirements before swapping them. This protects against accidental changes of signing identity. Permission retention still needs a real upgrade check.
 
 ## Possible future distribution only
 

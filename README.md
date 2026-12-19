@@ -1,5 +1,7 @@
 # RewindRedo
 
+**v3.4.1 · Build 9BB2DB63.038 · Source candidate.** Use Browse only. Keep live recording off while we investigate a Mac freeze. See [diagnostics and limitations](screenpipeos/docs/DIAGNOSTICS.md).
+
 **Find the moment. Hear it again. Turn it into steps you can repeat.**
 
 RewindRedo is a local history app for Apple Silicon Macs. Search the words you remember from a screen or a conversation, open the original source, and save an editable checklist.
@@ -36,7 +38,7 @@ The browser companion shares the same history. Both clients let you add individu
 
 ## Build on macOS
 
-**v3.2.0 · Build 9BB29615.030** · Apple Silicon · macOS 14 or later
+**v3.4.1 · Build 9BB2DB63.038** · Apple Silicon · macOS 14 or later
 
 Choose **Browse only** for the Hybrid workspace. Scrub thumbnails or use Play to advance through loaded captures every two seconds. Pin moments until you disconnect or quit. Intelligence (⌥⌘I) searches local evidence and links each result to its source. Use Filters for dates, order and capture type.
 
@@ -55,19 +57,25 @@ screenpipeos/scripts/build-swift.sh
 
 To check the destination without installing, run `screenpipeos/scripts/install-dev.sh --destination`. For a per-user development build run `screenpipeos/scripts/install-dev.sh` after building. It installs `~/Applications/RewindRedoDev.app` without administrator access. Quit Dev and stop its engine before updating. Keep only one edition running at a time. The app includes the engine, display rules, a native Apple media helper and the browser runtime. Choose **Start browser companion** and visit [127.0.0.1:3035](http://127.0.0.1:3035).
 
-[Interactive offline guide](screenpipeos/docs/Guide.html) · [Distribution checklist](screenpipeos/docs/DISTRIBUTION.md) · [Roadmap through 3.0](screenpipeos/docs/ROADMAP.md)
+[Interactive offline guide](screenpipeos/docs/Guide.html) · [Distribution checklist](screenpipeos/docs/DISTRIBUTION.md) · [Roadmap](screenpipeos/docs/ROADMAP.md) · [Audio roadmap](screenpipeos/docs/AUDIO.md)
 
 ## Recording and privacy
 
 - **Browse only** opens saved history without recording. A new store starts empty. The movie uses sample records.
 - **Start recording** asks for confirmation. Screen, microphone and system audio capture depend on macOS permissions. Record only where you have permission to do so.
 - **Stop engine** ends recording. Closing the app or browser leaves the engine running. Stop it before disconnecting an external drive.
-- **Capture settings** supports all displays, specific displays or displays with matching apps. A qualifying display includes other visible content. Blocked apps and time limits take priority. Audio starts off and stays off under app conditions, blocks or schedules.
+- **Capture settings** combines all or selected displays with an optional app list. Each permitted window is saved separately, including its covered content. Audio defaults to off when you select apps. Up to four separate app playback tracks are experimental. Schedules and app blocks keep audio off.
 - History defaults to `~/Library/Application Support/RewindRedo/RewindHistory`. Choose another folder under Storage & login. For external drives, you can opt into local Application Support at launch when the drive is absent. Each folder keeps separate history and rules. Stop the engine and browser companion and relaunch after reconnecting. No automatic merge or restart occurs. Retention is indefinite by default. Keep the store private and monitor disk space. The optional one-hour audio loop starts off.
 
 For a full store copied to another location, follow the [recovery guide](screenpipeos/docs/BETA.md#restore-a-copy-to-another-folder) before switching history folders.
 
 Search highlights appear in result snippets, screen text, transcripts and Ask quotes. On Mac, Apple Vision looks for the words in the selected screenshot and outlines them locally. Some indexed text may have no visible match.
+
+### Audio safety hold and diagnostics
+
+This candidate blocks Training Mode and App + mic while investigating a freeze. Saved rules for these two modes cannot start a session. Use Browse only during investigation. The [diagnostics guide](screenpipeos/docs/DIAGNOSTICS.md) covers the local journal and collecting a filtered incident summary. Treat old engine logs as private recordings.
+
+New local sessions preserve a searchable transcript per clip when speech is recognized, even if both tracks contain the same words. Filter on **Mac playback** or **Microphone** to separate them. In Browse only, Health lists recent clips missing text for individual local retry. Earlier histories are unchanged until you choose a retry.
 
 ### Verification and limits
 

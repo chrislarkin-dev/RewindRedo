@@ -10,6 +10,7 @@ struct ProcessStatus: Decodable, Sendable {
     let mode: String?
     let data_dir: String
     let pid: Int?
+    var safetyStop: String? = nil
 }
 
 enum EngineAction: String { case status, start, browse, stop }
@@ -77,8 +78,13 @@ actor LocalEngine {
     #endif
     private var runtimePath: String { repo.appendingPathComponent("target/debug").path + ":/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin" }
     nonisolated var direct: Bool {
+        #if GUEST_DEMO
+        return false
+        #else
+        let env = ProcessInfo.processInfo.environment
         guard let url = env["SCREENPIPEOS_API_URL"] else { return false }
         return url != "http://127.0.0.1:" + (env["SCREENPIPEOS_PORT"] ?? "3030")
+        #endif
     }
 
     private func run(_ executable: URL, _ arguments: [String], secret: Bool = false) throws -> Data {

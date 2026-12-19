@@ -141,10 +141,12 @@ async function refreshStatus(){
       if(source) $('health-message').textContent+=' '+label+' · '+(!source.enabled?'off':source.devices?'stream open':'no stream')+(source.last_transcript?' · last transcript '+timeFormat.format(new Date(source.last_transcript)):' · no transcript yet')+'.';
     }
     const pipeline=status.health.audio_pipeline;
-    $('transcription-state').textContent=pipeline ? `Transcription: ${pipeline.transcription_mode || 'mode unavailable'} · ${pipeline.db_inserted ?? 0} transcript segments indexed this session · ${pipeline.segments_deferred ?? 0} deferred chunks this session. A recorded chunk is not yet a transcript.` : 'Transcription status unavailable or audio disabled.';
+    $('transcription-state').textContent=pipeline ? `Transcription: ${pipeline.transcription_mode || 'mode unavailable'} · ${pipeline.db_inserted ?? 0} transcript writes this session · ${pipeline.segments_deferred ?? 0} deferred chunks this session. A recorded chunk is not yet a transcript.` : 'Transcription status unavailable or audio disabled.';
     $('retention').textContent=status.retention?(status.retention.enabled?`${status.retention.retention_days} days · ${status.retention.mode}`:'Indefinite'):'Status unavailable';
     const messages=[];
     if(!status.storage_available)messages.push('Capture drive unavailable. Reconnect it and restart the engine.');
+    if(status.audio_app)messages.push("Playback limited to "+status.audio_app+". Other tabs in this app may be included.");
+    if(status.missing_playback>0)messages.push(status.missing_playback+" recent playback clips have no searchable text. Review them in the Mac app under Browse only → Capture settings → Health.");
     if(status.health.verbose_instructions)messages.push(status.health.verbose_instructions);
     if(status.health.ui_recorder?.configured&&!status.health.ui_recorder.running)messages.push('Accessibility capture unavailable. Check System Settings → Privacy & Security → Accessibility, then restart the engine.');
     if(status.retention?.last_error)messages.push(status.retention.last_error);
@@ -173,7 +175,7 @@ async function refreshControls(){
   try{
     const response=await fetch('/control/status',{cache:'no-store'});if(!response.ok)throw new Error();
     const status=await response.json();
-    $('control-state').textContent=status.running?(status.mode==='browse'?'Browsing retained history. Recording is off.':'Recording mode. Check screen and audio health below.'):'Engine stopped. Browse history or start recording.';
+    $('control-state').textContent=status.running?(status.mode==='browse'?'Browsing retained history. Recording is off.':'Recording mode. Check screen and audio health below.'):(status.safetyStop || 'Engine stopped. Browse history or start recording.');
     $('browse-engine').disabled=$('start-engine').disabled=!status.enabled||status.running;
     $('stop-engine').disabled=!status.enabled||!status.managed;
   }catch{$('control-state').textContent='Recording controls unavailable. Restart the local web server.';}
@@ -225,8 +227,15 @@ function imageZoom(view, image, tools) {
   button('+',()=>paint(scale*1.5),'Zoom in'); button('Fit',()=>paint(1),'Fit image');
   view.ondblclick=()=>paint(scale>1?1:2);
   view.addEventListener('wheel',e=>{
-    if(!e.ctrlKey || initial)return;
-    e.preventDefault();paint(scale*Math.exp(-e.deltaY*.015));
+    if(initial)return;
+    if(e.ctrlKey){
+      e.preventDefault();paint(scale*Math.exp(-e.deltaY*.015));return;
+    }
+    if(scale<=1 || e.altKey || e.metaKey)return;
+    e.preventDefault();
+    const unit=e.deltaMode===1?16:e.deltaMode===2?view.clientHeight:1;
+    x-=e.deltaX*unit; y-=e.deltaY*unit;
+    paint();
   },{passive:false});
   view.addEventListener('gesturestart',e=>{e.preventDefault();initial=scale});
   view.addEventListener('gesturechange',e=>{e.preventDefault();if(initial)paint(initial*e.scale)});
@@ -238,6 +247,6 @@ function imageZoom(view, image, tools) {
   view.onpointermove=e=>{if(drag){x=e.clientX-drag[0];y=e.clientY-drag[1];paint()}};
   view.onlostpointercapture=view.onpointercancel=view.onpointerup=()=>{drag=null};
   image.draggable=false;
-  view.title='Pinch to zoom · Drag to move · Double-click to fit or enlarge';
+  view.title='Pinch to zoom · Two-finger scroll or drag to move · Double-click to fit or enlarge';
   paint();
 }

@@ -1,6 +1,6 @@
 # RewindRedo for Mac · source beta
 
-v3.2.0 · Build 9BB29615.030
+v3.4.1 · Build 9BB2DB63.038
 
 This source edition is for people building from source on Apple Silicon running macOS 14 or later. We publish source only. Keep compiled builds local. Personal use is intended to stay free. [MIT](../../LICENSE.md) permits commercial use of the covered code. Future paid business tools and support are separate plans.
 
@@ -12,13 +12,33 @@ This source edition is for people building from source on Apple Silicon running 
 4. Clear the fictional draft and reopen a saved revision. Only the instructions and reference IDs survive, without the underlying recording. Open Capture settings → Health to review the support summary.
 5. [Share feedback](https://github.com/chrislarkin-dev/RewindRedo/issues/new/choose) using invented examples. Respect [contribution privacy](../../.github/CONTRIBUTING.md).
 
+## Window and track acceptance
+
+Keep live recording off during the freeze investigation. These future checks require a separate authorized Mac with disposable history and fictional content.
+
+1. Use a selected app with two overlapping windows. Cover both with a different app. Confirm two independent frames, each labeled and searchable only for text visible in its own window. Verify covered content with permission.
+2. Move a selected window across the boundary of an unselected display. Check that it stops qualifying. Repeat with a blocked app, missing display, empty selection, no matching windows and outside the schedule. Check that no full screens are substituted.
+3. With two eligible apps and no schedule or blocks, opt into separate audio. Play distinct synthetic phrases and a third unselected tone. Verify independent playback files, transcripts, bundle IDs, simultaneous identical speech and no microphone or third source. Repeat with two windows of the same app and expect one playback source. Check source loss, browser helper behavior, sleep, stop and the final short clip.
+4. Compare CPU, memory, temperatures, latency, dropped chunks and storage against unrestricted capture before release.
+
+## Checking the workspace candidate
+
+With a test image open, pinch to enlarge it. Move two fingers diagonally across the trackpad without clicking. Reverse direction and reach all four corners. Check that search highlights move with the image. Dragging still works. At Fit, scrolling should move the page. Repeat in the browser companion.
+
+**On hold.** The following future checks require an approved build with app audio re-enabled. Keep recording off during investigation. Only test live audio in a separate disposable history with permission and no other recording in progress. Use fictional speech and two different playback apps.
+
+1. Play a lesson in one app and a different, unmistakable phrase in the other. Under Capture settings → Hours & audio choose Training Mode, refresh apps, select the lesson source and save. Check the app identifier before starting.
+2. Verify that only lesson audio is audible on replay and searchable. Check for zero new screen and microphone records. Close the lesson app while the other keeps playing. Check the warning and verify that no other audio is recorded, including after an output device change. Stop the engine.
+3. In a separate App + mic test use headphones. Read a fictional phrase that is also in the lesson. Check both sources independently, including the original audio, timestamps and searchable text. Check the selected display scope. Stop the engine.
+4. In Browse only, review missing transcripts in Health. Retry an individual test clip with known speech. Verify the result in both clients and confirm the source and recording time are unchanged.
+
 ## What stays on the Mac
 
 The history folder holds sensitive data. It may contain screen images and text, audio, transcripts, timestamps, application and window names, speaker labels and local settings. Confirm the path under Capture settings → Storage & login. The default is `~/Library/Application Support/RewindRedo/RewindHistory`. Retention is indefinite by default. Do not assume the history folder is encrypted by this app. Use account access controls and encrypted storage.
 
 The local browser companion and the Mac app share one engine. The browser companion listens on loopback. First builds and speech models can require downloads. This beta has file-based calendar and Zoom import. No provider sign-in is required. The local Ask mode retrieves evidence. Agent prompts are text you review and export yourself. Review every export for private details before sharing. A folder synced by another service may upload files automatically.
 
-Recording requires a separate decision. A selected display includes unrelated visible windows. Whole-Mac audio is separate from display scope. Rules and automatic masking can miss sensitive information. Obtain permission before recording. Stop the engine before quitting, upgrading, backing up or disconnecting a drive. See the [offline guide](Guide.html#maintenance).
+Recording requires a separate decision. Without an app filter a selected display includes unrelated visible windows. Whole-Mac audio is separate from display scope. Rules and automatic masking can miss sensitive information. Obtain permission before recording. Stop the engine before quitting, upgrading, backing up or disconnecting a drive. See the [offline guide](Guide.html#maintenance).
 
 ## After a restart
 

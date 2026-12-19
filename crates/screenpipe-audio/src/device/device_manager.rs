@@ -65,14 +65,17 @@ impl DeviceManager {
             crate::core::device::source_allowed(&device.device_type),
             "Audio source excluded by the session"
         );
-        if !self.devices().await.contains(device) {
-            return Err(anyhow!("device {device} not found"));
-        }
-
         if self.is_running(device) {
             return Err(anyhow!("Device {} already running.", device));
         }
 
+        let attempt = crate::core::session_guard::begin(&device.device_type)?;
+        if !self.devices().await.contains(device) {
+            return Err(anyhow!("device {device} not found"));
+        }
+        if let Some(start) = &attempt {
+            start.validate()?;
+        }
         let is_running = Arc::new(AtomicBool::new(false));
         let stream = match AudioStream::from_device(
             Arc::new(device.clone()),
@@ -89,6 +92,9 @@ impl DeviceManager {
             }
         };
 
+        if let Some(start) = &attempt {
+            start.validate()?;
+        }
         info!("starting recording for device: {}", device);
 
         self.streams.insert(device.clone(), Arc::new(stream));
@@ -109,9 +115,14 @@ impl DeviceManager {
     }
 
     pub async fn stop_all_devices(&self) -> Result<()> {
-        for pair in self.states.iter() {
-            let device = pair.key();
-            let _ = self.stop_device(device).await;
+        // Do not retain a DashMap shard lock across an await or another lookup.
+        let devices: Vec<_> = self
+            .streams
+            .iter()
+            .map(|entry| entry.key().clone())
+            .collect();
+        for device in devices {
+            let _ = self.stop_device(&device).await;
         }
 
         self.states.clear();
@@ -121,26 +132,42 @@ impl DeviceManager {
     }
 
     pub async fn stop_device(&self, device: &AudioDevice) -> Result<()> {
-        if !self.is_running(device) {
-            return Err(anyhow!("Device {} already stopped", device));
-        }
-
-        info!("Stopping device: {device}");
-
+        // The recording loop can already be marked stopped while the native
+        // stream is still alive. Take ownership exactly once before awaiting.
         if let Some(is_running) = self.states.get(device) {
-            is_running.store(false, Ordering::Relaxed)
+            is_running.store(false, Ordering::Relaxed);
         }
-
-        if let Some(p) = self.streams.get(device) {
-            let _ = p.value().stop().await;
-        }
-
-        self.streams.remove(device);
-
-        Ok(())
+        let (_, stream) = self
+            .streams
+            .remove(device)
+            .ok_or_else(|| anyhow!("Device {} already stopped", device))?;
+        info!("Stopping device: {device}");
+        stream.stop().await
     }
 
     pub fn is_running_mut(&self, device: &AudioDevice) -> Option<Arc<AtomicBool>> {
         self.states.get(device).map(|s| s.value().clone())
+    }
+}
+
+#[cfg(test)]
+mod teardown_tests {
+    use super::*;
+    use crate::core::device::DeviceType;
+
+    #[tokio::test]
+    async fn stopped_loop_still_disconnects_retained_stream() {
+        let manager = DeviceManager::new(false, false, false).await.unwrap();
+        let device = AudioDevice::new("fixture".into(), DeviceType::Input);
+        let (stream, _) = AudioStream::from_sender_for_test(Arc::new(device.clone()), 16000, 1);
+        let stream = Arc::new(stream);
+        manager.streams.insert(device.clone(), stream.clone());
+        manager
+            .states
+            .insert(device.clone(), Arc::new(AtomicBool::new(false)));
+        manager.stop_device(&device).await.unwrap();
+        assert!(stream.is_disconnected());
+        assert!(manager.stream(&device).is_none());
+        assert!(manager.stop_device(&device).await.is_err());
     }
 }

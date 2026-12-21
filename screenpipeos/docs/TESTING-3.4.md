@@ -35,3 +35,7 @@ The unchanged runner passed on retry. One frame, zero audio chunks, database qui
 ### Microphone preflight
 
 First microphone launch ended after rule acceptance and before the permission checkpoint. The lab lacked the required RewindMedia sibling. Updated setup to stage that helper, Whisper Tiny and the voice activity model in disposable storage. Audio tests require both models to be cached locally.
+
+### Microphone safety stop
+
+The corrected microphone-only run reached AudioReady, then stopped automatically for sustained system memory pressure. Peak sampled process CPU 14.5%, RSS 252144 KiB. macOS still reported warning level 2 after exit. No forced exit. This verifies a live safety trip, not audio acceptance or the cause of the historical freeze. Playback deferred until system pressure returns to normal.

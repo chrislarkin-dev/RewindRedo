@@ -145,3 +145,7 @@ Failed shutdown. The engine logged LabSleep, LabWake and LabWritesResumed in ord
 ### Audio shutdown follow-up
 
 Removed recording-map guards across asynchronous task waits, including the wake/restart path. Managed audio now reserves a second of the watchdog window by bounding manager shutdown at four seconds. Incomplete shutdown remains a failure and cannot emit Stopped. New lifecycle markers distinguish entry, completion and release of the local manager reference. The watchdog still forces exit after five seconds. The runner checks marker order. All 32 targeted audio tests passed including a blocked task regression, stream teardown and device fallback. These changes address risks found in review. The earlier forced exit has no confirmed cause.
+
+### Revised fifteen-minute microphone trial
+
+Passed on retry with simulated sleep and wake. Audio chunks grew from 14 at 450 seconds to 17 at 570 seconds and 28 at exit. Zero frames. All three wake markers and the audio teardown markers were in order. Exit took 97 ms including 69 ms after Stopped. Peak sampled CPU 128.4%, RSS 363424 KiB. Both readers verified the fully closed database without WAL or shared memory sidecars. This supplies live coverage for the previously synthetic-only clean-close path. This retry does not explain the earlier forced exit or prove physical sleep recovery.

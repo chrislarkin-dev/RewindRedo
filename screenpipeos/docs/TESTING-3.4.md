@@ -31,3 +31,7 @@ Fixed the runner’s display lookup to import AppKit after two preflight failure
 ### Display retry
 
 The unchanged runner passed on retry. One frame, zero audio chunks, database quick check OK, emergency stop without forced exit. Sampled peak CPU 101.3% of one core and RSS 186224 KiB. The earlier intermittent exit failure remains unresolved.
+
+### Microphone preflight
+
+First microphone launch ended after rule acceptance and before the permission checkpoint. The lab lacked the required RewindMedia sibling. Updated setup to stage that helper, Whisper Tiny and the voice activity model in disposable storage. Audio tests require both models to be cached locally.

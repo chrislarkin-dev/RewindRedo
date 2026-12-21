@@ -22,6 +22,16 @@ try{
   await copyFile(mode==='hold'?'target/debug/screenpipe':'target/debug/rewind-lab',bin+'/screenpipe');
   await copyFile('screenpipeos/dist/RewindRedo.app/Contents/Resources/runtime/target/debug/libRewindRules.dylib',bin+'/libRewindRules.dylib');
   await copyFile('screenpipeos/web/watchdog.mjs',web+'/watchdog.mjs');
+  await copyFile('screenpipeos/dist/RewindRedo.app/Contents/Resources/runtime/target/debug/RewindMedia',bin+'/RewindMedia');
+  if(['mic','playback'].includes(mode)){
+    const hub='/.cache/huggingface/hub/models--ggerganov--whisper.cpp';
+    const rev=(await readFile(process.env.HOME+hub+'/refs/main','utf8')).trim();
+    assert.match(rev,/^[0-9a-f]{40}$/);
+    for(const file of [hub+'/refs/main',hub+'/snapshots/'+rev+'/ggml-tiny.bin','/Library/Caches/screenpipe/vad/silero_vad_v5.onnx']){
+      await mkdir(root+file.slice(0,file.lastIndexOf('/')),{recursive:true});
+      await copyFile(process.env.HOME+file,root+file);
+    }
+  }
   const screen=mode==='screen';
   const displays=screen?[run('/usr/bin/swift',['-module-cache-path','screenpipeos/native/.build/ModuleCache','-e','import AppKit; print(CFUUIDCreateString(nil,CGDisplayCreateUUIDFromDisplayID(CGMainDisplayID())!.takeRetainedValue()) as String)'])]:[];
   if(screen)assert.match(displays[0],/^[0-9A-F-]{36}$/i);

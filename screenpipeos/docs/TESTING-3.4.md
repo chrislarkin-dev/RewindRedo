@@ -83,3 +83,7 @@ The extended lab compiled. The standard hold, source rejection and synthetic wat
 ### Repeated microphone cycles
 
 Both 52-second microphone-only runs passed. Each recorded one audio chunk and zero frames, with database quick check OK. Stop to exit took 346 and 482 ms. Peak sampled RSS was 283984 and 335968 KiB. These are separate processes. Their peaks alone do not establish a memory trend.
+
+### Repeated playback cycles
+
+Cycle one passed, one audio chunk and zero frames, exit in 80 ms. Cycle two logged a normal stop and exited in 1313 ms, but the read-only SQLite command returned status 1. Its error text was discarded and the disposable history was removed. Database integrity and output counts for that run are unknown. No claim of corruption or successful validation. Five of the six initial cycles passed all checks.

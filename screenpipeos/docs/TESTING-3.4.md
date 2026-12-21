@@ -103,3 +103,9 @@ The 180-second microphone-only trial passed. Two audio chunks at 90 seconds, fiv
 ### Extended playback validation failure
 
 Two audio chunks were visible at 90 seconds. At 180 seconds the engine stopped and exited in 60 ms. Peak sampled CPU 82%, RSS 315952 KiB. The final read-only SQLite check returned “unable to open” despite the successful midpoint read. This trial failed validation. Production remains on hold.
+
+### Read-only SQLite regression
+
+On this Mac the SQLite CLI reproduced the open error on eight of eight healthy synthetic WAL-format databases after clean close with no sidecars. The same CLI read all eight fixtures with both sidecars. This provides a plausible checker failure mechanism. The files from earlier trials were deleted so those particular failures cannot be attributed conclusively.
+
+After verified engine exit only, use immutable read-only access for a private history without WAL, shared memory or rollback journal files. Use normal read-only access otherwise, including all midpoint reads. Compare a second reader’s integrity result and row counts. Run `node screenpipeos/scripts/test-lab-database.mjs`. All eight fully checkpointed and eight pending-WAL fixtures passed with committed rows visible and writes refused.

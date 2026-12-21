@@ -152,7 +152,12 @@ try{
 
     if(mode==='playback')assert(played,'Synthetic playback did not run');
     assert(rssPeakKiB>0);
-    if(!screen)assert(journal.includes('AudioReady'));
+    if(!screen){
+      const lifecycle=['AudioReady','StopRequested','AudioStopping','AudioStopped','AudioReleased','Stopped'];
+      for(let i=1;i<lifecycle.length;i++){
+        assert(journal.includes(lifecycle[i-1])&&journal.indexOf(lifecycle[i])>journal.indexOf(lifecycle[i-1]));
+      }
+    }
     assert(journal.includes('Stopped'));
     if(screen){
       assert(journal.includes('StopRequested'));

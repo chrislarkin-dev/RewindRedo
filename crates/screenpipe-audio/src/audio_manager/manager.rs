@@ -101,6 +101,15 @@ struct MeetingEventData {
 }
 
 type RecordingHandlesMap = DashMap<AudioDevice, Arc<Mutex<JoinHandle<Result<()>>>>>;
+// Never hold a DashMap shard while waiting for a recording task mutex.
+// A concurrent wake/restart may need that shard to remove the same device.
+async fn abort_recordings(handles: &RecordingHandlesMap) {
+    let tasks: Vec<_> = handles.iter().map(|entry| entry.value().clone()).collect();
+    for task in tasks {
+        task.lock().await.abort();
+    }
+}
+
 const MEETING_AUDIO_FRAME_BUFFER: usize = 512;
 
 #[derive(Clone)]
@@ -445,10 +454,7 @@ impl AudioManager {
         // Stop producers FIRST: abort per-device recording tasks and the OS audio streams.
         // This must happen before killing the consumer so any audio already queued in the
         // crossbeam channel (including the final 30s flush) can still be drained.
-        for pair in self.recording_handles.iter() {
-            let handle = pair.value();
-            handle.lock().await.abort();
-        }
+        abort_recordings(&self.recording_handles).await;
         self.recording_handles.clear();
         self.device_manager.stop_all_devices().await?;
 
@@ -534,12 +540,9 @@ impl AudioManager {
             }
         }
 
-        if let Some(pair) = self.recording_handles.get(device) {
-            let handle = pair.value();
+        if let Some((_, handle)) = self.recording_handles.remove(device) {
             handle.lock().await.abort();
         }
-
-        self.recording_handles.remove(device);
 
         Ok(())
     }
@@ -1106,9 +1109,7 @@ impl AudioManager {
         if let Some(handle) = transcript.write().await.take() {
             handle.abort();
         }
-        for h in rec.iter() {
-            h.value().lock().await.abort();
-        }
+        abort_recordings(&rec).await;
 
         let _ = stop_device_monitor().await;
 
@@ -1167,10 +1168,9 @@ impl AudioManager {
             }
 
             // Abort the recording task
-            if let Some(pair) = self.recording_handles.get(device) {
-                pair.value().lock().await.abort();
+            if let Some((_, handle)) = self.recording_handles.remove(device) {
+                handle.lock().await.abort();
             }
-            self.recording_handles.remove(device);
         }
 
         // Store stopped devices for later restart
@@ -1417,10 +1417,9 @@ impl AudioManager {
     pub async fn check_stale_recording_handles(&self) -> Vec<String> {
         let mut stale_devices = Vec::new();
 
-        for pair in self.recording_handles.iter() {
-            let device = pair.key();
-            let handle = pair.value();
-
+        let tasks: Vec<_> = self.recording_handles.iter()
+            .map(|entry| (entry.key().clone(), entry.value().clone())).collect();
+        for (device, handle) in tasks {
             // Check if the JoinHandle has finished (task completed/crashed)
             if handle.lock().await.is_finished() {
                 stale_devices.push(device.to_string());
@@ -1640,9 +1639,7 @@ impl Drop for AudioManager {
             if let Some(handle) = transcript.write().await.take() {
                 handle.abort();
             }
-            for h in rec.iter() {
-                h.value().lock().await.abort();
-            }
+            abort_recordings(&rec).await;
         });
     }
 }
@@ -1651,6 +1648,27 @@ impl Drop for AudioManager {
 mod tests {
     use super::*;
     use crate::core::device::{AudioDevice, DeviceType};
+
+    #[tokio::test]
+    async fn shutdown_releases_device_map_before_waiting_for_task() {
+        let handles = RecordingHandlesMap::new();
+        let device = AudioDevice::new("test".into(), DeviceType::Input);
+        let task = Arc::new(Mutex::new(tokio::spawn(std::future::pending::<Result<()>>())));
+        handles.insert(device.clone(), task.clone());
+        let guard = task.lock().await;
+        let mut stopping = Box::pin(abort_recordings(&handles));
+        assert!(tokio::time::timeout(Duration::from_millis(20), &mut stopping).await.is_err());
+        assert!(handles.try_get_mut(&device).is_present());
+        drop(guard);
+        tokio::time::timeout(Duration::from_secs(1), stopping).await.unwrap();
+        assert!(session_cancelled(task).await);
+    }
+
+    async fn session_cancelled(task: Arc<Mutex<JoinHandle<Result<()>>>>) -> bool {
+        let mut worker = task.lock().await;
+        tokio::time::timeout(Duration::from_secs(1), &mut *worker)
+            .await.unwrap().unwrap_err().is_cancelled()
+    }
 
     #[test]
     fn test_central_handler_restart_result_defaults() {

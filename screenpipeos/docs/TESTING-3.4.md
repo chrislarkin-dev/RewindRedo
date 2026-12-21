@@ -141,3 +141,7 @@ Passed. The session grew from 45 frames at 450 seconds to 91 frames at 900 secon
 ### Fifteen-minute microphone and simulated wake result
 
 Failed shutdown. The engine logged LabSleep, LabWake and LabWritesResumed in order. Audio grew from 14 chunks before the simulated sleep to 17 at 570 seconds. After the 900-second stop request there was no Stopped marker. The watchdog forced exit at 5020 ms. Peak sampled CPU 60.4%, RSS 329376 KiB. Final database validation did not run. This differs from the earlier display failure, which occurred after Stopped. No production rollout.
+
+### Audio shutdown follow-up
+
+Removed recording-map guards across asynchronous task waits, including the wake/restart path. Managed audio now reserves a second of the watchdog window by bounding manager shutdown at four seconds. Incomplete shutdown remains a failure and cannot emit Stopped. New lifecycle markers distinguish entry, completion and release of the local manager reference. The watchdog still forces exit after five seconds. The runner checks marker order. All 32 targeted audio tests passed including a blocked task regression, stream teardown and device fallback. These changes address risks found in review. The earlier forced exit has no confirmed cause.

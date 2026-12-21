@@ -2397,8 +2397,15 @@ async fn main() -> anyhow::Result<()> {
             diagnostics::record(HealthEvent::ShutdownTimeout);
         }
     }
-    if !matches!(tokio::time::timeout(Duration::from_secs(5), audio_manager.shutdown()).await, Ok(Ok(()))) {
+    let managed_audio = local_edition && !record_args.browse_only && !config.disable_audio;
+    if managed_audio { diagnostics::record(HealthEvent::AudioStopping); }
+    // Leave one second for process teardown before the independent watchdog.
+    let budget = Duration::from_secs(if managed_audio { 4 } else { 5 });
+    let audio_clean = matches!(tokio::time::timeout(budget, audio_manager.shutdown()).await, Ok(Ok(())));
+    if !audio_clean {
         diagnostics::record(HealthEvent::ShutdownTimeout);
+    } else if managed_audio {
+        diagnostics::record(HealthEvent::AudioStopped);
     }
     if session_guard::fault() == Some(Fault::TeardownTimeout) {
         diagnostics::record(HealthEvent::TeardownTimeout);
@@ -2414,6 +2421,11 @@ async fn main() -> anyhow::Result<()> {
         drop(audio_manager);
     });
 
+    if managed_audio {
+        diagnostics::record(HealthEvent::AudioReleased);
+        anyhow::ensure!(audio_clean && session_guard::fault() != Some(Fault::TeardownTimeout),
+            "Audio shutdown incomplete");
+    }
     // A shutdown broadcast requests cleanup. Only the display task can
     // confirm that it has returned from VisionManager::shutdown.
     if managed_display {

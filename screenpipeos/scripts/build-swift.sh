@@ -16,7 +16,7 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$ROOT/screenpipeos/nat
 swiftc -parse-as-library -O -target arm64-apple-macosx14.0 -module-cache-path "$ROOT/screenpipeos/native/.build/ModuleCache" "$ROOT/screenpipeos/native/Sources/"*.swift -o "$APP/Contents/MacOS/RewindRedo"
 cat > "$APP/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict>
-<key>CFBundleExecutable</key><string>RewindRedo</string><key>CFBundleIdentifier</key><string>com.13to5.RewindRedo</string><key>CFBundleName</key><string>RewindRedo</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleShortVersionString</key><string>3.4.1</string><key>CFBundleVersion</key><string>38</string>
+<key>CFBundleExecutable</key><string>RewindRedo</string><key>CFBundleIdentifier</key><string>com.13to5.RewindRedo</string><key>CFBundleName</key><string>RewindRedo</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleShortVersionString</key><string>3.4.2</string><key>CFBundleVersion</key><string>39</string>
 <key>CFBundleIconFile</key><string>RewindRedo.icns</string>
 <key>NSMicrophoneUsageDescription</key><string>RewindRedo records audio for local transcripts when you choose Start recording.</string>
 <key>NSAudioCaptureUsageDescription</key><string>Include system audio in your local history while recording.</string>
@@ -35,7 +35,7 @@ D="$R/target/debug"
 mkdir -p "$D" "$R/screenpipeos/"{web/dist,docs,scripts}
 cp screenpipeos/docs/{Guide.html,example-playbook.json} "$APP/Contents/Resources/"
 cp screenpipeos/scripts/control.mjs "$R/screenpipeos/scripts/"
-cp screenpipeos/web/{engine-control,storage,server,access}.mjs "$R/screenpipeos/web/"
+cp screenpipeos/web/{engine-control,storage,server,access,watchdog}.mjs "$R/screenpipeos/web/"
 cp screenpipeos/web/dist/{style.css,index.html,app.js,features.js} "$R/screenpipeos/web/dist/"
 printf '[]\n' > "$R/screenpipeos/docs/features.json"
 cp target/debug/screenpipe "$D/"

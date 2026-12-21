@@ -55,8 +55,8 @@ with tempfile.TemporaryDirectory(prefix="RewindRedo test ",dir="/private/tmp") a
                 time.sleep(.4)
         assert status["data_dir"]==str(store)
         assert status["health"]["frame_status"]==status["health"]["audio_status"]=="disabled"
-        assert status["version"]=="3.4.1" and status["build"]=="9BB2DB63.038"
-        assert "v3.4.1" in get("/").decode() and not json.loads(get("/api/history"))["items"]
+        assert status["version"]=="3.4.2" and status["build"]=="9BB3077B.039"
+        assert "v3.4.2" in get("/").decode() and not json.loads(get("/api/history"))["items"]
         assert json.loads(get("/control/status"))["pid"]==control("status")["pid"]
         print("PASS installed runtime, isolated empty history, browser and engine agree, no audio or screen capture")
         token=sp.check_output(["target/debug/screenpipe","auth","token"],cwd=runtime,env=env,stderr=sp.DEVNULL).decode().strip()
@@ -179,7 +179,7 @@ with tempfile.TemporaryDirectory(prefix="RewindRedo test ",dir="/private/tmp") a
     journal = store / "rewind-health.log"
     assert journal.stat().st_size <= 65536 and journal.stat().st_mode & 0o077 == 0
     lines = journal.read_text().splitlines()
-    assert lines and all(re.fullmatch(r"\d{13} 9BB2DB63\.038 (BrowseStart|ServerStarting|StopRequested|Stopped)",line) for line in lines)
+    assert lines and all(re.fullmatch(r"\d{13} 9BB3077B\.039 (BrowseStart|ServerStarting|StopRequested|Stopped)",line) for line in lines)
     assert lines[0].endswith(" BrowseStart") and lines[-1].endswith(" Stopped")
     assert not (store / "logs/engine-launch.log").exists()
     assert not list(store.glob("screenpipe.*.log")) and not list(store.glob("last-panic*"))

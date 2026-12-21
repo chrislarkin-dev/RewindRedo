@@ -1,6 +1,6 @@
 # RewindRedo roadmap
 
-v3.4.1 · Build 9BB2DB63.038
+v3.4.2 · Build 9BB3077B.039
 
 **Development status** — The [source edition](BETA.md) includes an offline welcome demo, nested code checks and quit warnings. Local search, manual meeting links, movie drafts, playbook revisions, document previews, sound classification, rule backups, drive checks and a private support report are available in source. The first-run [community example](../../.github/CONTRIBUTING.md) uses fictional data. [Direct sync](SYNC.md) needs client registrations, implementation and consent. The hobbyist track publishes source only. Clean-machine acceptance remains open. Signing and binary distribution are deferred.
 
@@ -10,7 +10,7 @@ The product test for 2.0 is a single request. “Find the meeting where we appro
 
 **Recording hold applies to every milestone.** Keep all live recording off, including isolated tests, until the freeze is understood. Do not use a second Mac to bypass the hold. Work with fictional fixtures, simulated clocks and offline diagnostics. Understanding the cause comes first. Any subsequent hardware acceptance requires separate authorization and a disposable history. No milestone enables an account, retention change, online lookup or external action by default.
 
-Only 3.4.1 is in progress. Later versions are proposed planning targets. Existing partial features are identified below. The earlier schedule at the end of this document is historical.
+3.4.2 is a workspace safety candidate. 3.4.1 remains the installed Dev version. Later versions are proposed planning targets. Existing partial features are identified below. The earlier schedule at the end of this document is historical.
 
 ### 3.4.1 · Stability and incident investigation
 
@@ -18,6 +18,29 @@ Only 3.4.1 is in progress. Later versions are proposed planning targets. Existin
 - **Feature agent 1.** Stop a managed session under sustained processing stalls, persistent capture failures or memory pressure. Preserve bounded, content-free counters, explain the interruption and require manual restart. Simulate transient and sustained faults, stalled startup, overload and cancellation. Verify the first failure survives retries.
 - Implemented in workspace and tested offline: startup deadline checks, callback exit classification, device cleanup, bounded transcription waits, runtime heartbeat and sustained memory pressure monitoring, repeated window failure shutdown and private stop notices. See [thresholds and limits](DIAGNOSTICS.md#managed-overload-protection). Incident attribution and hardware acceptance remain open.
 - Before release, validate diagnostic privacy, shutdown, restart, upgrade permissions, real trackpad behavior and recovery. Hardware checks in [beta acceptance](BETA.md) remain blocked by the recording hold.
+
+### 3.4.2 · Return to single-source capture in stages
+
+The v3.2.0 Hybrid library is the comparison point. Its checks covered retrieval and media, without live capture acceptance. The v3.3.0 experiment selected one app through a Core Audio process tap. The first freeze followed that test. The v3.4.0 window and separate app track implementation came later. Causation remains open. Preserve newer history, private logging and shutdown safeguards.
+
+| Safety improvement | Workspace behavior and offline check |
+| --- | --- |
+| Remove process taps | Exclude the module from production builds. Reject legacy requests instead of substituting a global audio mix. |
+| Independent watchdog | A separate Node process owns the recording engine and checks a dedicated heartbeat. Test an unresponsive dummy and loss of the heartbeat. |
+| Resource budgets | Monitor CPU and resident memory, cap managed recording and transcription queues at eight items each, and retain existing pressure checks. Test threshold crossings and recovery. |
+| Emergency stop | A private local socket bypasses the ordinary controller lock. Test graceful exit and forced termination only against disposable child processes. |
+| Durable checkpoints | Record fixed startup stages and watchdog decisions without media, text or process names. Verify that local markers survive child exit. |
+| Source isolation | Preview screen-only, microphone-only or playback-only rules. Reject legacy combined modes. Test both native decisions and Rust validation. |
+| Conservative startup | Browse only. The managed engine, controller and UI block recording, including automatic resume. No saved setting or environment switch lifts the hold. |
+
+**Reintroduction sequence after incident review and authorization.** Preserve v3.2 as a reference in a separate checkout. Never point an older engine at the active library. Start each stage with disposable fixtures. Record software version, resource peaks, restart behavior and any unrelated OS errors. Stop at the first unexpected source, stall, missing checkpoint, resource trip or corrupted result.
+
+1. Verify browse, search, replay and restore independently of capture.
+2. In a separately approved build, evaluate one display with audio off. Verify exclusions and emergency stop.
+3. Add microphone alone, then playback alone in separate builds. Verify no screen frames or opposite-source samples, then test disconnect and restart.
+4. Consider combinations only after individual acceptance. Require a fresh, explicit opt-in for each experimental scope. Reintroduce individual windows before considering separate app tracks. Keep process taps excluded.
+
+See [watchdog limits and recovery](DIAGNOSTICS.md#independent-watchdog). No live test is authorized by this plan.
 
 ### 3.5.0 · Capture on demand
 

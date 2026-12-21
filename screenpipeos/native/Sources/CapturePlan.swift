@@ -42,6 +42,7 @@ struct CapturePlan: Codable, Equatable {
     var audio = false // v1.5 switch, retained when reading existing settings
     enum AudioSource: String, Codable, CaseIterable {
         case off = "Off", mic = "Microphone", playback = "Mac playback", both = "Both"
+        case micOnly = "Microphone only", playbackOnly = "Playback only"
         case training = "Training Mode", meeting = "App + mic"
         case tracks = "Separate track per app"
         var appScoped: Bool { self == .training || self == .meeting }
@@ -50,10 +51,12 @@ struct CapturePlan: Codable, Equatable {
     var audioSource: AudioSource?
     var turbo: Bool?
     var source: AudioSource { tracks ? .tracks : guarded ? .off : (audioSource ?? (audio ? .both : .off)) }
-    var microphone: Bool { source == .mic || source == .both || source == .meeting }
-    var playback: Bool { source == .playback || source == .both || source.appScoped || tracks }
+    var audioOnly: Bool { source == .micOnly || source == .playbackOnly }
+    var microphone: Bool { source == .micOnly || source == .mic || source == .both || source == .meeting }
+    var playback: Bool { source == .playbackOnly || source == .playback || source == .both || source.appScoped || tracks }
     var flags: Int32 {
         var value: Int32 = 16 // reject old engines with an incompatible audio policy
+        if audioOnly { value |= 128 }
         if microphone { value |= 1 }
         if scope != .all || guarded { value |= 2 }
         if playback { value |= 4 }
@@ -72,6 +75,9 @@ struct CapturePlan: Codable, Equatable {
     var sound: Bool { source != .off }
     var needsWindows: Bool { isolated || !Self.names(blocked).isEmpty }
     var invalid: String? {
+        if audioSource == .micOnly || audioSource == .playbackOnly {
+            if scope != .all || guarded || audio { return "Audio-only plans require no display filters, schedules or legacy audio switch." }
+        }
         if scope == .windows || scope == .selectedWindows {
             guard let windowApps, !windowApps.isEmpty else { return "Choose at least one app." }
             guard windowApps.allSatisfy({ id, label in
@@ -105,6 +111,8 @@ struct CapturePlan: Codable, Equatable {
             return names + "\nEach matching window is saved separately, even when covered. " + (tracks ? "Each app’s playback includes all its tabs and windows. Microphone off." : "Audio off.")
         }
         switch source {
+        case .micOnly: return "Microphone only. No screen or Mac playback."
+        case .playbackOnly: return "Whole-Mac playback only. No screen or microphone."
         case .training: return "Only this app’s audio will be recorded. Screens and microphone are off. Other tabs in this app may be included."
         case .meeting: return "Entire qualifying displays, this app’s audio and your microphone will be recorded. The mic can hear your speakers."
         case .both, .playback: return "Entire qualifying displays and whole-Mac playback will be recorded."
@@ -112,6 +120,7 @@ struct CapturePlan: Codable, Equatable {
         }
     }
     var summary: String {
+        if audioOnly { return recordingNotice }
         if source == .training { return "Training Mode · App audio only" }
         var title = someDisplays ? "\(displays.count) selected" : "All displays"
         if isolated { title += topOnly ? " · Top window only" : " · App windows only" }
@@ -121,7 +130,7 @@ struct CapturePlan: Codable, Equatable {
         guard CGDisplayIsActive(display) != 0, let uuid = CGDisplayCreateUUIDFromDisplayID(display)?.takeRetainedValue() else { return nil }
         return CFUUIDCreateString(nil, uuid) as String
     }
-    func includes(_ key: String) -> Bool { source != .training && (!someDisplays || displays.contains(key)) }
+    func includes(_ key: String) -> Bool { !audioOnly && source != .training && (!someDisplays || displays.contains(key)) }
     func matches(_ window: WindowSample) -> Bool {
         guard isolated, !topOnly || window.top else { return false }
         if scope == .matching { return Self.names(apps).contains(window.owner.lowercased()) }

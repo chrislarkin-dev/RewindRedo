@@ -6,7 +6,7 @@ import SwiftUI
 import AppKit
 import AVKit
 
-let appBuildLabel = "v3.4.1 · Build 9BB2DB63.038"
+let appBuildLabel = "v3.4.2 · Build 9BB3077B.039"
 
 struct HistoryRecord: Codable, Identifiable, Hashable {
     let id: String
@@ -301,6 +301,10 @@ struct ScreenAccess {
 
     func update(_ action: EngineAction = .status) async {
         #if !GUEST_DEMO
+        if action == .start {
+            actionError="Recording is on hold. Use Browse only."
+            return
+        }
         if checkingAccess && action != .stop { return }
         if (action == .start || action == .browse) && !planReady {
             actionError = accessMessage
@@ -325,7 +329,7 @@ struct ScreenAccess {
                     try HistoryStorage.save(plan,to:location)
                 }
                 try AppAudio.validate(plan)
-                guard plan.source == .training || screenAccess.allowed() else {
+                guard plan.audioOnly || screenAccess.allowed() else {
                     throw ClientError(message:"Recording has not started. Open Capture settings → Health to set up screen access. If already enabled, quit and reopen this copy.")
                 }
             }
@@ -724,7 +728,13 @@ struct HistoryWindow: View {
                 if model.resumeAt != nil {
                     Button("Stay stopped"){model.cancelTimer()}
                 } else if model.process?.mode == "record" {
-                    PauseMenu(model:model)
+                    Button("Emergency stop",role:.destructive) {
+                        model.cancelTimer()
+                        Task {
+                            do { _ = try await model.engine.control(.emergency) }
+                            catch { model.actionError = "Emergency signal failed. Check the local watchdog." }
+                        }
+                    }
                 }
                 #endif
                 if !model.engine.direct {
@@ -737,7 +747,7 @@ struct HistoryWindow: View {
                     } else if !model.external {
                         Button("Browse only") { Task { await model.update(.browse) } }
                         #if !GUEST_DEMO
-                        Button("Start recording…") { confirmCapture = true }.disabled(!model.planReady)
+                        Text("Recording on hold").foregroundStyle(.secondary)
                         #endif
                     }
                 }
@@ -774,7 +784,7 @@ struct HistoryWindow: View {
                             Button("Check access again") { Task { await model.preparePlan(); await model.update() } }
                         }
                     }
-                    Text("Open Capture settings to choose displays, block apps or set hours. Start recording uses the saved rules. Stop the engine to change them.")
+                    Text("Browse only is available. Recording is blocked while we investigate the freeze. You can preview capture settings.")
                     #endif
                     if let path = model.process?.data_dir { Text(path).font(.caption.monospaced()).textSelection(.enabled) }
                 }.frame(maxWidth: 530, maxHeight: .infinity, alignment: .leading).padding(36)

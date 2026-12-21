@@ -183,10 +183,11 @@ impl AudioManager {
         };
 
         let channel_config = &options.channel_config;
+        let capacity = |n: usize| if crate::core::device::managed_session() { n.min(8) } else { n };
         let (recording_sender, recording_receiver) =
-            crossbeam::channel::bounded(channel_config.recording_capacity);
+            crossbeam::channel::bounded(capacity(channel_config.recording_capacity));
         let (transcription_sender, transcription_receiver) =
-            crossbeam::channel::bounded(channel_config.transcription_capacity);
+            crossbeam::channel::bounded(capacity(channel_config.transcription_capacity));
 
         let recording_handles = DashMap::new();
 

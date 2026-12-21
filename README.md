@@ -1,6 +1,6 @@
 # RewindRedo
 
-**v3.4.1 · Build 9BB2DB63.038 · Source candidate.** Use Browse only. Keep live recording off while we investigate a Mac freeze. See [diagnostics and limitations](screenpipeos/docs/DIAGNOSTICS.md).
+**v3.4.2 · Build 9BB3077B.039 · Source candidate.** Use Browse only. Keep live recording off while we investigate a Mac freeze. See [diagnostics and limitations](screenpipeos/docs/DIAGNOSTICS.md).
 
 **Find the moment. Hear it again. Turn it into steps you can repeat.**
 
@@ -38,7 +38,7 @@ The browser companion shares the same history. Both clients let you add individu
 
 ## Build on macOS
 
-**v3.4.1 · Build 9BB2DB63.038** · Apple Silicon · macOS 14 or later
+**v3.4.2 · Build 9BB3077B.039** · Apple Silicon · macOS 14 or later
 
 Choose **Browse only** for the Hybrid workspace. Scrub thumbnails or use Play to advance through loaded captures every two seconds. Pin moments until you disconnect or quit. Intelligence (⌥⌘I) searches local evidence and links each result to its source. Use Filters for dates, order and capture type.
 

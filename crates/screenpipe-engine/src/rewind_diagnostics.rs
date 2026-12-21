@@ -20,6 +20,10 @@ static JOURNAL: OnceLock<Mutex<Journal>> = OnceLock::new();
 pub enum Event {
     BrowseStart,
     CaptureStart,
+    RulesAccepted,
+    PermissionsChecking,
+    CaptureWorkersStarting,
+    CaptureWorkersReady,
     RulesRejected,
     ServerStarting,
     AudioStarting,
@@ -80,7 +84,7 @@ impl Journal {
 
     fn record(&mut self, event: Event) -> io::Result<()> {
         let line = format!(
-            "{} 9BB2DB63.038 {:?}\n",
+            "{} 9BB3077B.039 {:?}\n",
             chrono::Utc::now().timestamp_millis(),
             event
         );

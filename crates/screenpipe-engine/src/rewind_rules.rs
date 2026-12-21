@@ -14,18 +14,30 @@ struct Plan {
     sample: Option<Sample>,
     apps: std::collections::HashSet<String>,
 }
-fn app_audio_permitted(flags: i32) -> bool {
-    flags & 32 == 0
+// The new audio-only flag also makes older engines reject these plans.
+pub const RECORDING_HOLD: bool = true;
+
+fn sources(flags: i32) -> anyhow::Result<(bool, bool, bool, bool)> {
+    let turbo = flags & 8 != 0;
+    Ok(match flags & !8 {
+        16 | 18 if !turbo => (false, false, false, false),
+        145 => (true, false, turbo, true),
+        148 => (false, true, turbo, true),
+        _ => anyhow::bail!("Choose one source. Combined and experimental capture are suspended"),
+    })
 }
 
 #[test]
-fn app_audio_on_hold_even_for_saved_plans() {
-    for flags in 16..=31 {
-        assert!(app_audio_permitted(flags));
+fn isolated_sources_reject_legacy_and_combined_plans() {
+    for flags in -1..=255 {
+        assert_eq!(
+            sources(flags).is_ok(),
+            matches!(flags, 16 | 18 | 145 | 148 | 153 | 156)
+        );
     }
-    for flags in [52, 53, 54, 55, 60, 61, 62, 63] {
-        assert!(!app_audio_permitted(flags));
-    }
+    assert_eq!(sources(145).unwrap(), (true, false, false, true));
+    assert_eq!(sources(148).unwrap(), (false, true, false, true));
+    assert!(RECORDING_HOLD);
 }
 static PLAN: OnceLock<Plan> = OnceLock::new();
 
@@ -42,7 +54,7 @@ pub fn load(dir: &std::path::Path) -> anyhow::Result<Option<(bool, bool, bool, b
     let path = std::ffi::CString::new(path.as_os_str().as_bytes())?;
     // The library is signed alongside this executable and kept open for the
     // process lifetime. rr_decide takes a borrowed, immutable byte buffer.
-    let (handle, decide) = unsafe {
+    let (_handle, decide) = unsafe {
         let handle = libc::dlopen(path.as_ptr(), libc::RTLD_NOW | libc::RTLD_LOCAL);
         anyhow::ensure!(!handle.is_null(), "RewindRedo capture rules unavailable");
         let sym = libc::dlsym(handle, c"rr_decide".as_ptr());
@@ -53,58 +65,16 @@ pub fn load(dir: &std::path::Path) -> anyhow::Result<Option<(bool, bool, bool, b
         )
     };
     let flags = unsafe { decide(data.as_ptr(), data.len(), 0, 0) };
-    anyhow::ensure!(
-        (16..=31).contains(&flags)
-            || matches!(flags, 52 | 53 | 54 | 55 | 60 | 61 | 62 | 63 | 82 | 86 | 94),
-        "Invalid RewindRedo capture rules"
-    );
-    let scoped = flags & 32 != 0;
-    // Release hold. Reject these rules before enumerating processes or
-    // opening any hardware, even when the web client initiates startup.
-    anyhow::ensure!(
-        app_audio_permitted(flags),
-        "App audio unavailable pending hardware verification"
-    );
-    if scoped {
-        let rules: serde_json::Value = serde_json::from_slice(&data)?;
-        let bundle = rules["audioBundleID"]
-            .as_str()
-            .ok_or_else(|| anyhow::anyhow!("Choose an app for audio"))?;
-        screenpipe_audio::core::process_tap::select_app(bundle)?;
-    }
-    let mut apps = std::collections::HashSet::new();
-    let sample = if flags & 64 != 0 {
-        if flags & 4 != 0 {
-            let rules: serde_json::Value = serde_json::from_slice(&data)?;
-            let ids = rules["windowApps"]
-                .as_object()
-                .ok_or_else(|| anyhow::anyhow!("Missing apps"))?;
-            anyhow::ensure!(
-                (1..=4).contains(&ids.len()),
-                "Choose up to four apps for audio"
-            );
-            apps.extend(ids.keys().cloned());
-        }
-        let symbol = unsafe { libc::dlsym(handle, c"rr_sample".as_ptr()) };
-        anyhow::ensure!(!symbol.is_null(), "Window capture unavailable");
-        Some(unsafe { std::mem::transmute::<*mut libc::c_void, Sample>(symbol) })
-    } else {
-        None
-    };
+    let selected = sources(flags)?;
     let plan = Plan {
-        sample,
-        apps,
+        sample: None,
+        apps: Default::default(),
         data,
         decide,
         restricted: flags & 2 != 0,
     };
     anyhow::ensure!(PLAN.set(plan).is_ok(), "Rules already loaded");
-    Ok(Some((
-        flags & 1 != 0,
-        flags & 4 != 0,
-        flags & 8 != 0,
-        scoped && flags & 1 == 0,
-    )))
+    Ok(Some(selected))
 }
 
 pub fn managed() -> bool {

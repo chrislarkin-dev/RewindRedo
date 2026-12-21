@@ -131,12 +131,7 @@ async fn stop_ack(rx: oneshot::Receiver<()>, limit: std::time::Duration) -> bool
 impl AudioStream {
     /// Build an AudioStream for `device`.
     ///
-    /// `use_coreaudio_tap` is a user-level experimental flag. When true AND
-    /// the target is System Audio on macOS 14.4+, the stream is backed by a
-    /// CoreAudio Process Tap (no ScreenCaptureKit session). In every other
-    /// case (flag off, non-macOS, macOS <14.4, mic input, specific output)
-    /// the existing cpal/SCK path runs unchanged — existing users see no
-    /// behavior change.
+    /// Reject legacy process tap requests without falling back to a global mix.
     pub async fn from_device(
         device: Arc<AudioDevice>,
         is_running: Arc<AtomicBool>,
@@ -166,75 +161,12 @@ impl AudioStream {
 
         #[cfg(not(all(target_os = "linux", feature = "pulseaudio")))]
         let (audio_config, stream_thread) = {
-            // macOS 14.4+: try CoreAudio Process Tap for System Audio.
-            // Bypasses SCK display enumeration which fails after sleep/wake.
-            // Gated behind `use_coreaudio_tap` so the SCK path stays the
-            // default until the experimental flag is explicitly turned on.
             #[cfg(target_os = "macos")]
-            let scoped_output = super::process_tap::selected_app().is_some()
-                && device.device_type == super::device::DeviceType::Output;
-            #[cfg(target_os = "macos")]
-            let use_process_tap = {
-                use super::device::{DeviceType, MACOS_OUTPUT_AUDIO_DEVICE_NAME};
-                if scoped_output {
-                    anyhow::ensure!(device.name == MACOS_OUTPUT_AUDIO_DEVICE_NAME
-                        && super::process_tap::is_process_tap_available(),
-                        "Selected app audio requires a supported process tap");
-                }
-                (scoped_output || use_coreaudio_tap)
-                    && device.device_type == DeviceType::Output
-                    && device.name == MACOS_OUTPUT_AUDIO_DEVICE_NAME
-                    && super::process_tap::is_process_tap_available()
-            };
-            #[cfg(not(target_os = "macos"))]
-            let use_process_tap = false;
-
-            if use_process_tap {
-                #[cfg(target_os = "macos")]
-                {
-                    match super::process_tap::spawn_process_tap_capture(
-                        tx.clone(),
-                        is_running.clone(),
-                        is_disconnected.clone(),
-                    ).await {
-                        Ok((config, thread)) => {
-                            drop(stream_control_rx);
-                            (config, thread)
-                        }
-                        Err(e) if scoped_output || is_disconnected.load(Ordering::Acquire) || super::device::managed_session() => return Err(e),
-                        Err(e) => {
-                            tracing::warn!("Process Tap failed, falling back to SCK: {}", e);
-                            Self::start_cpal_stream(
-                                &device,
-                                tx,
-                                stream_control_rx,
-                                &is_running,
-                                &is_disconnected,
-                                &stream_control_tx,
-                                windows_input_aec,
-                                macos_input_vpio,
-                            )
-                            .await?
-                        }
-                    }
-                }
-                #[cfg(not(target_os = "macos"))]
-                {
-                    unreachable!()
-                }
-            } else {
-                Self::start_cpal_stream(
-                    &device,
-                    tx,
-                    stream_control_rx,
-                    &is_running,
-                    &is_disconnected,
-                    &stream_control_tx,
-                    windows_input_aec,
-                    macos_input_vpio,
-                )
-                .await?
-            }
+            anyhow::ensure!(!use_coreaudio_tap, "Core Audio process taps are excluded from this build");
+            Self::start_cpal_stream(
+                &device, tx, stream_control_rx, &is_running, &is_disconnected,
+                &stream_control_tx, windows_input_aec, macos_input_vpio,
+            ).await?
         };
 
         Ok(AudioStream {

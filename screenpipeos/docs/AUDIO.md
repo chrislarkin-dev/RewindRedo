@@ -1,8 +1,10 @@
 # RewindRedo audio
 
+**v3.4.2 safety candidate.** Browse only. The managed build blocks live recording. Capture instructions below describe prior behavior or future acceptance work. Review the [staged recovery plan](ROADMAP.md) before any future hardware testing.
+
 For setup see the [offline guide](Guide.html) and [release roadmap](ROADMAP.md).
 
-v3.4.1 · Build 9BB2DB63.038
+v3.4.2 · Build 9BB3077B.039
 
 **First goal** — Find the moment someone made a decision, hear the original words, and see why a particular name was suggested. Keep everything local until a person explicitly opts into an integration.
 

@@ -242,3 +242,34 @@ mod tests {
         ));
     }
 }
+
+// fd 3 is a dedicated duplex pipe inherited from the controller's watchdog.
+// No media, text, PID or device name crosses it. Loss of the supervisor
+// cancels capture even when the application window is gone.
+#[cfg(target_os = "macos")]
+pub fn connect_supervisor() -> anyhow::Result<()> {
+    use std::os::fd::FromRawFd;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    anyhow::ensure!(std::env::var("REWINDREDO_SUPERVISED").as_deref() == Ok("1"));
+    let fd = unsafe { libc::fcntl(3, libc::F_DUPFD_CLOEXEC, 4) };
+    anyhow::ensure!(fd >= 0, "Missing supervisor pipe");
+    let pipe = unsafe { std::os::unix::net::UnixStream::from_raw_fd(fd) };
+    pipe.peer_addr()?;
+    pipe.set_nonblocking(true)?;
+    let mut pipe = tokio::net::UnixStream::from_std(pipe)?;
+    tokio::spawn(async move {
+        loop {
+            let mut byte = [0; 1];
+            tokio::select! {
+                _ = pipe.read(&mut byte) => break,
+                _ = tokio::time::sleep(TICK) => {
+                    if pipe.write_all(b"H").await.is_err() { break; }
+                }
+            }
+        }
+        unsafe {
+            libc::raise(libc::SIGINT);
+        }
+    });
+    Ok(())
+}

@@ -1,8 +1,24 @@
 # Local diagnostics
 
-v3.4.1 · Build 9BB2DB63.038
+v3.4.2 · Build 9BB3077B.039
 
-**Keep recording off during the freeze investigation.** Training Mode and App + mic are on hold. The cause of the freeze is unknown. Existing rules stay on disk. Starting a session with a held mode fails before opening the audio source. The separate ScreenCaptureKit track option is experimental and starts off. A different app or a global audio mix is never substituted for that selection.
+**Keep recording off during the freeze investigation.** Training Mode and App + mic are on hold. The cause of the freeze is unknown. Existing rules stay on disk. Starting a session with a held mode fails before opening the audio source. The separate ScreenCaptureKit track option is suspended. A different app or a global audio mix is never substituted for that selection.
+
+## Independent watchdog
+
+The 3.4.2 managed build blocks recording before device access. The following controls are implemented for later staged validation. Browse only does not use the capture watchdog. The installed 3.4.1 app has no independent watchdog.
+
+The controller launches a separate supervisor for recording. Only its own child can be signaled. It expects a first pulse within 30 seconds and another within 15 seconds. A monitor polls macOS ps at one-second intervals. A stop is requested at 15 consecutive samples of 300% CPU or higher, five consecutive samples of at least 4 GiB resident memory, or three consecutive unavailable samples. CPU is expressed in units of one logical core. These are provisional shutdown thresholds, not OS-enforced hard caps. Managed audio queues each hold at most eight items. The existing pressure and queue deadlines still apply.
+
+A recording session has an Emergency stop button and a separate Terminal command from the workspace root, independent of the engine API and controller lock.
+
+```sh
+node screenpipeos/scripts/control.mjs emergency
+```
+
+The command requires the matching port and owner-only socket. No PID is accepted. Acknowledgement means the request was sent. Verify exit separately. The supervisor sends SIGINT and allows five seconds before SIGKILL. Forced exit may lose a partial clip or an in-flight write. No automatic reboot, restart or signal to other apps. A frozen kernel or an unscheduled supervisor can still prevent intervention.
+
+The latest watchdog run for each port writes fixed lifecycle markers to ~/Library/Application Support/RewindRedo/Safety/<port>.log with owner-only permissions. The next session replaces that log. The history journal separately checkpoints rule acceptance, permission checking, worker startup and readiness. Preserve both before another run. Offline coverage uses simulated resource readings, dummy child processes and a synthetic heartbeat. Live capture and hardware safety are unverified.
 
 ## Investigation status · 3.4.1
 

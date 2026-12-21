@@ -10,7 +10,7 @@ const dataDir=await mkdtemp(join(tmpdir(),'rr-fault-'));
 const engine=createEngineControl({dataDir,repo:dataDir,port:3030});
 const current=join(dataDir,'rewind-health.log');
 const previous=join(dataDir,'rewind-health.previous.log');
-const rows=(...events)=>events.map(event=>'1790000000000 9BB2DB63.038 '+event+'\n').join('');
+const rows=(...events)=>events.map(event=>'1790000000000 9BB3077B.039 '+event+'\n').join('');
 try {
   for(const event of ['WindowFailed','MemoryPressure','AudioOverloaded','RuntimeStalled','TeardownTimeout','MonitorFailed']){
     await writeFile(current,rows('CaptureStart',event,'Stopped','SECRET'),{mode:0o600});

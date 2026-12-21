@@ -387,6 +387,14 @@ import AppKit
         p=CapturePlan()
         p.audio=true
         precondition(decision(0)==21)
+        var solo = CapturePlan()
+        solo.audioSource = .micOnly
+        precondition(solo.flags == 145 && solo.microphone && !solo.playback && !solo.includes("any"))
+        solo.audioSource = .playbackOnly
+        precondition(solo.flags == 148 && !solo.microphone && solo.playback && !solo.includes("any"))
+        solo.hours = true
+        precondition(solo.invalid != nil)
+        print("PASS single-source audio never includes screens or the other input")
         p.audioSource = .mic;precondition(decision(0)==17)
         p.audioSource = .playback;precondition(decision(0)==20)
         p.turbo=true;precondition(decision(0)==28)

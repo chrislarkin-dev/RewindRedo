@@ -1,4 +1,6 @@
 // Local process lifecycle only. Never accepts an executable, path, port or shell command from HTTP.
+import {startSupervised,emergency} from './watchdog.mjs';
+const recordingHold=true;
 import {checkVolume,recordingCapacity} from './storage.mjs';
 import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -121,6 +123,8 @@ export function createEngineControl({repo, dataDir, port, enabled=true, capture=
     return {...current,enabled,data_dir:dataDir,port,...(safetyStop?{safetyStop}:{})};}
   async function action(action){
     if(!enabled)throw new Error('Process controls are disabled for this engine URL.');
+    if(action==='emergency'){await emergency(port);return {running:true,managed:true,mode:'record',data_dir:dataDir,port};}
+    if(action==='start'&&capture&&recordingHold)throw Error('Recording is on hold. Use Browse only.');
     if(!['start','browse','stop'].includes(action))throw new Error('Unsupported engine action.');
     await writableStorage();
     const release=await acquireControl(dataDir);
@@ -153,11 +157,20 @@ export function createEngineControl({repo, dataDir, port, enabled=true, capture=
       let child;
       {
         checkVolume(dataDir);
-        child=spawn(binary,['record','--data-dir',dataDir,'--port',String(port),'--disable-telemetry','--audio-transcription-engine','whisper-tiny','--transcription-mode','realtime','--disable-keyboard-capture','--disable-clipboard-capture',...(browse?['--browse-only']:[])],{
+        const args=['record','--data-dir',dataDir,'--port',String(port),'--disable-telemetry','--audio-transcription-engine','whisper-tiny','--transcription-mode','realtime','--disable-keyboard-capture','--disable-clipboard-capture',...(browse?['--browse-only']:[])];
+        const options={
           detached:true,stdio:'ignore',env:{...process.env,REWINDREDO_REQUIRE_RULES:'1',SCREENPIPE_DATA_DIR:dataDir,RUST_LOG:'error',SCREENPIPE_LOG:'error',SCREENPIPE_NO_REMINDERS:'1',SCREENPIPE_NO_UPDATE_CHECK:'1'}
-        });
-        await new Promise((ok,bad)=>{child.once('spawn',ok);child.once('error',bad);});
-        await writeFile(pidFile,String(child.pid)+'\n',{mode:0o600});child.unref();
+        };
+        let pid;
+        if(browse){
+          child=spawn(binary,args,options);
+          await new Promise((ok,bad)=>{child.once('spawn',ok);child.once('error',bad);});
+          pid=child.pid;child.unref();
+        }else{
+          pid=await startSupervised(args,options.env);
+        }
+        try{await writeFile(pidFile,String(pid)+'\n',{mode:0o600});}
+        catch(error){if(!browse)await emergency(port);throw error;}
       }
       await sleep(500);
       if(!(await inspect()).running)throw new Error('Engine exited during startup. Check rewind-health.log in the history folder and verify the drive.');

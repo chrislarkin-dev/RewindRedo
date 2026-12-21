@@ -523,15 +523,7 @@ async fn list_audio_devices_uncached() -> Result<Vec<AudioDevice>> {
         // remains stable regardless of which physical display anchors the stream.
         #[cfg(target_os = "macos")]
         {
-            // On macOS 14.4+, Process Tap always works for system audio —
-            // no SCK display enumeration needed.
-            if super::process_tap::is_process_tap_available() {
-                devices.push(AudioDevice::new(
-                    MACOS_OUTPUT_AUDIO_DEVICE_NAME.to_string(),
-                    DeviceType::Output,
-                ));
-            } else {
-                // Fallback: SCK display enumeration for macOS < 14.4
+            if source_allowed(&DeviceType::Output) {
                 match get_screen_capture_host().await {
                     Ok(screen_capture_host) => {
                         let has_display = screen_capture_host
@@ -735,16 +727,7 @@ pub async fn default_output_device() -> Result<AudioDevice> {
 
     #[cfg(target_os = "macos")]
     {
-        // On macOS 14.4+, Process Tap provides reliable system audio capture
-        // without needing SCK display enumeration.
-        if super::process_tap::is_process_tap_available() {
-            return Ok(AudioDevice::new(
-                MACOS_OUTPUT_AUDIO_DEVICE_NAME.to_string(),
-                DeviceType::Output,
-            ));
-        }
-
-        // Fallback: SCK display-based capture for macOS < 14.4
+        anyhow::ensure!(source_allowed(&DeviceType::Output), "Playback disabled");
         match get_screen_capture_host().await {
             Ok(host) => {
                 let has_display = host

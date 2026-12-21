@@ -190,7 +190,7 @@ struct CapturePreferences: View {
                         Button("Remove"){ plan.windowApps?.removeValue(forKey:id) }
                     }
                 }
-                Text(plan.tracks ? "Separate playback tracks · Microphone off" : "Audio off · Choose separate app tracks in Hours & audio.")
+                Text(plan.tracks ? "Separate playback tracks · Microphone off" : "Audio off · App tracks suspended.")
                     .foregroundStyle(.secondary)
             }
             Toggle("Only the frontmost matching window on the Mac",isOn:$plan.topOnly)
@@ -255,21 +255,18 @@ struct CapturePreferences: View {
                 DatePicker("Until",selection:clock(\.end),displayedComponents:.hourAndMinute)
                 Spacer()
             }.disabled(!plan.hours)
-            Text("Local time. An end time earlier than the start rolls into the next day. Start recording yourself to arm the schedule.").foregroundStyle(.secondary)
+            Text("Local time. An end time earlier than the start rolls into the next day. Schedules remain inactive during the recording hold.").foregroundStyle(.secondary)
             Divider()
+            Text("Recording is on hold. Preview a single source for later validation. Off means screens only. Combined and experimental sources are suspended.").font(.callout)
             Picker("Audio source",selection:Binding(get:{plan.isolated ? plan.source : (plan.audioSource ?? plan.source)},set:{ choice in
                 plan.audioSource=choice;plan.audio=false
                 if !choice.appScoped { plan.audioBundleID=nil }
             })) {
-                ForEach(CapturePlan.AudioSource.allCases.filter { plan.isolated ? ($0 == .off || $0 == .tracks) : $0 != .tracks },id:\.self) { choice in
-                    Text(choice.rawValue).tag(choice).disabled((choice.appScoped && !AppAudio.verified) || (choice == .tracks ? (plan.scope == .matching || plan.hours || !CapturePlan.names(plan.blocked).isEmpty) : plan.guarded && choice != .off))
+                ForEach(CapturePlan.AudioSource.allCases.filter { $0 == .off || $0 == .micOnly || $0 == .playbackOnly || $0 == plan.source },id:\.self) { choice in
+                    Text(choice.rawValue).tag(choice).disabled(choice != .off && (plan.guarded || plan.scope != .all || (choice != .micOnly && choice != .playbackOnly)))
                 }
             }
-            if plan.isolated {
-                Text("One playback track per selected app with an eligible window. All its tabs and windows can be heard, including those on other displays. The mic stays off. Schedules and app blocks require audio off.").font(.callout)
-            } else if !AppAudio.verified {
-                Text(AppAudio.hold).font(.callout).foregroundStyle(.secondary)
-            } else if plan.source.appScoped { AudioAppPicker(plan:$plan) }
+            if plan.audioOnly { Text(plan.recordingNotice) }
             Picker("Local speech model",selection:Binding(get:{plan.turbo ?? false},set:{plan.turbo=$0})) {
                 Text("Whisper Tiny · efficient").tag(false)
                 Text("Whisper Large v3 Turbo · quantized").tag(true)

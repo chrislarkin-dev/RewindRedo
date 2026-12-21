@@ -13,7 +13,7 @@ struct ProcessStatus: Decodable, Sendable {
     var safetyStop: String? = nil
 }
 
-enum EngineAction: String { case status, start, browse, stop }
+enum EngineAction: String { case status, start, browse, stop, emergency }
 
 // Installed copies carry their own runtime. Source probes use the checkout.
 actor LocalEngine {
@@ -122,8 +122,7 @@ actor LocalEngine {
         guard action != .start else { throw ClientError(message:"Guest demo cannot record desktop activity.") }
         let bytes = try run(node, ["screenpipeos/scripts/control.mjs",action.rawValue])
         #else
-        let location = try HistoryStorage.current()
-        if action == .start || action == .browse { try HistoryStorage.prepare(location) }
+        if action == .start || action == .browse { try HistoryStorage.prepare(HistoryStorage.current()) }
         let paths = [node.path]
         guard let node = paths.first(where: FileManager.default.isExecutableFile(atPath:)) else {
             throw ClientError(message: "Install Node 22 or later at /usr/local/bin or /opt/homebrew/bin.")

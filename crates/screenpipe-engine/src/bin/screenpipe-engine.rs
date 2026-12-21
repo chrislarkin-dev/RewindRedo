@@ -467,6 +467,11 @@ async fn main() -> anyhow::Result<()> {
     }
     let local_data_dir = get_base_dir(&record_args.data_dir)?;
     if local_edition {
+        if !record_args.browse_only {
+            anyhow::ensure!(!screenpipe_engine::rewind_rules::RECORDING_HOLD, "Recording is on hold. Use Browse only");
+            #[cfg(target_os = "macos")]
+            screenpipe_engine::rewind_overload::connect_supervisor()?;
+        }
         diagnostics::start(&local_data_dir, record_args.browse_only)?;
     }
     let saved_retention = local_data_dir.join("screenpipeos-retention.json");
@@ -523,7 +528,7 @@ async fn main() -> anyhow::Result<()> {
     }
     #[cfg(target_os = "macos")]
     if !record_args.browse_only {
-        if let Some((mic, playback, turbo, training)) = screenpipe_engine::rewind_rules::load(&local_data_dir).inspect_err(|_| diagnostics::record(HealthEvent::RulesRejected))? {
+        if let Some((mic, playback, turbo, audio_only)) = screenpipe_engine::rewind_rules::load(&local_data_dir).inspect_err(|_| diagnostics::record(HealthEvent::RulesRejected))? {
             if screenpipe_engine::rewind_rules::tracks() {
                 screenpipe_audio::core::device::limit_to_app_tracks()?;
                 config.disable_meeting_detector = true;
@@ -532,7 +537,7 @@ async fn main() -> anyhow::Result<()> {
             }
             config.disable_audio = !mic && !playback;
             // Do not enable an experimental tap through old global preferences.
-            if local_edition && playback && config.experimental_coreaudio_system_audio {
+            if local_edition && config.experimental_coreaudio_system_audio {
                 diagnostics::record(HealthEvent::RulesRejected);
                 anyhow::bail!("Experimental audio tap on hold pending hardware verification");
             }
@@ -544,8 +549,9 @@ async fn main() -> anyhow::Result<()> {
             } else {
                 AudioTranscriptionEngine::WhisperTiny
             };
-            config.disable_vision = training || record_args.disable_vision;
-            if training {
+            config.disable_vision = audio_only || record_args.disable_vision;
+            diagnostics::record(HealthEvent::RulesAccepted);
+            if audio_only {
                 config.disable_meeting_detector = true;
                 config.disable_snapshot_compaction = true;
             }
@@ -882,6 +888,7 @@ async fn main() -> anyhow::Result<()> {
     if !record_args.browse_only {
         use screenpipe_core::permissions;
 
+        diagnostics::record(HealthEvent::PermissionsChecking);
         let need_screen = !config.disable_vision;
         let need_audio = !config.disable_audio
             && screenpipe_audio::core::device::source_allowed(&screenpipe_audio::core::device::DeviceType::Input);
@@ -1294,6 +1301,7 @@ async fn main() -> anyhow::Result<()> {
     }
 
     // Create VisionManager for event-driven capture on all monitors
+    if local_edition && !record_args.browse_only { diagnostics::record(HealthEvent::CaptureWorkersStarting); }
     let mut overload = (local_edition && !record_args.browse_only)
         .then(screenpipe_engine::rewind_overload::Monitor::start)
         .transpose()?;
@@ -1883,6 +1891,7 @@ async fn main() -> anyhow::Result<()> {
             .italic()
     );
 
+    if local_edition && !record_args.browse_only { diagnostics::record(HealthEvent::CaptureWorkersReady); }
     // Isolated audio is delivered by a single coordinator. It never starts
     // an ordinary input/output device or a Core Audio process tap.
     let (track_stop, mut stop_tracks) = tokio::sync::oneshot::channel::<()>();

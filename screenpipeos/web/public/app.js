@@ -175,8 +175,8 @@ async function refreshControls(){
   try{
     const response=await fetch('/control/status',{cache:'no-store'});if(!response.ok)throw new Error();
     const status=await response.json();
-    $('control-state').textContent=status.running?(status.mode==='browse'?'Browsing retained history. Recording is off.':'Recording mode. Check screen and audio health below.'):(status.safetyStop || 'Engine stopped. Browse history or start recording.');
-    $('browse-engine').disabled=$('start-engine').disabled=!status.enabled||status.running;
+    $('control-state').textContent=status.running?(status.mode==='browse'?'Browsing retained history. Recording is off.':'Recording mode. Check screen and audio health below.'):(status.safetyStop || 'Recording is on hold. Browse saved history.');
+    $('browse-engine').disabled=!status.enabled||status.running; $('start-engine').disabled=true;
     $('stop-engine').disabled=!status.enabled||!status.managed;
   }catch{$('control-state').textContent='Recording controls unavailable. Restart the local web server.';}
 }

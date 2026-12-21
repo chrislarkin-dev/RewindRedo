@@ -23,7 +23,7 @@ try{
   await copyFile('screenpipeos/dist/RewindRedo.app/Contents/Resources/runtime/target/debug/libRewindRules.dylib',bin+'/libRewindRules.dylib');
   await copyFile('screenpipeos/web/watchdog.mjs',web+'/watchdog.mjs');
   const screen=mode==='screen';
-  const displays=screen?[run('/usr/bin/swift',['-e','import CoreGraphics; print(CFUUIDCreateString(nil,CGDisplayCreateUUIDFromDisplayID(CGMainDisplayID())!.takeRetainedValue()) as String)'])]:[];
+  const displays=screen?[run('/usr/bin/swift',['-module-cache-path','screenpipeos/native/.build/ModuleCache','-e','import AppKit; print(CFUUIDCreateString(nil,CGDisplayCreateUUIDFromDisplayID(CGMainDisplayID())!.takeRetainedValue()) as String)'])]:[];
   if(screen)assert.match(displays[0],/^[0-9A-F-]{36}$/i);
   const plan={scope:screen?'selected':'all',displays,apps:'',blocked:'',topOnly:false,hours:false,
     weekdays:[2,3,4,5,6],start:540,end:1020,audio:false,turbo:false,

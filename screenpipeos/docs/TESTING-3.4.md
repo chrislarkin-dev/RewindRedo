@@ -23,3 +23,7 @@ Ten targeted engine tests and five audio guard tests passed. The standard engine
 Only on a prepared Mac with consent, use `node screenpipeos/scripts/test-lab.mjs screen --live` for the main display with audio disabled. Close sensitive windows and silence notifications. Review the result before separately testing `mic` or `playback` in place of `screen`. Playback can include all Mac audio. Supply a non-sensitive test signal. No per-app audio or automatic chaining.
 
 The runner requests emergency stop after 18 seconds for screen or 52 seconds for audio, measured from launch. The lab engine has a separate 65-second exit timer after validating its temporary root. These safeguards depend on a responsive OS. The runner checks lifecycle events, sampled process CPU and memory, database integrity and frame versus audio row counts. Row counts alone cannot establish content fidelity or distinguish two audio inputs. A force kill, interrupted runner or missing exit confirmation requires checking for remaining processes and temporary data under /private/tmp/rr-live-* before retrying. No production rollout follows automatically.
+
+### First display trial
+
+Fixed the runner’s display lookup to import AppKit after two preflight failures. Main display only reached worker readiness. Emergency stop at 18 seconds logged Stopped, but the watchdog had to force exit after five seconds. **Failed shutdown.** Output checks did not run. Audio trials paused for investigation.

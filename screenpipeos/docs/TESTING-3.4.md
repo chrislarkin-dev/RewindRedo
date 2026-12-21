@@ -137,3 +137,7 @@ For the 15-minute playback run, append `--route-tone` after `--quarter` to repea
 ### Fifteen-minute main-display result
 
 Passed. The session grew from 45 frames at 450 seconds to 91 frames at 900 seconds, with zero audio rows. Both SQLite readers agreed and integrity checks passed. DisplayStopped preceded Stopped. Exit took 531 ms including 12 ms after Stopped. Peak sampled CPU 67.2%, RSS 222000 KiB. No forced exit.
+
+### Fifteen-minute microphone and simulated wake result
+
+Failed shutdown. The engine logged LabSleep, LabWake and LabWritesResumed in order. Audio grew from 14 chunks before the simulated sleep to 17 at 570 seconds. After the 900-second stop request there was no Stopped marker. The watchdog forced exit at 5020 ms. Peak sampled CPU 60.4%, RSS 329376 KiB. Final database validation did not run. This differs from the earlier display failure, which occurred after Stopped. No production rollout.

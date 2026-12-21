@@ -109,3 +109,11 @@ Two audio chunks were visible at 90 seconds. At 180 seconds the engine stopped a
 On this Mac the SQLite CLI reproduced the open error on eight of eight healthy synthetic WAL-format databases after clean close with no sidecars. The same CLI read all eight fixtures with both sidecars. This provides a plausible checker failure mechanism. The files from earlier trials were deleted so those particular failures cannot be attributed conclusively.
 
 After verified engine exit only, use immutable read-only access for a private history without WAL, shared memory or rollback journal files. Use normal read-only access otherwise, including all midpoint reads. Compare a second reader’s integrity result and row counts. Run `node screenpipeos/scripts/test-lab-database.mjs`. All eight fully checkpointed and eight pending-WAL fixtures passed with committed rows visible and writes refused.
+
+### Extended playback follow-up and release decision
+
+The diagnostic repeat using the previous checker saw two chunks at midpoint and a clean exit in 204 ms. Only the main database remained. Both normal read-only opens failed, including the CLI retry after one second. This matches the synthetic missing-sidecar failure. Its final counts are unknown.
+
+The next 180-second playback trial using the revised checker passed. Two chunks at midpoint, five at exit, zero frames. Both readers agreed and quick checks passed. Both sidecars were present on this run, so the no-sidecar branch has synthetic coverage. Exit took 126 ms. Peak sampled CPU 93.4%, RSS 322864 KiB.
+
+Across this campaign, seven of eight short cycles and three of five extended sessions passed all checks. Three playback validations failed after process exit. There were no forced exits. Final holds, source rejection and 16 synthetic database trials passed. Test histories and processes were removed. Production stays on hold. Three-minute single-source trials do not establish all-day reliability, content fidelity, combined-source operation or the cause of the historical freeze.

@@ -169,3 +169,7 @@ The first physical wake trial was deferred before recording because of sustained
 ### System-wide audio hardware result
 
 The standalone CoreAudio trial switched the Mac default output from built-in speakers to an active HDMI device, verified the HDMI route after five seconds, then restored the original device. The original input and output were verified afterward. This trial did not record. A five-minute wait for normal memory pressure expired before recorder launch. Live continuity is a separate check.
+
+### Physical sleep trial with recording off
+
+The first observation period expired before the sleep command ran. On retry macOS accepted the sleep request, but its power log measured zero seconds asleep and an immediate wake due to HID activity. The engine monitor did not confirm the expected power notifications. This is not a recovery pass. No production deployment.

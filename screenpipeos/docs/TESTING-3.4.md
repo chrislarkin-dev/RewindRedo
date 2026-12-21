@@ -43,3 +43,7 @@ The corrected microphone-only run reached AudioReady, then stopped automatically
 ### Microphone retry after recovery
 
 The runner now waits up to a minute for ten continuous seconds of normal macOS pressure, then checks again before launch. The hold, rejection and simulated watchdog checks passed. The microphone-only retry passed after recovery. One audio chunk, zero frames, database quick check OK, emergency stop and clean exit. Peak sampled CPU 59.7%, RSS 289472 KiB. Playback trials use a short synthetic voice signal once the audio worker is ready.
+
+### Playback preflight
+
+Two one-minute preflight windows ended without ten consecutive seconds of normal memory pressure. Neither launched the playback engine or played the test signal. Playback capture, extended reliability and production acceptance remain pending. No change to safety thresholds.

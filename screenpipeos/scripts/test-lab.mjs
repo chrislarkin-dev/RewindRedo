@@ -17,7 +17,8 @@ const extended=quarter||(!offline&&process.argv[4]==='--extended');
 const wake=quarter&&mode==='mic'&&process.argv[5]==='--simulate-wake';
 const route=quarter&&mode==='playback'&&process.argv[5]==='--route-tone';
 const physical=extended&&!quarter&&mode==='mic'&&process.argv[5]==='--manual-wake';
-const expected=offline?(process.argv[2]?3:2):(wake||route||physical)?6:extended?5:4;
+const systemOutput=extended&&!quarter&&mode==='playback'&&process.argv[5]==='--system-output';
+const expected=offline?(process.argv[2]?3:2):(wake||route||physical||systemOutput)?6:extended?5:4;
 assert.equal(process.argv.length,expected,'Unexpected test arguments');
 process.umask(0o077);
 const root=await mkdtemp('/private/tmp/rr-live-');
@@ -69,7 +70,7 @@ try{
     SCREENPIPEOS_DATA_DIR:dir,SCREENPIPE_NO_UPDATE_CHECK:'1',SCREENPIPE_NO_REMINDERS:'1',
     REWINDREDO_REQUIRE_RULES:'1',REWIND_LAB_SOURCE:offline?'mic':mode,HF_HUB_OFFLINE:'1'};
   if(wake)env.REWIND_LAB_WAKE='1';
-  if(route)run('/usr/bin/swiftc',['-module-cache-path','screenpipeos/native/.build/ModuleCache',
+  if(route||systemOutput)run('/usr/bin/swiftc',['-target','arm64-apple-macosx14.0','-module-cache-path','screenpipeos/native/.build/ModuleCache',
     'screenpipeos/scripts/test-audio-route.swift','-o',root+'/route']);
   if(extended)env.REWIND_LAB_DURATION=quarter?'quarter':'extended';
   const log=root+'/Library/Application Support/RewindRedo/Safety/'+port+'.log';
@@ -111,6 +112,14 @@ try{
       }catch(error){console.error(error.message);halfway=-1;}
       console.log({halfway});
       if(physical&&halfway>0)console.log('Ready for manual sleep and wake');
+    }
+    if(systemOutput&&!routeTried&&elapsed>=95000&&halfway>0&&
+       (await events(dir+'/rewind-health.log')).includes('AudioReady')){
+      routeTried=true;
+      try{
+        routed=run(root+'/route',['--system-output']).startsWith('PASS');
+        console.log({systemOutputRestored:routed});
+      }catch{console.error('System switch or restoration unverified');}
     }
     if(route&&!routeTried&&elapsed>=455000){
       routeTried=true;
@@ -218,7 +227,7 @@ print(json.dumps(out))
         assert(journal.includes(ordered[i-1])&&journal.indexOf(ordered[i])>journal.indexOf(ordered[i-1]));
       }
     }
-    if(route)assert(routed,'Device switch was not verified');
+    if(route||systemOutput)assert(routed,'Device switch was not verified');
     if(wake||route)assert(afterRecovery>halfway&&audio>afterRecovery,'Missing post-transition output');
     if(extended){
       assert(halfway>0,'No confirmed first-half output');

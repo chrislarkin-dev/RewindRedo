@@ -77,4 +77,42 @@ func exercise() throws {
     }
     print("PASS built-in to HDMI to built-in playback with unchanged default")
 }
-do { try exercise() } catch { print("Route trial unavailable or failed"); exit(1) }
+func setOutput(_ device: AudioObjectID) throws {
+    var key = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDefaultOutputDevice,
+        mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+    var value = device
+    guard AudioObjectSetPropertyData(system, &key, 0, nil, 4, &value) == noErr else {
+        throw Failure.unavailable
+    }
+    for _ in 0..<20 {
+        Thread.sleep(forTimeInterval: 0.05)
+        if try read(system, kAudioHardwarePropertyDefaultOutputDevice) == device { return }
+    }
+    throw Failure.changed
+}
+
+func switchDefault() throws {
+    let (original, hdmi) = try routes()
+    let input = try read(system, kAudioHardwarePropertyDefaultInputDevice)
+    let selector = kAudioHardwarePropertyDefaultOutputDevice
+    guard try read(system, selector) == original else { throw Failure.changed }
+    defer {
+        if (try? read(system, selector)) == hdmi { try? setOutput(original) }
+    }
+    try setOutput(hdmi)
+    Thread.sleep(forTimeInterval: 5)
+    guard try read(system, selector) == hdmi else { throw Failure.changed }
+    try setOutput(original)
+    Thread.sleep(forTimeInterval: 0.5)
+    guard try read(system, selector) == original,
+          try read(system, kAudioHardwarePropertyDefaultInputDevice) == input else { throw Failure.changed }
+    print("PASS default output switched to HDMI and restored; input unchanged")
+}
+
+do {
+    if CommandLine.arguments.dropFirst().first == "--system-output" {
+        try switchDefault()
+    } else {
+        try exercise()
+    }
+} catch { print("Route trial unavailable or failed"); exit(1) }

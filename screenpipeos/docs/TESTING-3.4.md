@@ -161,3 +161,7 @@ The full offline beta passed again on a disposable, ad hoc signed copy of the wo
 Actual system suspension and unlock have not been verified. For an attended trial use `node screenpipeos/scripts/test-lab.mjs mic --live --extended --manual-wake`. Wait for the readiness message at 90 seconds, sleep the Mac briefly, wake and unlock it promptly. This mode checks macOS will-sleep and did-wake notifications, resumed writes and new audio after recovery. It does not initiate power changes, schedule wake or accept simulated callbacks as physical recovery.
 
 Keep production on hold. Earlier microphone forced exit remains unexplained. The successful playback test switched the test player's hardware output without changing the macOS default. System-default switching and physical sleep are distinct from the tests completed.
+
+### Attended test preflight
+
+The first physical wake trial was deferred before recording because of sustained macOS memory warnings. Confirmed built-in and HDMI outputs are available. Prepared a new opt-in `playback --live --extended --system-output` test. It waits for recording readiness and midpoint data before briefly switching the Mac default output, verifies the requested device, restores the original output and checks that input stayed unchanged. The default route is not switched by the normal playback test.

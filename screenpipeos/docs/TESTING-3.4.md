@@ -165,3 +165,7 @@ Keep production on hold. Earlier microphone forced exit remains unexplained. The
 ### Attended test preflight
 
 The first physical wake trial was deferred before recording because of sustained macOS memory warnings. Confirmed built-in and HDMI outputs are available. Prepared a new opt-in `playback --live --extended --system-output` test. It waits for recording readiness and midpoint data before briefly switching the Mac default output, verifies the requested device, restores the original output and checks that input stayed unchanged. The default route is not switched by the normal playback test.
+
+### System-wide audio hardware result
+
+The standalone CoreAudio trial switched the Mac default output from built-in speakers to an active HDMI device, verified the HDMI route after five seconds, then restored the original device. The original input and output were verified afterward. This trial did not record. A five-minute wait for normal memory pressure expired before recorder launch. Live continuity is a separate check.

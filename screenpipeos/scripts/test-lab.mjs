@@ -18,6 +18,16 @@ const dir=root+'/RewindHistory',bin=root+'/target/debug',web=root+'/screenpipeos
 const run=(cmd,args)=>execFileSync(cmd,args,{encoding:'utf8',timeout:15000,stdio:['ignore','pipe','ignore']}).trim();
 let safe=true;
 try{
+  const pressure=()=>run('/usr/sbin/sysctl',['-n','kern.memorystatus_vm_pressure_level']);
+  if(!offline){
+    let normal=0;
+    for(let i=0;i<60;i++){
+      normal=pressure()==='1'?normal+1:0;
+      if(normal>=11)break;
+      await wait(1000);
+    }
+    assert(normal>=11,'Live test deferred before launch: memory pressure did not stay normal for ten seconds');
+  }
   for(const path of [dir,bin,web])await mkdir(path,{recursive:true});
   await copyFile(mode==='hold'?'target/debug/screenpipe':'target/debug/rewind-lab',bin+'/screenpipe');
   await copyFile('screenpipeos/dist/RewindRedo.app/Contents/Resources/runtime/target/debug/libRewindRules.dylib',bin+'/libRewindRules.dylib');
@@ -51,9 +61,11 @@ try{
     REWINDREDO_REQUIRE_RULES:'1',REWIND_LAB_SOURCE:offline?'mic':mode,HF_HUB_OFFLINE:'1'};
   const log=root+'/Library/Application Support/RewindRedo/Safety/'+port+'.log';
   const events=async file=>(await readFile(file,'utf8').catch(()=>'' )).trim().split('\n').map(l=>l.split(' ').at(-1)).filter(s=>/^[A-Za-z]+$/.test(s));
+  if(!offline)assert.equal(pressure(),'1','Memory pressure changed during setup');
   safe=false;
   const pid=await startSupervised(args,env);
   const start=performance.now(),limit=offline?8000:screen?18000:52000;
+  let played=false,attempted=false;
   let sent=false,cpuPeak=0,rssPeakKiB=0,sampleAt=0;
   for(;;){
     const marks=await events(log);
@@ -69,12 +81,21 @@ try{
         }
       }catch{} // The engine may have exited between polls.
     }
+    if(mode==='playback'&&!attempted&&elapsed>=15000&&elapsed<40000&&
+        (await events(dir+'/rewind-health.log')).includes('AudioReady')){
+      attempted=true;
+      try{
+        run('/usr/bin/say',['Rewind Redo playback test. The blue folder contains three example pages.']);
+        played=true;
+      }catch{console.error('Playback signal unavailable');}
+    }
     if(!sent&&elapsed>=limit){sent=true;await emergency(port).catch(()=>{});}
     if(elapsed>70000)throw Error('Exit unverified');
     await wait(200);
   }
   const journal=await events(dir+'/rewind-health.log'),marks=await events(log);
   console.log(mode,marks.join(' '),journal.join(' '));
+  if(!offline)console.log({cpuPeak,rssPeakKiB});
   assert(!marks.includes('ForcedExit'));
   if(mode==='hold'){
     assert.deepEqual(journal,[]);
@@ -82,9 +103,11 @@ try{
   }else if(mode==='reject'){
     assert(journal.includes('RulesRejected')&&!journal.includes('PermissionsChecking'));
   }else{
-    console.log({cpuPeak,rssPeakKiB});
+
+    if(mode==='playback')assert(played,'Synthetic playback did not run');
     assert(rssPeakKiB>0);
     if(!screen)assert(journal.includes('AudioReady'));
+    assert(journal.includes('Stopped'));
     assert(marks.includes('EmergencyStop')&&journal.includes('CaptureWorkersReady'));
     assert(!journal.some(e=>/Failed|Timeout|Stalled|Pressure|Overloaded/.test(e)));
     const counts=run('/usr/bin/sqlite3',['-readonly',dir+'/db.sqlite','PRAGMA quick_check; SELECT (SELECT count(*) FROM frames),(SELECT count(*) FROM audio_chunks);']).split('\n');

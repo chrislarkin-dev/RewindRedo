@@ -39,3 +39,7 @@ First microphone launch ended after rule acceptance and before the permission ch
 ### Microphone safety stop
 
 The corrected microphone-only run reached AudioReady, then stopped automatically for sustained system memory pressure. Peak sampled process CPU 14.5%, RSS 252144 KiB. macOS still reported warning level 2 after exit. No forced exit. This verifies a live safety trip, not audio acceptance or the cause of the historical freeze. Playback deferred until system pressure returns to normal.
+
+### Microphone retry after recovery
+
+The runner now waits up to a minute for ten continuous seconds of normal macOS pressure, then checks again before launch. The hold, rejection and simulated watchdog checks passed. The microphone-only retry passed after recovery. One audio chunk, zero frames, database quick check OK, emergency stop and clean exit. Peak sampled CPU 59.7%, RSS 289472 KiB. Playback trials use a short synthetic voice signal once the audio worker is ready.

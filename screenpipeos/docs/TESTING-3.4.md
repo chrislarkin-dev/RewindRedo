@@ -27,3 +27,7 @@ The runner requests emergency stop after 18 seconds for screen or 52 seconds for
 ### First display trial
 
 Fixed the runner’s display lookup to import AppKit after two preflight failures. Main display only reached worker readiness. Emergency stop at 18 seconds logged Stopped, but the watchdog had to force exit after five seconds. **Failed shutdown.** Output checks did not run. Audio trials paused for investigation.
+
+### Display retry
+
+The unchanged runner passed on retry. One frame, zero audio chunks, database quick check OK, emergency stop without forced exit. Sampled peak CPU 101.3% of one core and RSS 186224 KiB. The earlier intermittent exit failure remains unresolved.

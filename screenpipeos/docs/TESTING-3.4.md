@@ -133,3 +133,7 @@ The macOS wake handler correctly requested new display and audio streams. A foll
 The standalone synthetic player completed built-in → HDMI → built-in with each output ID checked at playback completion. The default output stayed unchanged. This is an application-level device switch, not a system-default switch.
 
 For the 15-minute playback run, append `--route-tone` after `--quarter` to repeat the player switch after 455 seconds. For the microphone run, `--simulate-wake` invokes the actual engine sleep handler, then its wake handler six seconds later. This exercises database write pause, wake and stream invalidation without suspending the host. The lab skips the hard-coded port 3030 health request to avoid probing unrelated services. Both trials check audio growth at 450, 570 and 900 seconds. Neither mode is enabled in the installed application.
+
+### Fifteen-minute main-display result
+
+Passed. The session grew from 45 frames at 450 seconds to 91 frames at 900 seconds, with zero audio rows. Both SQLite readers agreed and integrity checks passed. DisplayStopped preceded Stopped. Exit took 531 ms including 12 ms after Stopped. Peak sampled CPU 67.2%, RSS 222000 KiB. No forced exit.

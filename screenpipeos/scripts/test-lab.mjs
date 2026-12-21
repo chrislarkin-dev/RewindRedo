@@ -118,6 +118,11 @@ try{
     assert(rssPeakKiB>0);
     if(!screen)assert(journal.includes('AudioReady'));
     assert(journal.includes('Stopped'));
+    if(screen){
+      assert(journal.includes('StopRequested'));
+      assert(journal.indexOf('DisplayStopped')>journal.indexOf('StopRequested'));
+      assert(journal.indexOf('DisplayStopped')<journal.indexOf('Stopped'));
+    }
     assert(marks.includes('EmergencyStop')&&journal.includes('CaptureWorkersReady'));
     assert(!journal.some(e=>/Failed|Timeout|Stalled|Pressure|Overloaded/.test(e)));
     const counts=run('/usr/bin/sqlite3',['-readonly',dir+'/db.sqlite','PRAGMA quick_check; SELECT (SELECT count(*) FROM frames),(SELECT count(*) FROM audio_chunks);']).split('\n');

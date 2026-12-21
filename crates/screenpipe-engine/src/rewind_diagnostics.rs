@@ -38,6 +38,7 @@ pub enum Event {
     WindowFailed,
     AudioOverloaded,
     TeardownTimeout,
+    DisplayStopped,
     StopRequested,
     ShutdownTimeout,
     ServerExited,

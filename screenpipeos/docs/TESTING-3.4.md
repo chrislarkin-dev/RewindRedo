@@ -55,3 +55,17 @@ Playback-only passed after normal memory preflight. Synthetic speech ran, audio 
 ### Display shutdown baseline
 
 Timed repeat with the original engine passed at 22 ms from watchdog request to exit, including 16 ms after the Stopped marker. The runner now reports both intervals. Source review found that the display worker was detached during teardown. Stopped could be logged before the worker returned. This does not identify the cause of the previous forced exit.
+
+### Managed display shutdown revision
+
+Subscribe before launching the display task so an early stop cannot be missed. Wait up to three seconds for the display supervisor to return successfully before logging DisplayStopped and then Stopped. Preserve the independent five-second watchdog. The runner checks marker order and actual exit separately.
+
+| Display trial | Stop to exit (ms) | Stopped to exit (ms) | Frames | Audio chunks |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 538 | 17 | 2 | 0 |
+| 2 | 528 | 9 | 3 | 0 |
+| 3 | 533 | 11 | 3 | 0 |
+
+All three main-display trials passed with normal memory preflight, correct marker order, successful database quick checks and no forced exit. The existing Mac display shutdown routine allows 500 ms for asynchronous stream cleanup. DisplayStopped confirms that the supervisor returned, not an independent OS acknowledgement for every stream. The previous forced exit did not recur on the instrumented baseline or these three trials. Its cause and any connection to the historical freeze remain unconfirmed.
+
+Both engine binaries built. Eleven focused Rust tests, managed recording hold, source mismatch rejection and synthetic watchdog checks passed. No test histories or running lab engines remained. Production installation and extended sessions remain pending.

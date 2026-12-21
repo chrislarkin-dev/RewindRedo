@@ -1357,15 +1357,15 @@ async fn main() -> anyhow::Result<()> {
         } else {
             None
         };
-        let shutdown_tx_clone2 = shutdown_tx_clone.clone();
+        let mut shutdown_rx = shutdown_tx_clone.subscribe();
         let runtime = &tokio::runtime::Handle::current();
         let h = runtime.spawn(async move {
-            let mut shutdown_rx = shutdown_tx_clone2.subscribe();
+
 
             // Start VisionManager
             if let Err(e) = vm_clone.start().await {
                 error!("Failed to start VisionManager: {:?}", e);
-                return;
+                return false;
             }
 
             // Start MonitorWatcher for dynamic detection (with audio DRM pause support)
@@ -1381,13 +1381,15 @@ async fn main() -> anyhow::Result<()> {
             let _ = stop_monitor_watcher().await;
             if let Err(e) = vm_clone.shutdown().await {
                 error!("Error shutting down VisionManager: {:?}", e);
+                return false;
             }
+            true
         });
         (h, Some(trigger_tx), Some(linker_tx))
     } else {
         // Vision disabled — spawn a pending task so `handle` never completes
         // (otherwise the no-op future wins the tokio::select! race and shuts down the server)
-        (tokio::spawn(std::future::pending::<()>()), None, None)
+        (tokio::spawn(std::future::pending::<bool>()), None, None)
     };
 
     let local_data_dir_clone_2 = local_data_dir_clone.clone();
@@ -2024,10 +2026,13 @@ async fn main() -> anyhow::Result<()> {
     // recorder must not make retained history unreachable.
     diagnostics::record(HealthEvent::ServerStarting);
     let mut server_task = tokio::spawn(server.start());
-    tokio::spawn(async move {
-        if let Err(error) = handle.await {
+    let managed_display = local_edition && !config.disable_vision && !record_args.browse_only;
+    let display_join = tokio::spawn(async move {
+        let outcome = handle.await;
+        if let Err(error) = &outcome {
             error!("capture supervisor stopped: {}", error);
         }
+        matches!(outcome, Ok(true))
     });
 
     // Auto-enable local data retention for CLI users.
@@ -2394,6 +2399,21 @@ async fn main() -> anyhow::Result<()> {
         drop(audio_manager);
     });
 
+    // A shutdown broadcast requests cleanup. Only the display task can
+    // confirm that it has returned from VisionManager::shutdown.
+    if managed_display {
+        match tokio::time::timeout(Duration::from_secs(3), display_join).await {
+            Ok(Ok(true)) => diagnostics::record(HealthEvent::DisplayStopped),
+            Ok(_) => {
+                diagnostics::record(HealthEvent::WindowFailed);
+                anyhow::bail!("Display shutdown failed");
+            }
+            Err(_) => {
+                diagnostics::record(HealthEvent::ShutdownTimeout);
+                anyhow::bail!("Display shutdown timed out");
+            }
+        }
+    }
     diagnostics::record(HealthEvent::Stopped);
     info!("shutdown complete");
 

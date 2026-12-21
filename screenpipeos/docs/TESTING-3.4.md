@@ -117,3 +117,7 @@ The diagnostic repeat using the previous checker saw two chunks at midpoint and 
 The next 180-second playback trial using the revised checker passed. Two chunks at midpoint, five at exit, zero frames. Both readers agreed and quick checks passed. Both sidecars were present on this run, so the no-sidecar branch has synthetic coverage. Exit took 126 ms. Peak sampled CPU 93.4%, RSS 322864 KiB.
 
 Across this campaign, seven of eight short cycles and three of five extended sessions passed all checks. Three playback validations failed after process exit. There were no forced exits. Final holds, source rejection and 16 synthetic database trials passed. Test histories and processes were removed. Production stays on hold. Three-minute single-source trials do not establish all-day reliability, content fidelity, combined-source operation or the cause of the historical freeze.
+
+### Fifteen-minute campaign
+
+Full workspace offline beta suite passed on the packaged v3.4.2 candidate including synthetic speech, media, restore, search, UI, watchdog and security checks. The separate lab engine compiled with a new opt-in `--quarter` flag following `--live`. It requests stop after 900 seconds, with a lab-only 913-second cutoff, minute-level resource peaks and an output check at 450 seconds. Existing production restrictions and watchdog limits remain unchanged.

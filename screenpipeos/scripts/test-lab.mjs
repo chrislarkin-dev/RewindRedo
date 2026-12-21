@@ -12,7 +12,8 @@ const mode=process.argv[2]??'reject';
 assert(['hold','reject','screen','mic','playback'].includes(mode));
 const offline=['reject','hold'].includes(mode);
 if(!offline)assert.equal(process.argv[3],'--live','Live capture requires --live');
-const extended=!offline&&process.argv[4]==='--extended';
+const quarter=!offline&&process.argv[4]==='--quarter';
+const extended=quarter||(!offline&&process.argv[4]==='--extended');
 assert(process.argv.length===(offline?process.argv[2]?3:2:extended?5:4),'Unexpected test arguments');
 process.umask(0o077);
 const root=await mkdtemp('/private/tmp/rr-live-');
@@ -63,15 +64,15 @@ try{
   const env={HOME:root,TMPDIR:root,PATH:'/usr/bin:/bin:/usr/sbin:/sbin',SCREENPIPE_DATA_DIR:dir,
     SCREENPIPEOS_DATA_DIR:dir,SCREENPIPE_NO_UPDATE_CHECK:'1',SCREENPIPE_NO_REMINDERS:'1',
     REWINDREDO_REQUIRE_RULES:'1',REWIND_LAB_SOURCE:offline?'mic':mode,HF_HUB_OFFLINE:'1'};
-  if(extended)env.REWIND_LAB_DURATION='extended';
+  if(extended)env.REWIND_LAB_DURATION=quarter?'quarter':'extended';
   const log=root+'/Library/Application Support/RewindRedo/Safety/'+port+'.log';
   const events=async file=>(await readFile(file,'utf8').catch(()=>'' )).trim().split('\n').map(l=>l.split(' ').at(-1)).filter(s=>/^[A-Za-z]+$/.test(s));
   if(!offline)assert.equal(pressure(),'1','Memory pressure changed during setup');
   safe=false;
   const pid=await startSupervised(args,env);
-  const start=performance.now(),limit=offline?8000:extended?180000:screen?18000:52000;
+  const start=performance.now(),limit=offline?8000:quarter?900000:extended?180000:screen?18000:52000;
   let played=false,attempted=false;
-  let halfway=null;
+  let halfway=null,nextReport=60000;
   const table=screen?'frames':'audio_chunks';
   let sent=false,cpuPeak=0,rssPeakKiB=0,sampleAt=0;
   for(;;){
@@ -88,7 +89,11 @@ try{
         }
       }catch{} // The engine may have exited between polls.
     }
-    if(extended&&elapsed>=90000&&halfway===null){
+    if(quarter&&elapsed>=nextReport){
+      console.log({minute:Math.floor(elapsed/60000),cpuPeak,rssPeakKiB});
+      nextReport+=60000;
+    }
+    if(extended&&elapsed>=limit/2&&halfway===null){
       try{
         halfway=Number(query('SELECT count(*) FROM '+table,dir+'/db.sqlite'));
       }catch(error){console.error(error.message);halfway=-1;}
@@ -103,7 +108,7 @@ try{
       }catch{console.error('Playback signal unavailable');}
     }
     if(!sent&&elapsed>=limit){sent=true;await emergency(port).catch(()=>{});}
-    if(elapsed>(extended?198000:70000))throw Error('Exit unverified');
+    if(elapsed>(extended?limit+18000:70000))throw Error('Exit unverified');
     await wait(200);
   }
   const journal=await events(dir+'/rewind-health.log'),marks=await events(log);

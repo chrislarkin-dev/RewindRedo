@@ -486,6 +486,7 @@ async fn main() -> anyhow::Result<()> {
                 // The extended lab has a fixed deadline independent of the runner.
                 let cutoff = match std::env::var("REWIND_LAB_DURATION").as_deref() {
                     Ok("extended") => 193,
+                    Ok("quarter") => 913,
                     Err(std::env::VarError::NotPresent) => 65,
                     _ => anyhow::bail!("Invalid test duration"),
                 };

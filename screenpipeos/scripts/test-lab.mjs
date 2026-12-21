@@ -14,7 +14,10 @@ const offline=['reject','hold'].includes(mode);
 if(!offline)assert.equal(process.argv[3],'--live','Live capture requires --live');
 const quarter=!offline&&process.argv[4]==='--quarter';
 const extended=quarter||(!offline&&process.argv[4]==='--extended');
-assert(process.argv.length===(offline?process.argv[2]?3:2:extended?5:4),'Unexpected test arguments');
+const wake=quarter&&mode==='mic'&&process.argv[5]==='--simulate-wake';
+const route=quarter&&mode==='playback'&&process.argv[5]==='--route-tone';
+const expected=offline?(process.argv[2]?3:2):(wake||route)?6:extended?5:4;
+assert.equal(process.argv.length,expected,'Unexpected test arguments');
 process.umask(0o077);
 const root=await mkdtemp('/private/tmp/rr-live-');
 const dir=root+'/RewindHistory',bin=root+'/target/debug',web=root+'/screenpipeos/web';
@@ -64,6 +67,9 @@ try{
   const env={HOME:root,TMPDIR:root,PATH:'/usr/bin:/bin:/usr/sbin:/sbin',SCREENPIPE_DATA_DIR:dir,
     SCREENPIPEOS_DATA_DIR:dir,SCREENPIPE_NO_UPDATE_CHECK:'1',SCREENPIPE_NO_REMINDERS:'1',
     REWINDREDO_REQUIRE_RULES:'1',REWIND_LAB_SOURCE:offline?'mic':mode,HF_HUB_OFFLINE:'1'};
+  if(wake)env.REWIND_LAB_WAKE='1';
+  if(route)run('/usr/bin/swiftc',['-module-cache-path','screenpipeos/native/.build/ModuleCache',
+    'screenpipeos/scripts/test-audio-route.swift','-o',root+'/route']);
   if(extended)env.REWIND_LAB_DURATION=quarter?'quarter':'extended';
   const log=root+'/Library/Application Support/RewindRedo/Safety/'+port+'.log';
   const events=async file=>(await readFile(file,'utf8').catch(()=>'' )).trim().split('\n').map(l=>l.split(' ').at(-1)).filter(s=>/^[A-Za-z]+$/.test(s));
@@ -72,7 +78,7 @@ try{
   const pid=await startSupervised(args,env);
   const start=performance.now(),limit=offline?8000:quarter?900000:extended?180000:screen?18000:52000;
   let played=false,attempted=false;
-  let halfway=null,nextReport=60000;
+  let halfway=null,nextReport=60000,routeTried=false,routed=false,afterRecovery=null;
   const table=screen?'frames':'audio_chunks';
   let sent=false,cpuPeak=0,rssPeakKiB=0,sampleAt=0;
   for(;;){
@@ -98,6 +104,18 @@ try{
         halfway=Number(query('SELECT count(*) FROM '+table,dir+'/db.sqlite'));
       }catch(error){console.error(error.message);halfway=-1;}
       console.log({halfway});
+    }
+    if(route&&!routeTried&&elapsed>=455000){
+      routeTried=true;
+      try{
+        routed=run(root+'/route',['--play']).startsWith('PASS');
+        console.log({routed});
+      }catch{console.error('Route test failed');}
+    }
+    if((wake||route)&&elapsed>=570000&&afterRecovery===null){
+      try{afterRecovery=Number(query('SELECT count(*) FROM audio_chunks',dir+'/db.sqlite'));}
+      catch(error){console.error(error.message);afterRecovery=-1;}
+      console.log({afterRecovery});
     }
     if(mode==='playback'&&!attempted&&elapsed>=15000&&elapsed<40000&&
         (await events(dir+'/rewind-health.log')).includes('AudioReady')){
@@ -173,6 +191,14 @@ print(json.dumps(out))
     assert.deepEqual(check.rows,[frames,audio]);
     console.log({frames,audio});
     assert(screen?frames>0&&audio===0:audio>0&&frames===0);
+    if(wake){
+      const ordered=['AudioReady','LabSleep','LabWake','LabWritesResumed','StopRequested'];
+      for(let i=1;i<ordered.length;i++){
+        assert(journal.includes(ordered[i-1])&&journal.indexOf(ordered[i])>journal.indexOf(ordered[i-1]));
+      }
+    }
+    if(route)assert(routed,'Device switch was not verified');
+    if(wake||route)assert(afterRecovery>halfway&&audio>afterRecovery,'Missing post-transition output');
     if(extended){
       assert(halfway>0,'No confirmed first-half output');
       assert((screen?frames:audio)>halfway,'No new rows in second half');

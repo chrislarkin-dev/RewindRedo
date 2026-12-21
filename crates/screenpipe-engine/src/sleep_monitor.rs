@@ -472,6 +472,18 @@ pub fn start_sleep_monitor() {
     });
 }
 
+/// Exercise the real stream invalidation and database pause path in the
+/// isolated lab without changing the host's power state.
+#[cfg(all(target_os = "macos", feature = "rewind-lab"))]
+pub async fn lab_sleep_cycle() {
+    use crate::rewind_diagnostics::{record, Event};
+    on_will_sleep();
+    record(Event::LabSleep);
+    tokio::time::sleep(Duration::from_secs(6)).await;
+    on_did_wake(&tokio::runtime::Handle::current());
+    record(Event::LabWake);
+}
+
 /// Called when system is about to sleep
 #[cfg(target_os = "macos")]
 fn on_will_sleep() {
@@ -539,6 +551,13 @@ fn on_did_wake(handle: &tokio::runtime::Handle) {
         // Resume DB write queue now that the system is stable.
         // The 5-second delay above gives the disk time to fully wake.
         screenpipe_db::request_write_resume();
+
+        // The lab uses an ephemeral port. Never probe another local engine.
+        #[cfg(feature = "rewind-lab")]
+        if std::env::var_os("REWIND_LAB_SOURCE").is_some() {
+            crate::rewind_diagnostics::record(crate::rewind_diagnostics::Event::LabWritesResumed);
+            return;
+        }
 
         // Check if recording is healthy
         let (audio_healthy, vision_healthy) = check_recording_health().await;

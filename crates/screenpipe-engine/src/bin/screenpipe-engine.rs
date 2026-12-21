@@ -1082,6 +1082,14 @@ async fn main() -> anyhow::Result<()> {
     // threads with ObjC run loops that segfault during process teardown if an
     // earlier init step (like DB) fails and the process exits.
     start_sleep_monitor();
+    #[cfg(all(target_os = "macos", feature = "rewind-lab"))]
+    if laboratory && std::env::var("REWIND_LAB_WAKE").as_deref() == Ok("1") {
+        anyhow::ensure!(std::env::var("REWIND_LAB_DURATION").as_deref() == Ok("quarter"));
+        tokio::spawn(async {
+            tokio::time::sleep(Duration::from_secs(455)).await;
+            screenpipe_engine::sleep_monitor::lab_sleep_cycle().await;
+        });
+    }
 
     // Start the permission monitor — polls OS permission state and emits
     // `permission_lost` / `permission_restored` on the shared event bus.

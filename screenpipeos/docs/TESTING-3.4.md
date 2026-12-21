@@ -127,3 +127,9 @@ Full workspace offline beta suite passed on the packaged v3.4.2 candidate includ
 Elevated memory pressure blocked the first launch. A later Swift display lookup timed out before capture. The next attempt reached display readiness. Ten focused engine safety tests passed.
 
 The macOS wake handler correctly requested new display and audio streams. A following test failed because the callback test left a shared wake flag set. Serialized access to those flags and restored them after the callback. All seven automatic wake/lock tests then passed with one and four test threads. One manual lock/unlock test remains ignored. The audio suite passed 29 checks including repeated simulated default changes, disconnection, fallback and restart limits. These exercise software behavior and do not constitute a physical sleep or HDMI switch.
+
+### Recovery test setup
+
+The standalone synthetic player completed built-in → HDMI → built-in with each output ID checked at playback completion. The default output stayed unchanged. This is an application-level device switch, not a system-default switch.
+
+For the 15-minute playback run, append `--route-tone` after `--quarter` to repeat the player switch after 455 seconds. For the microphone run, `--simulate-wake` invokes the actual engine sleep handler, then its wake handler six seconds later. This exercises database write pause, wake and stream invalidation without suspending the host. The lab skips the hard-coded port 3030 health request to avoid probing unrelated services. Both trials check audio growth at 450, 570 and 900 seconds. Neither mode is enabled in the installed application.

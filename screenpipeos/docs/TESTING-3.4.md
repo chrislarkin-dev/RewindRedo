@@ -149,3 +149,7 @@ Removed recording-map guards across asynchronous task waits, including the wake/
 ### Revised fifteen-minute microphone trial
 
 Passed on retry with simulated sleep and wake. Audio chunks grew from 14 at 450 seconds to 17 at 570 seconds and 28 at exit. Zero frames. All three wake markers and the audio teardown markers were in order. Exit took 97 ms including 69 ms after Stopped. Peak sampled CPU 128.4%, RSS 363424 KiB. Both readers verified the fully closed database without WAL or shared memory sidecars. This supplies live coverage for the previously synthetic-only clean-close path. This retry does not explain the earlier forced exit or prove physical sleep recovery.
+
+### Fifteen-minute playback and physical output route
+
+Passed. The test player's built-in → HDMI → built-in route was verified during live playback capture. The macOS default remained unchanged. Audio chunks grew from 14 at 450 seconds to 18 at 570 seconds and 29 at exit. Zero frames. Both database readers passed without sidecars. Audio shutdown checkpoints were in order. Exit took 261 ms including 240 ms after Stopped. Peak sampled CPU 93.5%, RSS 288896 KiB. This checks continued chunk creation across the player transition. It does not prove the signal content, a default-device change or microphone hot-plug.

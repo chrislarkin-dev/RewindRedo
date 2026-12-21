@@ -79,3 +79,7 @@ Two additional 18-second main-display cycles passed in fresh histories. Each sav
 Rebuild the separate lab binary as above. Append `--extended` after `--live` for an explicitly authorized single-source test. This mode requests stop after 180 seconds with an independent 193-second engine cutoff. The default 65-second cutoff remains for short runs. The normal pressure gate, heartbeat, resource ceilings and five-second emergency grace period still apply. The runner checks for output at 90 seconds and additional rows by shutdown, as well as source isolation, exit order and database integrity. An idle display may produce few distinct frames. Counts do not prove content fidelity.
 
 The extended lab compiled. The standard hold, source rejection and synthetic watchdog checks passed.
+
+### Repeated microphone cycles
+
+Both 52-second microphone-only runs passed. Each recorded one audio chunk and zero frames, with database quick check OK. Stop to exit took 346 and 482 ms. Peak sampled RSS was 283984 and 335968 KiB. These are separate processes. Their peaks alone do not establish a memory trend.

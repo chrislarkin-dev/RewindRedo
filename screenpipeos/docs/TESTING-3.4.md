@@ -51,3 +51,7 @@ Two one-minute preflight windows ended without ten consecutive seconds of normal
 ### Playback retry after recovery
 
 Playback-only passed after normal memory preflight. Synthetic speech ran, audio reached readiness, one audio chunk and zero frames were recorded, and the database quick check passed. Emergency stop completed without forced exit. Peak sampled CPU 32.5%, RSS 314304 KiB. This verifies the storage path and lifecycle. Audio fidelity and the historical freeze remain unverified.
+
+### Display shutdown baseline
+
+Timed repeat with the original engine passed at 22 ms from watchdog request to exit, including 16 ms after the Stopped marker. The runner now reports both intervals. Source review found that the display worker was detached during teardown. Stopped could be logged before the worker returned. This does not identify the cause of the previous forced exit.

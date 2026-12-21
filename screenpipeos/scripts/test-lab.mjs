@@ -96,6 +96,16 @@ try{
   const journal=await events(dir+'/rewind-health.log'),marks=await events(log);
   console.log(mode,marks.join(' '),journal.join(' '));
   if(!offline)console.log({cpuPeak,rssPeakKiB});
+  if(!offline&&marks.includes('EmergencyStop')){
+    const timestamp=async(file,key)=>{
+      const row=(await readFile(file,'utf8')).split('\n').find(line=>line.endsWith(' '+key));
+      return row?Number(row.split(' ')[0]):null;
+    };
+    const sentAt=await timestamp(log,'EmergencyStop');
+    const stoppedAt=await timestamp(dir+'/rewind-health.log','Stopped');
+    const exitAt=await timestamp(log,'Exited');
+    console.log({stopToExitMs:exitAt-sentAt,afterStoppedMs:stoppedAt===null?null:exitAt-stoppedAt});
+  }
   assert(!marks.includes('ForcedExit'));
   if(mode==='hold'){
     assert.deepEqual(journal,[]);

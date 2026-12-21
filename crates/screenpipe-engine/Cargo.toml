@@ -197,6 +197,11 @@ required-features = ["rewind-lab"]
 name = "screenpipe"
 path = "src/bin/screenpipe-engine.rs"
 
+[[test]]
+name = "attended_wake"
+harness = false
+required-features = ["rewind-lab"]
+
 [[bench]]
 name = "hot_frame_cache"
 harness = false

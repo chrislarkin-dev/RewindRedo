@@ -179,3 +179,11 @@ The first observation period expired before the sleep command ran. On retry macO
 A new non-capturing integration test reproduced a real defect before requesting sleep. The notification thread reported ObserverReady then ObserverExited before the four-second readiness check. No observers remained on that thread. A dormant Core Foundation source now keeps the run loop alive without polling. The revised observer stayed active for the full 12-second check. This is a registration result only.
 
 Run `REWIND_LAB_SOURCE=monitor REWIND_OBSERVER_CHECK_ONLY=1 cargo +1.93.1 test --offline --locked -p screenpipe-engine --no-default-features --features metal,redact-onnx-cpu,rewind-lab --test attended_wake -- --ignored --nocapture` on macOS for the lifetime check. Omit REWIND_OBSERVER_CHECK_ONLY for an attended physical test. The test waits for real notifications, resumed writes, unlocked state and both stream invalidation flags. It never initiates sleep or opens capture devices.
+
+### Physical wake retest and current hold
+
+The second attended sleep command was accepted. The display turned off and on. The kernel reported a 30-second sleep acknowledgement timeout for the test monitor. Only the observer registration marker appeared. The expected MacSleep, MacWake and write-resume sequence was absent. This is a failed physical recovery test. It does not establish the cause of the historical freeze.
+
+Limited the observer lifetime experiment to the non-recording test monitor. Replaced its standard Rust test harness with an explicit main-thread Core Foundation loop and a main-queue responsiveness check. The revised monitor passed the 12-second registration and dispatch preflight. The seven automatic sleep monitor tests passed. The manual screen-lock test was excluded. No further sleep request was issued after the timeout. The lifetime-only command above remains valid. Physical retest with the revised probe remains pending.
+
+A later attempt to check live playback across the system-wide route change was deferred before capture by elevated system memory pressure. The standalone hardware switch passed. Recording continuity and physical recovery remain unverified. Keep production on hold.

@@ -467,19 +467,24 @@ pub fn start_sleep_monitor() {
                 },
             );
 
-            // Notification observers alone do not keep a worker run loop alive.
-            // An idle source keeps the observer guards in scope without polling.
-            use cidre::cf;
-            extern "C-unwind" fn idle(_: *mut ()) {}
-            let mut context = cf::RunLoopSrcCtx::<()> {
-                perform: Some(idle),
-                ..Default::default()
-            };
-            let Some(source) = cf::RunLoopSrc::with_ctx(0, &mut context) else {
-                error!("Could not retain sleep/wake run loop");
-                return;
-            };
-            ns::RunLoop::current().as_cf_run_loop().add_src(&source, cf::RunLoopMode::default());
+            // Limit the experimental lifetime change to the dedicated probe.
+            // Its main thread services Cocoa events, unlike the CLI runtime.
+            #[cfg(feature = "rewind-lab")]
+            if std::env::var("REWIND_LAB_SOURCE").as_deref() == Ok("monitor") {
+                // Notification observers alone do not keep a worker run loop alive.
+                // An idle source keeps the observer guards in scope without polling.
+                use cidre::cf;
+                extern "C-unwind" fn idle(_: *mut ()) {}
+                let mut context = cf::RunLoopSrcCtx::<()> {
+                    perform: Some(idle),
+                    ..Default::default()
+                };
+                let Some(source) = cf::RunLoopSrc::with_ctx(0, &mut context) else {
+                    error!("Could not retain sleep/wake run loop");
+                    return;
+                };
+                ns::RunLoop::current().as_cf_run_loop().add_src(&source, cf::RunLoopMode::default());
+            }
             debug!("Sleep/wake notification observers registered successfully");
             #[cfg(feature = "rewind-lab")]
             if std::env::var("REWIND_LAB_SOURCE").as_deref() == Ok("monitor") {

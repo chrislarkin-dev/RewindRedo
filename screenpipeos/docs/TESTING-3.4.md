@@ -95,3 +95,7 @@ Added a three-second SQLite busy timeout, a ten-second query deadline and fixed 
 ### Extended display result
 
 The 180-second main-display trial passed. Four frames at 90 seconds, seven at exit, zero audio chunks. Database quick check and display shutdown order passed. Exit took 561 ms including 23 ms after Stopped. Peak sampled CPU 54.4%, RSS 203920 KiB.
+
+### Extended microphone result
+
+The 180-second microphone-only trial passed. Two audio chunks at 90 seconds, five at exit, zero frames. Database quick check passed. Exit took 323 ms including 310 ms after Stopped. Peak sampled CPU 88.1%, RSS 350624 KiB.

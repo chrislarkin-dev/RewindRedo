@@ -66,6 +66,9 @@ pub fn load(dir: &std::path::Path) -> anyhow::Result<Option<(bool, bool, bool, b
     };
     let flags = unsafe { decide(data.as_ptr(), data.len(), 0, 0) };
     let selected = sources(flags)?;
+    if let Ok(source) = std::env::var("REWIND_LAB_SOURCE") {
+        validate_lab(&source, flags, &data)?;
+    }
     let plan = Plan {
         sample: None,
         apps: Default::default(),
@@ -288,4 +291,30 @@ fn isolated_packets_require_an_exact_selected_app() {
     assert!(decode_track(packet("com.example.One.helper", 0.5), &apps).is_err());
     assert!(decode_track(packet("System Audio", 0.5), &apps).is_err());
     assert!(decode_track(packet("com.example.Two", f32::NAN), &apps).is_err());
+}
+
+#[cfg(target_os = "macos")]
+fn validate_lab(source: &str, flags: i32, data: &[u8]) -> anyhow::Result<()> {
+    let plan: serde_json::Value = serde_json::from_slice(data)?;
+    anyhow::ensure!(match source {
+        "screen" => flags == 18 && plan["displays"].as_array().is_some_and(|ids| ids.len() == 1),
+        "mic" => flags == 145,
+        "playback" => flags == 148,
+        _ => false,
+    });
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn laboratory_requires_one_matching_source() {
+    for source in ["screen", "mic", "playback", "unknown"] {
+        for flags in -1..=255 {
+            let accepted = validate_lab(source, flags, br#"{"displays":["id"]}"#).is_ok();
+            assert_eq!(accepted, matches!((source, flags), ("screen", 18) | ("mic", 145) | ("playback", 148)));
+        }
+    }
+    for plan in [r#"{}"#, r#"{"displays":[]}"#, r#"{"displays":["a","b"]}"#] {
+        assert!(validate_lab("screen", 18, plan.as_bytes()).is_err());
+    }
 }

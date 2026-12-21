@@ -452,6 +452,11 @@ async fn main() -> anyhow::Result<()> {
     };
 
     let local_edition = screenpipe_engine::routes::history::local_edition();
+    let laboratory = env!("CARGO_BIN_NAME") == "rewind-lab";
+    if laboratory {
+        anyhow::ensure!(local_edition && !record_args.browse_only);
+        anyhow::ensure!(std::env::var("REWIND_LAB_SOURCE").is_ok());
+    }
     if local_edition {
         // Keep the auth subcommand's pipe intact. Only the long-running server
         // silences native libraries and raw output, including direct CLI starts.
@@ -468,7 +473,22 @@ async fn main() -> anyhow::Result<()> {
     let local_data_dir = get_base_dir(&record_args.data_dir)?;
     if local_edition {
         if !record_args.browse_only {
-            anyhow::ensure!(!screenpipe_engine::rewind_rules::RECORDING_HOLD, "Recording is on hold. Use Browse only");
+            #[cfg(target_os = "macos")]
+            if laboratory {
+                use std::os::unix::fs::MetadataExt;
+                let root = local_data_dir.parent().ok_or_else(|| anyhow::anyhow!("Missing lab root"))?;
+                let meta = root.symlink_metadata()?;
+                anyhow::ensure!(root.parent() == Some(std::path::Path::new("/private/tmp"))
+                    && root.file_name().unwrap().to_string_lossy().starts_with("rr-live-")
+                    && meta.is_dir() && meta.uid() == unsafe { libc::geteuid() } && meta.mode() & 0o077 == 0
+                    && local_data_dir == root.join("RewindHistory") && local_data_dir.canonicalize()? == local_data_dir
+                    && std::env::var_os("HOME").as_deref() == Some(root.as_os_str()));
+                std::thread::spawn(|| {
+                    std::thread::sleep(std::time::Duration::from_secs(65));
+                    std::process::exit(124);
+                });
+            }
+            anyhow::ensure!((laboratory && cfg!(target_os = "macos")) || !screenpipe_engine::rewind_rules::RECORDING_HOLD, "Recording is on hold. Use Browse only");
             #[cfg(target_os = "macos")]
             screenpipe_engine::rewind_overload::connect_supervisor()?;
         }

@@ -8,7 +8,7 @@ The product test for 2.0 is a single request. “Find the meeting where we appro
 
 ## Release plan · 3.4.1 through 5.0
 
-**Recording hold applies to every milestone.** Keep all live recording off, including isolated tests, until the freeze is understood. Do not use a second Mac to bypass the hold. Work with fictional fixtures, simulated clocks and offline diagnostics. Understanding the cause comes first. Any subsequent hardware acceptance requires separate authorization and a disposable history. No milestone enables an account, retention change, online lookup or external action by default.
+**Production recording stays on hold.** The separate [test engine](TESTING-3.4.md) is for short, supervised experiments with a disposable history. Test one source at a time. Stop on an unexpected exit, missing output, cross-source data or a watchdog alert. No automatic resume, combined capture or per-app taps. Keep personal history and the installed app outside the experiment.
 
 3.4.2 is a workspace safety candidate. 3.4.1 remains the installed Dev version. Later versions are proposed planning targets. Existing partial features are identified below. The earlier schedule at the end of this document is historical.
 

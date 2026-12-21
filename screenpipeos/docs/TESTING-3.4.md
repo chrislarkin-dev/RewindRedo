@@ -5,3 +5,21 @@
 The full workspace beta suite passed on Apple Silicon. Run `screenpipeos/scripts/verify-beta.sh` against the built app. Coverage includes signed component checks, source rules, synthetic media, restore with the original offline, speech, search, replay, editing, export, layout and security checks. Dummy engines exercised emergency shutdown and forced exit. Simulated samples exercised CPU, memory, missed readings and heartbeat limits.
 
 The managed app remains browse-only. The freeze remains unexplained. No live source, combined capture, per-app tap, long session or second Mac is certified by this run.
+
+## Experimental test engine based on v3.4.2 · Build 9BB3077B.039
+
+The test engine is a separate executable. The app packaging script uses the normal engine. The following commands require an existing workspace app with the matching rules library. Run from the repository root.
+
+```sh
+cargo +1.93.1 build --offline --locked -p screenpipe-engine --bin rewind-lab --bin screenpipe --no-default-features --features metal,redact-onnx-cpu,rewind-lab
+node screenpipeos/scripts/test-lab.mjs hold
+node screenpipeos/scripts/test-lab.mjs reject
+```
+
+Ten targeted engine tests and five audio guard tests passed. The standard engine exited before the capture journal opened. The separate engine rejected a microphone request paired with screen rules on three consecutive runs before checking permissions. No temporary lab directories remained. This exercises startup and rejection only.
+
+### Live acceptance pending
+
+Only on a prepared Mac with consent, use `node screenpipeos/scripts/test-lab.mjs screen --live` for the main display with audio disabled. Close sensitive windows and silence notifications. Review the result before separately testing `mic` or `playback` in place of `screen`. Playback can include all Mac audio. Supply a non-sensitive test signal. No per-app audio or automatic chaining.
+
+The runner requests emergency stop after 18 seconds for screen or 52 seconds for audio, measured from launch. The lab engine has a separate 65-second exit timer after validating its temporary root. These safeguards depend on a responsive OS. The runner checks lifecycle events, sampled process CPU and memory, database integrity and frame versus audio row counts. Row counts alone cannot establish content fidelity or distinguish two audio inputs. A force kill, interrupted runner or missing exit confirmation requires checking for remaining processes and temporary data under /private/tmp/rr-live-* before retrying. No production rollout follows automatically.

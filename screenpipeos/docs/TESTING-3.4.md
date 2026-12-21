@@ -91,3 +91,7 @@ Cycle one passed, one audio chunk and zero frames, exit in 80 ms. Cycle two logg
 ### Playback validation retries
 
 Added a three-second SQLite busy timeout, a ten-second query deadline and fixed error categories. A disposable fixture verified counts, refused writes and sanitized errors. Both 52-second playback retries passed, one audio chunk and zero frames each. Exit took 302 and 1320 ms. Neither repeated the earlier database error. The original cause remains unknown.
+
+### Extended display result
+
+The 180-second main-display trial passed. Four frames at 90 seconds, seven at exit, zero audio chunks. Database quick check and display shutdown order passed. Exit took 561 ms including 23 ms after Stopped. Peak sampled CPU 54.4%, RSS 203920 KiB.

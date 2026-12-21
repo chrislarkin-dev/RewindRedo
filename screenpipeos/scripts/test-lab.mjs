@@ -16,7 +16,8 @@ const quarter=!offline&&process.argv[4]==='--quarter';
 const extended=quarter||(!offline&&process.argv[4]==='--extended');
 const wake=quarter&&mode==='mic'&&process.argv[5]==='--simulate-wake';
 const route=quarter&&mode==='playback'&&process.argv[5]==='--route-tone';
-const expected=offline?(process.argv[2]?3:2):(wake||route)?6:extended?5:4;
+const physical=extended&&!quarter&&mode==='mic'&&process.argv[5]==='--manual-wake';
+const expected=offline?(process.argv[2]?3:2):(wake||route||physical)?6:extended?5:4;
 assert.equal(process.argv.length,expected,'Unexpected test arguments');
 process.umask(0o077);
 const root=await mkdtemp('/private/tmp/rr-live-');
@@ -95,6 +96,11 @@ try{
         }
       }catch{} // The engine may have exited between polls.
     }
+    if(physical&&afterRecovery===null&&(await events(dir+'/rewind-health.log')).includes('LabWritesResumed')){
+      try{afterRecovery=Number(query('SELECT count(*) FROM audio_chunks',dir+'/db.sqlite'));}
+      catch(error){console.error(error.message);afterRecovery=-1;}
+      console.log({afterRecovery});
+    }
     if(quarter&&elapsed>=nextReport){
       console.log({minute:Math.floor(elapsed/60000),cpuPeak,rssPeakKiB});
       nextReport+=60000;
@@ -104,6 +110,7 @@ try{
         halfway=Number(query('SELECT count(*) FROM '+table,dir+'/db.sqlite'));
       }catch(error){console.error(error.message);halfway=-1;}
       console.log({halfway});
+      if(physical&&halfway>0)console.log('Ready for manual sleep and wake');
     }
     if(route&&!routeTried&&elapsed>=455000){
       routeTried=true;
@@ -196,6 +203,15 @@ print(json.dumps(out))
     assert.deepEqual(check.rows,[frames,audio]);
     console.log({frames,audio});
     assert(screen?frames>0&&audio===0:audio>0&&frames===0);
+    if(physical){
+      const ordered=['AudioReady','MacSleep','MacWake','LabWritesResumed','StopRequested'];
+      assert(!journal.includes('LabSleep')&&!journal.includes('LabWake'));
+      for(let i=1;i<ordered.length;i++){
+        assert(journal.includes(ordered[i-1])&&journal.indexOf(ordered[i])>journal.indexOf(ordered[i-1]));
+      }
+      assert(journal.filter(m=>m==='MacWake').length===1);
+      assert(afterRecovery>=halfway&&audio>afterRecovery,'No confirmed audio growth after physical wake');
+    }
     if(wake){
       const ordered=['AudioReady','LabSleep','LabWake','LabWritesResumed','StopRequested'];
       for(let i=1;i<ordered.length;i++){

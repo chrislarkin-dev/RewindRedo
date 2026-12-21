@@ -442,6 +442,10 @@ pub fn start_sleep_monitor() {
                 None,
                 |_notification| {
                     info!("System is going to sleep");
+                    #[cfg(feature = "rewind-lab")]
+                    if std::env::var_os("REWIND_LAB_SOURCE").is_some() {
+                        crate::rewind_diagnostics::record(crate::rewind_diagnostics::Event::MacSleep);
+                    }
                     on_will_sleep();
                 },
             );
@@ -455,6 +459,10 @@ pub fn start_sleep_monitor() {
                 None,
                 move |_notification| {
                     info!("System woke from sleep");
+                    #[cfg(feature = "rewind-lab")]
+                    if std::env::var_os("REWIND_LAB_SOURCE").is_some() {
+                        crate::rewind_diagnostics::record(crate::rewind_diagnostics::Event::MacWake);
+                    }
                     on_did_wake(&wake_handle);
                 },
             );

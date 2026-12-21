@@ -153,3 +153,11 @@ Passed on retry with simulated sleep and wake. Audio chunks grew from 14 at 450 
 ### Fifteen-minute playback and physical output route
 
 Passed. The test player's built-in → HDMI → built-in route was verified during live playback capture. The macOS default remained unchanged. Audio chunks grew from 14 at 450 seconds to 18 at 570 seconds and 29 at exit. Zero frames. Both database readers passed without sidecars. Audio shutdown checkpoints were in order. Exit took 261 ms including 240 ms after Stopped. Peak sampled CPU 93.5%, RSS 288896 KiB. This checks continued chunk creation across the player transition. It does not prove the signal content, a default-device change or microphone hot-plug.
+
+### Campaign close and physical wake gate
+
+The full offline beta passed again on a disposable, ad hoc signed copy of the workspace bundle with the rebuilt standard engine after audio changes. No production files were replaced. The lab-only physical wake option compiled. Recording hold, rule rejection and 16 SQLite regressions passed. No lab process or disposable history remained.
+
+Actual system suspension and unlock have not been verified. For an attended trial use `node screenpipeos/scripts/test-lab.mjs mic --live --extended --manual-wake`. Wait for the readiness message at 90 seconds, sleep the Mac briefly, wake and unlock it promptly. This mode checks macOS will-sleep and did-wake notifications, resumed writes and new audio after recovery. It does not initiate power changes, schedule wake or accept simulated callbacks as physical recovery.
+
+Keep production on hold. Earlier microphone forced exit remains unexplained. The successful playback test switched the test player's hardware output without changing the macOS default. System-default switching and physical sleep are distinct from the tests completed.

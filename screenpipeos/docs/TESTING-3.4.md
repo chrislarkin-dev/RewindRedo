@@ -99,3 +99,7 @@ The 180-second main-display trial passed. Four frames at 90 seconds, seven at ex
 ### Extended microphone result
 
 The 180-second microphone-only trial passed. Two audio chunks at 90 seconds, five at exit, zero frames. Database quick check passed. Exit took 323 ms including 310 ms after Stopped. Peak sampled CPU 88.1%, RSS 350624 KiB.
+
+### Extended playback validation failure
+
+Two audio chunks were visible at 90 seconds. At 180 seconds the engine stopped and exited in 60 ms. Peak sampled CPU 82%, RSS 315952 KiB. The final read-only SQLite check returned “unable to open” despite the successful midpoint read. This trial failed validation. Production remains on hold.

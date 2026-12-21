@@ -69,3 +69,7 @@ Subscribe before launching the display task so an early stop cannot be missed. W
 All three main-display trials passed with normal memory preflight, correct marker order, successful database quick checks and no forced exit. The existing Mac display shutdown routine allows 500 ms for asynchronous stream cleanup. DisplayStopped confirms that the supervisor returned, not an independent OS acknowledgement for every stream. The previous forced exit did not recur on the instrumented baseline or these three trials. Its cause and any connection to the historical freeze remain unconfirmed.
 
 Both engine binaries built. Eleven focused Rust tests, managed recording hold, source mismatch rejection and synthetic watchdog checks passed. No test histories or running lab engines remained. Production installation and extended sessions remain pending.
+
+### Repeated recording cycles
+
+Two additional 18-second main-display cycles passed in fresh histories. Each saved one frame and zero audio chunks. The stop requests completed in 533 and 538 ms with DisplayStopped before Stopped. Peak sampled RSS was 173680 and 174784 KiB. Database quick checks passed.

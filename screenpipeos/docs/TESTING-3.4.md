@@ -47,3 +47,7 @@ The runner now waits up to a minute for ten continuous seconds of normal macOS p
 ### Playback preflight
 
 Two one-minute preflight windows ended without ten consecutive seconds of normal memory pressure. Neither launched the playback engine or played the test signal. Playback capture, extended reliability and production acceptance remain pending. No change to safety thresholds.
+
+### Playback retry after recovery
+
+Playback-only passed after normal memory preflight. Synthetic speech ran, audio reached readiness, one audio chunk and zero frames were recorded, and the database quick check passed. Emergency stop completed without forced exit. Peak sampled CPU 32.5%, RSS 314304 KiB. This verifies the storage path and lifecycle. Audio fidelity and the historical freeze remain unverified.

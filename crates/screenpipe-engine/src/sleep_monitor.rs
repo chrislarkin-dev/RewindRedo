@@ -678,8 +678,12 @@ pub fn start_sleep_monitor() {
 mod tests {
     use super::*;
 
+    // The wake callback updates both process-global flags and schedules a reset.
+    static FLAGS: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
     #[test]
     fn test_recently_woke_flag() {
+        let _guard = FLAGS.lock().unwrap();
         assert!(!recently_woke_from_sleep());
         RECENTLY_WOKE.store(true, Ordering::SeqCst);
         assert!(recently_woke_from_sleep());
@@ -689,6 +693,7 @@ mod tests {
 
     #[test]
     fn test_screen_is_locked_flag() {
+        let _guard = FLAGS.lock().unwrap();
         assert!(!screen_is_locked());
         SCREEN_IS_LOCKED.store(true, Ordering::SeqCst);
         assert!(screen_is_locked());
@@ -792,6 +797,8 @@ mod tests {
     #[cfg(target_os = "macos")]
     #[tokio::test]
     async fn test_on_did_wake_sets_audio_invalidation() {
+        let _guard = FLAGS.lock().unwrap();
+        let previous_lock = screen_is_locked();
         // Clear stale flags
         let _ = screenpipe_audio::stream_invalidation::take();
         let _ = screenpipe_screen::stream_invalidation::take();
@@ -817,6 +824,10 @@ mod tests {
             !screenpipe_audio::stream_invalidation::take(),
             "Audio flag should be cleared after take()"
         );
+        RECENTLY_WOKE_SEQ.fetch_add(1, Ordering::SeqCst);
+        RECENTLY_WOKE.store(false, Ordering::SeqCst);
+        SCREEN_IS_LOCKED.store(previous_lock, Ordering::SeqCst);
+        screenpipe_config::set_screen_locked(previous_lock);
     }
 
     /// Manual test: lock your screen (Cmd+Ctrl+Q), wait 2-3s, unlock.

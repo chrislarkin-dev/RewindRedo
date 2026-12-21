@@ -121,3 +121,9 @@ Across this campaign, seven of eight short cycles and three of five extended ses
 ### Fifteen-minute campaign
 
 Full workspace offline beta suite passed on the packaged v3.4.2 candidate including synthetic speech, media, restore, search, UI, watchdog and security checks. The separate lab engine compiled with a new opt-in `--quarter` flag following `--live`. It requests stop after 900 seconds, with a lab-only 913-second cutoff, minute-level resource peaks and an output check at 450 seconds. Existing production restrictions and watchdog limits remain unchanged.
+
+### Recovery checks and display preflight
+
+Elevated memory pressure blocked the first launch. A later Swift display lookup timed out before capture. The next attempt reached display readiness. Ten focused engine safety tests passed.
+
+The macOS wake handler correctly requested new display and audio streams. A following test failed because the callback test left a shared wake flag set. Serialized access to those flags and restored them after the callback. All seven automatic wake/lock tests then passed with one and four test threads. One manual lock/unlock test remains ignored. The audio suite passed 29 checks including repeated simulated default changes, disconnection, fallback and restart limits. These exercise software behavior and do not constitute a physical sleep or HDMI switch.

@@ -290,28 +290,24 @@ impl SystemDefaultTracker {
         }
     }
 
+    fn observe(last: &mut Option<String>, current: Option<String>) -> Option<String> {
+        if *last == current {
+            return None;
+        }
+        last.clone_from(&current);
+        current
+    }
+
     /// Check if system default input device has changed
     fn check_input_changed(&mut self) -> Option<String> {
         let current = default_input_device().ok().map(|d| d.to_string());
-        if current != self.last_input {
-            let changed = current.clone();
-            self.last_input = current;
-            changed
-        } else {
-            None
-        }
+        Self::observe(&mut self.last_input, current)
     }
 
     /// Check if system default output device has changed
     async fn check_output_changed(&mut self) -> Option<String> {
         let current = default_output_device().await.ok().map(|d| d.to_string());
-        if current != self.last_output {
-            let changed = current.clone();
-            self.last_output = current;
-            changed
-        } else {
-            None
-        }
+        Self::observe(&mut self.last_output, current)
     }
 
     /// Windows: check if the eCommunications default output changed.
@@ -1443,6 +1439,20 @@ impl RestartCooldown {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn default_switch_disconnect_and_return() {
+        let mut tracker = SystemDefaultTracker::new();
+        let observe = SystemDefaultTracker::observe;
+        for _ in 0..10 {
+            assert_eq!(observe(&mut tracker.last_output, Some("speaker".into())).as_deref(), Some("speaker"));
+            assert_eq!(observe(&mut tracker.last_output, Some("speaker".into())), None);
+            assert_eq!(observe(&mut tracker.last_output, Some("display".into())).as_deref(), Some("display"));
+            assert_eq!(observe(&mut tracker.last_output, None), None);
+            assert_eq!(tracker.last_output, None);
+            assert_eq!(tracker.last_input, None);
+        }
+    }
 
     #[test]
     fn test_cooldown_allows_restarts_under_limit() {

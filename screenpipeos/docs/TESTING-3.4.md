@@ -173,3 +173,9 @@ The standalone CoreAudio trial switched the Mac default output from built-in spe
 ### Physical sleep trial with recording off
 
 The first observation period expired before the sleep command ran. On retry macOS accepted the sleep request, but its power log measured zero seconds asleep and an immediate wake due to HID activity. The engine monitor did not confirm the expected power notifications. This is not a recovery pass. No production deployment.
+
+### Observer lifetime regression
+
+A new non-capturing integration test reproduced a real defect before requesting sleep. The notification thread reported ObserverReady then ObserverExited before the four-second readiness check. No observers remained on that thread. A dormant Core Foundation source now keeps the run loop alive without polling. The revised observer stayed active for the full 12-second check. This is a registration result only.
+
+Run `REWIND_LAB_SOURCE=monitor REWIND_OBSERVER_CHECK_ONLY=1 cargo +1.93.1 test --offline --locked -p screenpipe-engine --no-default-features --features metal,redact-onnx-cpu,rewind-lab --test attended_wake -- --ignored --nocapture` on macOS for the lifetime check. Omit REWIND_OBSERVER_CHECK_ONLY for an attended physical test. The test waits for real notifications, resumed writes, unlocked state and both stream invalidation flags. It never initiates sleep or opens capture devices.

@@ -42,6 +42,8 @@ pub enum Event {
     AudioStopped,
     AudioReleased,
     DisplayStopped,
+    ObserverReady,
+    ObserverExited,
     MacSleep,
     MacWake,
     LabSleep,

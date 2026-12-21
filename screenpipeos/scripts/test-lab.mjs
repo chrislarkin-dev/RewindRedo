@@ -12,6 +12,8 @@ const mode=process.argv[2]??'reject';
 assert(['hold','reject','screen','mic','playback'].includes(mode));
 const offline=['reject','hold'].includes(mode);
 if(!offline)assert.equal(process.argv[3],'--live','Live capture requires --live');
+const extended=!offline&&process.argv[4]==='--extended';
+assert(process.argv.length===(offline?process.argv[2]?3:2:extended?5:4),'Unexpected test arguments');
 process.umask(0o077);
 const root=await mkdtemp('/private/tmp/rr-live-');
 const dir=root+'/RewindHistory',bin=root+'/target/debug',web=root+'/screenpipeos/web';
@@ -59,13 +61,16 @@ try{
   const env={HOME:root,TMPDIR:root,PATH:'/usr/bin:/bin:/usr/sbin:/sbin',SCREENPIPE_DATA_DIR:dir,
     SCREENPIPEOS_DATA_DIR:dir,SCREENPIPE_NO_UPDATE_CHECK:'1',SCREENPIPE_NO_REMINDERS:'1',
     REWINDREDO_REQUIRE_RULES:'1',REWIND_LAB_SOURCE:offline?'mic':mode,HF_HUB_OFFLINE:'1'};
+  if(extended)env.REWIND_LAB_DURATION='extended';
   const log=root+'/Library/Application Support/RewindRedo/Safety/'+port+'.log';
   const events=async file=>(await readFile(file,'utf8').catch(()=>'' )).trim().split('\n').map(l=>l.split(' ').at(-1)).filter(s=>/^[A-Za-z]+$/.test(s));
   if(!offline)assert.equal(pressure(),'1','Memory pressure changed during setup');
   safe=false;
   const pid=await startSupervised(args,env);
-  const start=performance.now(),limit=offline?8000:screen?18000:52000;
+  const start=performance.now(),limit=offline?8000:extended?180000:screen?18000:52000;
   let played=false,attempted=false;
+  let halfway=null;
+  const table=screen?'frames':'audio_chunks';
   let sent=false,cpuPeak=0,rssPeakKiB=0,sampleAt=0;
   for(;;){
     const marks=await events(log);
@@ -81,6 +86,12 @@ try{
         }
       }catch{} // The engine may have exited between polls.
     }
+    if(extended&&elapsed>=90000&&halfway===null){
+      try{
+        halfway=Number(run('/usr/bin/sqlite3',['-readonly',dir+'/db.sqlite','SELECT count(*) FROM '+table]));
+      }catch{halfway=-1;}
+      console.log({halfway});
+    }
     if(mode==='playback'&&!attempted&&elapsed>=15000&&elapsed<40000&&
         (await events(dir+'/rewind-health.log')).includes('AudioReady')){
       attempted=true;
@@ -90,7 +101,7 @@ try{
       }catch{console.error('Playback signal unavailable');}
     }
     if(!sent&&elapsed>=limit){sent=true;await emergency(port).catch(()=>{});}
-    if(elapsed>70000)throw Error('Exit unverified');
+    if(elapsed>(extended?198000:70000))throw Error('Exit unverified');
     await wait(200);
   }
   const journal=await events(dir+'/rewind-health.log'),marks=await events(log);
@@ -130,6 +141,10 @@ try{
     const [frames,audio]=counts[1].split('|').map(Number);
     console.log({frames,audio});
     assert(screen?frames>0&&audio===0:audio>0&&frames===0);
+    if(extended){
+      assert(halfway>0,'No confirmed first-half output');
+      assert((screen?frames:audio)>halfway,'No new rows in second half');
+    }
   }
 }finally{
   if(safe)await rm(root,{recursive:true,force:true});

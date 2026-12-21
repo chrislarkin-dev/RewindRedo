@@ -483,8 +483,14 @@ async fn main() -> anyhow::Result<()> {
                     && meta.is_dir() && meta.uid() == unsafe { libc::geteuid() } && meta.mode() & 0o077 == 0
                     && local_data_dir == root.join("RewindHistory") && local_data_dir.canonicalize()? == local_data_dir
                     && std::env::var_os("HOME").as_deref() == Some(root.as_os_str()));
-                std::thread::spawn(|| {
-                    std::thread::sleep(std::time::Duration::from_secs(65));
+                // The extended lab has a fixed deadline independent of the runner.
+                let cutoff = match std::env::var("REWIND_LAB_DURATION").as_deref() {
+                    Ok("extended") => 193,
+                    Err(std::env::VarError::NotPresent) => 65,
+                    _ => anyhow::bail!("Invalid test duration"),
+                };
+                std::thread::spawn(move || {
+                    std::thread::sleep(std::time::Duration::from_secs(cutoff));
                     std::process::exit(124);
                 });
             }

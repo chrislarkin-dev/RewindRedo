@@ -73,3 +73,9 @@ Both engine binaries built. Eleven focused Rust tests, managed recording hold, s
 ### Repeated recording cycles
 
 Two additional 18-second main-display cycles passed in fresh histories. Each saved one frame and zero audio chunks. The stop requests completed in 533 and 538 ms with DisplayStopped before Stopped. Peak sampled RSS was 173680 and 174784 KiB. Database quick checks passed.
+
+### Three-minute test mode
+
+Rebuild the separate lab binary as above. Append `--extended` after `--live` for an explicitly authorized single-source test. This mode requests stop after 180 seconds with an independent 193-second engine cutoff. The default 65-second cutoff remains for short runs. The normal pressure gate, heartbeat, resource ceilings and five-second emergency grace period still apply. The runner checks for output at 90 seconds and additional rows by shutdown, as well as source isolation, exit order and database integrity. An idle display may produce few distinct frames. Counts do not prove content fidelity.
+
+The extended lab compiled. The standard hold, source rejection and synthetic watchdog checks passed.

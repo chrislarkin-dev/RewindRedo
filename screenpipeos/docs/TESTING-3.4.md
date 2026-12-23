@@ -573,3 +573,9 @@ Expanded negative checks to Harbor, Glider and Glazier at original and reduced s
 Two runs of the Rust companion called the engine's perform_ocr_apple on uncompressed fitted crops with an empty language list. All 48 expected marker occurrences were counted and six negative crops returned zero. Only counts crossed the test process boundary for this check.
 
 The highlight probe still fails at 239 of 240 with zero false hits on 30 negative crops. The muted dark quality 60 miss occurred after JPEG encoding despite the expected pre-compression count. ImageIO passed 144 of 144 with 18 negative crops clear. Word counts do not establish exact box positions, database indexing or live recall. No installed changes.
+
+### Original word positions on synthetic crops
+
+The companion now returns normalized rectangles for the synthetic target. Original OCR covered all 48 typeset marker centers with six negative crops clear. This includes the muted dark 14-point line missed after quality 60 compression at the fitted 8K scale.
+
+The Rust writer highlight test still exits with failure at 239 of 240 with 30 negative crops clear. ImageIO passed 144 of 144 with 18 negative crops clear. This establishes candidate coverage on fixtures only. No runtime fallback or installed changes.

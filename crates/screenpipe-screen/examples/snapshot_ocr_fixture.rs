@@ -20,16 +20,40 @@ fn main() -> anyhow::Result<()> {
     let input = image::open(source)?.into_rgba8();
     #[cfg(target_os = "macos")]
     if quality == 0 {
-        // The synthetic marker count is the only OCR output returned.
+        // Return only aggregate counts and normalized synthetic marker boxes.
         let frame = image::DynamicImage::ImageRgba8(input);
-        let (text, _, _) = screenpipe_screen::perform_ocr_apple(&frame, &[]);
-        print!("{}", text.to_lowercase().matches("glacier").count());
+        let (text, raw, _) = screenpipe_screen::perform_ocr_apple(&frame, &[]);
+        let words: Vec<serde_json::Value> = serde_json::from_str(&raw)?;
+        let mut boxes = Vec::new();
+        for word in words {
+            if !word["text"]
+                .as_str()
+                .unwrap_or("")
+                .eq_ignore_ascii_case("glacier")
+            {
+                continue;
+            }
+            let mut rect = [0.0; 4];
+            for (i, key) in ["left", "top", "width", "height"].iter().enumerate() {
+                rect[i] = word[*key].as_str().unwrap_or("").parse::<f64>()?;
+            }
+            boxes.push(rect);
+        }
+        let count = text
+            .split_whitespace()
+            .filter(|s| s.eq_ignore_ascii_case("glacier"))
+            .count();
+        print!("{}", serde_json::json!({"count":count, "boxes":boxes}));
         return Ok(());
     }
     anyhow::ensure!(quality != 0);
     let dir = tempfile::tempdir()?;
     let writer = snapshot_writer::SnapshotWriter::new(dir.path(), quality, 0);
-    let path = writer.write(&image::DynamicImage::ImageRgba8(input), chrono::Utc::now(), 1)?;
+    let path = writer.write(
+        &image::DynamicImage::ImageRgba8(input),
+        chrono::Utc::now(),
+        1,
+    )?;
     std::io::stdout().write_all(&std::fs::read(path)?)?;
     Ok(())
 }

@@ -68,13 +68,39 @@ import UniformTypeIdentifiers
         return bytes
     }
 
-    static func originalMatches(_ image: CGImage, expected: Int) throws -> Int {
-        guard let writer else { return 0 }
+    struct Original: Decodable {
+        let count: Int
+        let boxes: [[CGFloat]]
+    }
+
+    // Compare with the actual typeset word center, not just the line number.
+    static func markerCenter(_ index: Int) -> CGPoint {
+        let font = CTFontCreateWithName("Helvetica" as CFString, CGFloat(sizes[index]), nil)
+        let text = NSAttributedString(string: "Project Glacier review schedule", attributes: [.font: font])
+        let line = CTLineCreateWithAttributedString(text)
+        let left = CTLineGetOffsetForStringIndex(line, 8, nil)
+        let right = CTLineGetOffsetForStringIndex(line, 15, nil)
+        let x = (48 + (left + right) / 2) / 960
+        let y = (CGFloat(50 + index * 80) - CTFontGetCapHeight(font) / 2) / 320
+        return CGPoint(x: x, y: y)
+    }
+
+    static func originalMatches(_ image: CGImage, expected: Int) throws -> (errors: Int, lines: Set<Int>) {
+        guard let writer else { return (0, []) }
         let bytes = try runWriter(writer, image: image, quality: 0)
-        guard let count = Int(String(decoding: bytes, as: UTF8.self)) else {
-            throw CocoaError(.fileReadCorruptFile)
+        let original = try JSONDecoder().decode(Original.self, from: bytes)
+        var lines = Set<Int>()
+        for box in original.boxes {
+            guard box.count == 4, box.allSatisfy({ $0.isFinite && $0 >= 0 && $0 <= 1 }),
+                  box[2] > 0, box[3] > 0, box[0] + box[2] <= 1, box[1] + box[3] <= 1 else {
+                throw CocoaError(.fileReadCorruptFile)
+            }
+            let rect = CGRect(x: box[0], y: box[1], width: box[2], height: box[3])
+            let covered = sizes.indices.filter { rect.contains(markerCenter($0)) }
+            if covered.count == 1 { lines.insert(covered[0]) }
         }
-        return abs(expected - count)
+        return (abs(expected - original.count) + abs(expected - original.boxes.count)
+                + abs(expected - lines.count), lines)
     }
 
     static func jpeg(_ image: CGImage, quality: Double) throws -> CGImage {
@@ -110,7 +136,7 @@ import UniformTypeIdentifiers
                 scaled.interpolationQuality = .high
                 scaled.draw(source, in: CGRect(x: 0, y: 0, width: w, height: h))
                 let image = scaled.makeImage()!
-                let delta = try originalMatches(image, expected: sizes.count)
+                let (delta, originals) = try originalMatches(image, expected: sizes.count)
                 if delta != 0 { print("Pre-compression OCR count difference", label, width, delta) }
                 originalErrors += delta
                 for quality in qualities {
@@ -120,7 +146,7 @@ import UniformTypeIdentifiers
                     if matched != Set(sizes.indices) {
                         let missing = sizes.indices.filter { !matched.contains($0) }.map { sizes[$0] }
                         missed += missing.count
-                        print("MISS", label, width, quality ?? 1, missing)
+                        print("MISS", label, width, quality ?? 1, missing, "original covers missing lines", Set(sizes.indices).subtracting(matched).isSubset(of: originals))
                     }
                 }
             }
@@ -146,7 +172,7 @@ import UniformTypeIdentifiers
             scaled.interpolationQuality = .high
             scaled.draw(negative, in: CGRect(x: 0, y: 0, width: w, height: h))
             for crop in [negative, scaled.makeImage()!] {
-                originalErrors += try originalMatches(crop, expected: 0)
+                originalErrors += try originalMatches(crop, expected: 0).errors
                 for quality in qualities {
                     try autoreleasepool {
                         let input = try quality.map { try jpeg(crop, quality: $0) } ?? crop
@@ -163,7 +189,7 @@ import UniformTypeIdentifiers
         print("False highlights", falseMatches, "across", negativeCount, "negative crops")
         print(writer == nil ? "ImageIO" : "Rust SnapshotWriter")
         if writer != nil {
-            print("Pre-compression count errors across 48 expected words and 6 negative crops", originalErrors)
+            print("Pre-compression count and position errors across 48 expected words and 6 negative crops", originalErrors)
         }
         print("Missing highlight lines", missed, "of", qualities.count * 48)
         if originalErrors != 0 || missed != 0 || falseMatches != 0 { exit(1) }

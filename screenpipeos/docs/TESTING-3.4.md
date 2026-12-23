@@ -537,3 +537,7 @@ Large inputs were tested arithmetically. No live display capture, OCR accuracy m
 Two standalone runs found the target word on all four lines at each of three scales using the native Vision search highlighter. The fixture used black Helvetica text at sizes 14, 18, 24 and 32 on white. Fitted widths were 3840 for 3840 × 2160 and 3862 for both 5120 × 2880 and 7680 × 4320. The check now runs in the beta script, which passed shell syntax validation.
 
 Small image crops model scaling only. Results do not establish whole-screen OCR recall, indexing, memory use or performance on live displays. The full suite was not repeated.
+
+### Snapshot OCR contrast · synthetic crops
+
+All 48 expected line matches passed in two standalone runs covering four font sizes, three fitted scales and four light or dark palettes. The second run also checked raster polarity and contrast and confirmed no match for an unrelated word. This measures the native search highlighter on uncompressed crops only. No live frames, installed changes or full suite rerun.

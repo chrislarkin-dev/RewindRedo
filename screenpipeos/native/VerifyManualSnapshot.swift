@@ -169,6 +169,38 @@ import Foundation
         let swap = try S.Attempt(.focusedWindow, beforeClick: focus, first: start)
         let replacement = try swap.finish(scan(11, normal, [changedRow]))
         precondition(replacement.selected.isEmpty && replacement.skipped[row.target] == .changedIdentity)
+        let second = S.Inventory.Observation(target: .display(21), lifetime: UUID(), eligibility: .success(()))
+        let mirror = S.Inventory.Observation(target: .display(22), lifetime: UUID(), eligibility: .failure(.mirrored))
+        func multi(_ sequence: UInt64) -> S.Scan {
+            S.Scan(sequence: sequence, time: start.time, focus: nil, policy: normal, rules: CapturePlan(),
+                   observations: [display, mirror, second], screens: [
+                    display.target: .init(id: 20, key: "A", bounds: frame, windows: []),
+                    second.target: .init(id: 21, key: "B", bounds: frame, windows: []),
+                    mirror.target: .init(id: 22, key: "C", bounds: frame, windows: [])])
+        }
+        let groupAttempt = try S.Attempt(.allScreens, beforeClick: nil, first: multi(1))
+        var writes: [UUID] = []
+        let receipt = try groupAttempt.complete(multi(2)) { group, target in
+            writes.append(group)
+            return target == display.target ? .failure(.insufficientSpace) : .success(())
+        }
+        precondition(writes == [receipt.group, receipt.group])
+        precondition(receipt.saved == [second.target] && receipt.failed == [display.target: .insufficientSpace])
+        precondition(receipt.skipped == [mirror.target: .mirrored])
+        precondition(receipt.summary == "All screens · 1 saved · 1 skipped · 1 failed")
+        do { _ = try groupAttempt.complete(multi(2)) { _, _ in fatalError("Duplicate write") }
+             fatalError("Replayed completion") }
+        catch S.Reason.expiredAttempt {}
+        let failedAttempt = try S.Attempt(.activeApp, beforeClick: focus, first: start)
+        let failed = try failedAttempt.complete(end) { _, _ in .failure(.writeFailed) }
+        precondition(failed.group != receipt.group && failed.failed == [row.target: .writeFailed])
+        precondition(failed.summary == "Active app · 0 saved · 0 skipped · 1 failed")
+        let skippedAttempt = try S.Attempt(.focusedWindow, beforeClick: focus, first: start)
+        let skipped = try skippedAttempt.complete(scan(11, normal, [changedRow])) { _, _ in
+            fatalError("Skipped target reached writer")
+        }
+        precondition(skipped.summary == "Focused window · 0 saved · 1 skipped · 0 failed")
+        print("PASS grouped snapshot receipts distinguish confirmed saves, skips and write failures")
         print("PASS single-use snapshot attempts enforce ordered scans, scope, identity and pause")
         print("PASS saved display, app, audio-only and block rules narrow snapshot eligibility")
         print("PASS snapshot revalidation rejects reused IDs, new targets, lost focus and revoked eligibility")

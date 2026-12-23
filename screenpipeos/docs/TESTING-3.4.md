@@ -379,3 +379,9 @@ The fixtures supply independent lifetime evidence. Live identity detection remai
 Five Swift fixture groups and native probe type checking passed. Each command now checks two consecutive synthetic inventories against current policy and saved scope. Tests rejected replay, skipped scans, missing display metadata, pause, replacement identities and attempts to reuse a failed command.
 
 Only metadata decisions were tested. No pixels were saved, no hardware was accessed and the full beta suite was not repeated.
+
+### Grouped snapshot receipts · synthetic writes
+
+Six standalone Swift fixture groups passed. A simulated three-display command skipped a mirror, recorded one write failure and confirmed one save under a shared group ID. Other fixtures verified all-failed and all-skipped counts, distinct groups and replay refusal.
+
+The writer was a test closure. No media was saved or read. Native app builds, full regression and live acceptance were deferred.

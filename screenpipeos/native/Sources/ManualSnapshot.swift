@@ -238,3 +238,46 @@ extension ManualSnapshot {
         }
     }
 }
+
+extension ManualSnapshot {
+    enum SaveFailure: Error { case unavailable, insufficientSpace, writeFailed }
+
+    struct Receipt {
+        let group: UUID
+        let command: Command
+        let saved: [Target]
+        let failed: [Target: SaveFailure]
+        let skipped: [Target: Reason]
+
+        var summary: String {
+            let scope: String
+            switch command {
+            case .allScreens: scope = "All screens"
+            case .activeApp: scope = "Active app"
+            case .focusedWindow: scope = "Focused window"
+            }
+            return "\(scope) · \(saved.count) saved · \(skipped.count) skipped · \(failed.count) failed"
+        }
+    }
+}
+
+extension ManualSnapshot.Attempt {
+    // Only confirmed writes belong in the saved count. The writer receives
+    // a shared group ID and only the targets that survived both scans.
+    func complete(_ latest: ManualSnapshot.Scan,
+                  write: (UUID, ManualSnapshot.Target) -> Result<Void, ManualSnapshot.SaveFailure>)
+        throws -> ManualSnapshot.Receipt {
+        let final = try finish(latest)
+        let group = UUID()
+        var saved: [ManualSnapshot.Target] = []
+        var failed: [ManualSnapshot.Target: ManualSnapshot.SaveFailure] = [:]
+        for target in final.selected {
+            switch write(group, target) {
+            case .success: saved.append(target)
+            case .failure(let reason): failed[target] = reason
+            }
+        }
+        return ManualSnapshot.Receipt(group: group, command: final.command, saved: saved,
+                                      failed: failed, skipped: final.skipped)
+    }
+}

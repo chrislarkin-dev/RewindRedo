@@ -380,6 +380,33 @@ import Foundation
             return S.Scan(sequence: sequence, time: base.time, focus: nil, policy: base.policy,
                           rules: base.rules, observations: [display, second, thirdDisplay], screens: base.screens)
         }
+        typealias Buffer = S.PixelBuffer
+        precondition(Buffer.byteCount(width: 3840, height: 2160) == 33_177_600)
+        precondition(Buffer.byteCount(width: 4096, height: 2048) == Buffer.byteLimit)
+        for (width, height) in [(4096, 2049), (0, 1), (1, -1), (Int.max, Int.max), (5120, 2880)] {
+            guard case .failure(.imageTooLarge) = Buffer.withRGBA(width: width, height: height, write: { _ in
+                fatalError("Invalid buffer reached writer")
+            }) else { fatalError("Unsafe pixel dimensions accepted") }
+        }
+        let buffered = try S.Attempt(.allScreens, beforeClick: nil, first: threeDisplays(1))
+        var nextSequence: UInt64 = 2
+        var queuedPixels: [S.Target] = []
+        let bufferedResult = try buffered.complete(threeDisplays(2), nextScan: {
+            nextSequence += 1
+            return threeDisplays(nextSequence)
+        }, isCancelled: { false }, enqueueOCR: { queuedPixels.append($0.target); return true }) { _, target in
+            Buffer.withRGBA(width: 320, height: 180) { buffer in
+                precondition(buffer.count == 320 * 180 * 4 && buffer.allSatisfy { $0 == 0 })
+                buffer[0] = 255
+                guard case .failure(.bufferBusy) = Buffer.withRGBA(width: 1, height: 1, write: { _ in
+                    fatalError("Concurrent scratch image allocated")
+                }) else { fatalError("Nested writer did not back off") }
+                return target == second.target ? .failure(.writeFailed) : .success(())
+            }
+        }
+        precondition(bufferedResult.saved == [display.target, thirdDisplay.target])
+        precondition(bufferedResult.failed == [second.target: .writeFailed] && queuedPixels == bufferedResult.saved)
+        print("PASS bounded RGBA scratch rejects overflow and overlapping writes and releases on failure")
         func verifyThreeDisplays(cancelDuringRefresh: Bool, excludeSecond: Bool) throws {
             let attempt = try S.Attempt(.allScreens, beforeClick: nil, first: threeDisplays(1))
             var sequence: UInt64 = 2

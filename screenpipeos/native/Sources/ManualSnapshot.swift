@@ -275,7 +275,7 @@ extension ManualSnapshot {
 }
 
 extension ManualSnapshot {
-    enum SaveFailure: Error { case unavailable, insufficientSpace, writeFailed }
+    enum SaveFailure: Error { case unavailable, insufficientSpace, writeFailed, bufferBusy, imageTooLarge, allocationFailed }
 
     struct OCRJob: Hashable {
         let group: UUID
@@ -455,9 +455,39 @@ extension ManualSnapshot.Receipt {
             switch failure {
             case .unavailable: message = "Storage unavailable"
             case .insufficientSpace: message = "Insufficient storage space"
+            case .bufferBusy: message = "Another snapshot is processing"
+            case .imageTooLarge: message = "Image exceeds the snapshot memory limit"
+            case .allocationFailed: message = "Image memory unavailable"
             case .writeFailed: message = "Could not write the image"
             }
             return "\(label) · Save failed · \(message)"
+        }
+    }
+}
+
+extension ManualSnapshot {
+    // One synchronous scratch allocation shared across commands. This budget
+    // covers only packed RGBA pixels, not native surfaces or encoder memory.
+    enum PixelBuffer {
+        static let byteLimit = 32 * 1024 * 1024
+        private static let slot = DispatchSemaphore(value: 1)
+
+        static func byteCount(width: Int, height: Int) -> Int? {
+            guard width > 0, height > 0, width <= byteLimit / 4 / height else { return nil }
+            return width * height * 4
+        }
+
+        // Render and encode inside the closure. Neither the pointer nor a view
+        // into it may be held by asynchronous OCR or retained by the writer.
+        static func withRGBA(width: Int, height: Int,
+                             write: (UnsafeMutableRawBufferPointer) -> Result<Void, SaveFailure>)
+            -> Result<Void, SaveFailure> {
+            guard let bytes = byteCount(width: width, height: height) else { return .failure(.imageTooLarge) }
+            guard slot.wait(timeout: .now()) == .success else { return .failure(.bufferBusy) }
+            defer { slot.signal() }
+            guard let pixels = calloc(1, bytes) else { return .failure(.allocationFailed) }
+            defer { free(pixels) }
+            return write(UnsafeMutableRawBufferPointer(start: pixels, count: bytes))
         }
     }
 }

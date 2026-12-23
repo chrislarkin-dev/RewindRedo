@@ -519,3 +519,9 @@ Synthetic metadata only. No live capture, installed changes or full suite rerun.
 Twenty standalone Swift fixture groups and native probe type checking passed. Three eligible simulated displays included a negative origin and portrait orientation. A failed or excluded middle display preserved the first and third saves. Cancellation during refresh prevented the remaining writes. Only successful targets reached simulated OCR under one group identifier.
 
 Malformed display bounds and invalid window geometry during exclusion checks now prevent selection. This test used metadata only. No live pixels, installed changes or full suite rerun.
+
+### Bounded manual snapshot scratch buffer · offline fixtures
+
+Twenty-one standalone Swift fixture groups passed. A synthetic three-display writer used a single nonblocking RGBA allocation at a time. Tests exercised zero initialization, nested writer refusal, release after a failed save and OCR submission only for confirmed saves. Dimension arithmetic accepted 3840 × 2160 and the exact 32 MiB boundary and rejected overflow, invalid sizes and oversized requests before allocation.
+
+The cap applies to the manual scratch helper only. Native capture surfaces, encoding and process footprint are separate. No live frames were read and the installed recorder was unchanged.

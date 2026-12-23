@@ -193,3 +193,7 @@ A later attempt to check live playback across the system-wide route change was d
 The non-recording observer passed registration and the system sleep command triggered the expected MacSleep, MacWake and LabWritesResumed events. The unlocked state and both stream reset requests were confirmed. No 30-second acknowledgement timeout was observed. The power log showed the display off and on one second apart with no matching sustained system sleep entry. Treat this as a notification-path pass only. No continuous capture across suspended hardware is established.
 
 The playback trial initially stopped before recording when the cached audio model was missing. The exact pinned Whisper Tiny revision was restored and verified against the project SHA-256 before retry.
+
+### Live default-output switch passed
+
+Playback-only recording ran for 180 seconds. Two audio chunks were present at 90 seconds. The helper verified the macOS default output switched to HDMI for five seconds and restored the original built-in output with the input unchanged. At exit both SQLite readers agreed on five chunks and zero frames, with integrity checks OK. All cleanup markers were in order. Exit took 100 ms, including 78 ms after Stopped. Sampled peak CPU 81.1%, RSS 248256 KiB. This establishes continued chunk creation after the transition. It does not measure sample-level gaps or signal fidelity.

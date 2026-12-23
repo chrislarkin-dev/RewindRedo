@@ -107,7 +107,9 @@ Keep personal use free and preserve MIT rights. Track independent clean-Mac acce
 
 ## Manual snapshot specification
 
-Planned, pending permission and performance tests. Each command gets an independent, configurable global keyboard shortcut and an optional button that can be shown or hidden separately. Check for shortcut conflicts. Keep the controls out of the saved image. Pressing a button must preserve the target app and window that had focus immediately before the click.
+The offline target planner groups eligible displays or app windows, records per-target skips and refuses ambiguous focus. It consumes simulated eligibility decisions. Next connect the existing scope rules to metadata, revalidate identities before save and test changes between selection and save. Live commands, shortcuts, storage, OCR integration and permission and performance checks remain pending.
+
+ Each command gets an independent, configurable global keyboard shortcut and an optional button that can be shown or hidden separately. Check for shortcut conflicts. Keep the controls out of the saved image. Pressing a button must preserve the target app and window that had focus immediately before the click.
 
 | Command | What to save | Check before release |
 | --- | --- | --- |

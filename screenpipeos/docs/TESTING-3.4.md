@@ -349,3 +349,9 @@ Swift verification decoded synthetic engine responses and rendered the productio
 Rebuilt the standard engine offline and verified refusal before capture worker startup. Built the workspace Mac bundle and ran verify-beta.sh successfully with 58 PASS lines. Added checks for the bundle version, bundled guide and web footer alongside engine status and event format checks. Disposable fixtures covered OCR, searchable media recovery, search highlights, playback, restore, overload and controller recovery.
 
 No installed software changed. Offline results do not establish live multi-display continuity, physical sleep recovery or independent Mac acceptance. General distribution remains on hold.
+
+### Capture on demand planning · offline fixtures
+
+The standalone Swift planner test passed and now runs in verify-beta.sh. Synthetic metadata covered three displays, mirroring, multiple windows and owners, exclusions, protected or obscured windows, missing and duplicate targets, changed focus and one-shot policy gates. The full native history probe target passed type checking. The full beta suite was not repeated for this planning change.
+
+The planner accepts preclassified metadata only. No command is exposed and no pixels or audio are acquired. The standard distribution hold remains in place.

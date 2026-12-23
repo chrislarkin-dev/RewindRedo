@@ -295,3 +295,9 @@ All 15 audio manager tests passed along with the offline watchdog and safety not
 All 11 audio ring fixtures passed on macOS. The new case also passed twice independently. The native helper encoded generated 440 Hz and 880 Hz signals. Recovery skipped both while writer leases were held, then registered each once after simulated cancellation before SQLite insertion. A second pass recovered nothing. Decoding the registered files confirmed duration bounds, finite samples and the correct tone for each source. No audio hardware, playback or installed app changes were involved.
 
 With the workspace RewindMedia helper built, run `cargo +1.93.1 test --offline --locked -j 1 -p screenpipe-engine --lib audio_ring::tests::encoded_pair_survives_interrupted_registration --no-default-features --features metal,redact-onnx-cpu,rewind-lab -- --ignored --exact`.
+
+### Missing and incomplete audio recovery
+
+New ready registrations now require a nonempty regular file. An absent or empty file leaves the journal available for retry without inserting a pending transcription. A synthetic file restored at the expected path registered once and cleared the recovery issue. An incomplete encode with an unfinished intent retained its partial data and was marked failed. Existing registrations and deletion tombstones take precedence over the file check.
+
+All 13 offline audio ring tests passed, including native AAC recovery, replaced symlink protection and the two new cases. The metadata check does not verify decodability or detect every nonempty corrupt file. No installed changes.

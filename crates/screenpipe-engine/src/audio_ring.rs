@@ -578,6 +578,53 @@ mod tests {
         assert!(db.register_audio_write(&intent).await.is_err());
     }
     #[tokio::test]
+    async fn missing_and_empty_ready_media_retry_without_phantom_rows() {
+        let (_temp, root, db) = setup().await;
+        let data = root.join("data");
+        let path = data.join("late.mp4");
+        let mut intent = AudioWriteIntent::new(path.to_string_lossy().into_owned(), now(), 1.0);
+        intent.ready = true;
+        let journal = write_intent(&data, &intent).unwrap();
+        for empty in [false, true] {
+            if empty {
+                std::fs::write(&path, b"").unwrap();
+            }
+            let report = run_once(&db, &root, now()).await.unwrap();
+            assert_eq!((report.errors, report.recovered), (1, 0));
+            assert!(journal.exists());
+            let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM audio_chunks")
+                .fetch_one(&db.pool).await.unwrap();
+            assert_eq!(count, 0);
+        }
+        std::fs::write(&path, b"returned fixture").unwrap();
+        let report = run_once(&db, &root, now()).await.unwrap();
+        assert_eq!((report.errors, report.recovered), (0, 1));
+        assert!(!journal.exists());
+        let issues: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM audio_recovery_issues")
+            .fetch_one(&db.pool).await.unwrap();
+        assert_eq!(issues, 0);
+        let id = db.register_audio_write(&intent).await.unwrap();
+        std::fs::remove_file(path).unwrap();
+        assert_eq!(db.register_audio_write(&intent).await.unwrap(), id);
+    }
+
+    #[tokio::test]
+    async fn interrupted_encoding_is_never_queued_as_ready() {
+        let (_temp, root, db) = setup().await;
+        let data = root.join("data");
+        let path = data.join("partial.mp4");
+        let intent = AudioWriteIntent::new(path.to_string_lossy().into_owned(), now(), 1.0);
+        write_intent(&data, &intent).unwrap();
+        std::fs::write(&path, b"partial").unwrap();
+        assert_eq!(run_once(&db, &root, now()).await.unwrap().recovered, 1);
+        let row: (String, String) = sqlx::query_as(
+            "SELECT transcription_status,transcription_failure_reason FROM audio_chunks WHERE audio_write_id=?"
+        ).bind(&intent.id).fetch_one(&db.pool).await.unwrap();
+        assert_eq!(row, ("failed".into(), "capture_interrupted".into()));
+        assert_eq!(std::fs::read(path).unwrap(), b"partial");
+    }
+
+    #[tokio::test]
     async fn live_writer_lease_and_abandoned_ready_journal() {
         let (_temp, root, db) = setup().await;
         let path = root.join("data/abandoned.wav");
@@ -793,7 +840,7 @@ mod tests {
         let outside = temp.path().join("outside.wav");
         std::fs::write(&outside, b"untouched").unwrap();
         let link = root.join("data/link.wav");
-        std::os::unix::fs::symlink(&outside, &link).unwrap();
+        std::fs::write(&link, b"original").unwrap();
         for path in [&outside, &link] {
             let mut i = AudioWriteIntent::new(
                 path.to_string_lossy().into_owned(),
@@ -803,6 +850,8 @@ mod tests {
             i.ready = true;
             db.register_audio_write(&i).await.unwrap();
         }
+        std::fs::remove_file(&link).unwrap();
+        std::os::unix::fs::symlink(&outside, &link).unwrap();
         let (_, video) = audio(&db, &root, "screen.mp4", 7200, true).await;
         sqlx::query("INSERT INTO video_chunks(file_path,device_name) VALUES(?,'display')")
             .bind(&video.file_path)

@@ -121,11 +121,18 @@ fn ready_replaces_pending_after_interruption() {
 
 /// Detect path replacement before a delayed cleanup retries an unlink.
 pub fn file_fingerprint(path: &Path) -> std::io::Result<String> {
+    fingerprint(path, false)
+}
+
+fn fingerprint(path: &Path, require_media: bool) -> std::io::Result<String> {
     let metadata = match std::fs::symlink_metadata(path) {
         Ok(v) => v,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok("absent".into()),
+        Err(e) if !require_media && e.kind() == std::io::ErrorKind::NotFound => return Ok("absent".into()),
         Err(e) => return Err(e),
     };
+    if require_media && (!metadata.is_file() || metadata.len() == 0) {
+        return Err(std::io::Error::other("audio media unavailable"));
+    }
     let modified = metadata
         .modified()?
         .duration_since(UNIX_EPOCH)
@@ -210,7 +217,9 @@ impl DatabaseManager {
             tx.commit().await?;
             return Ok(id);
         }
-        let fingerprint = file_fingerprint(Path::new(&intent.file_path))
+        // A ready journal without media must remain retryable. Check only
+        // new registrations so expiry and deliberate deletion still win.
+        let fingerprint = fingerprint(Path::new(&intent.file_path), intent.ready)
             .map_err(|_| sqlx::Error::Protocol("audio file identity unavailable".into()))?;
         let id = sqlx::query("INSERT INTO audio_chunks(file_path,timestamp,audio_write_id,media_duration_secs,audio_ring_managed,transcription_status,transcription_failure_reason,original_audio_path,audio_file_fingerprint)
             VALUES(?1,?2,?3,?4,COALESCE((SELECT enabled FROM audio_ring_events WHERE julianday(changed_at)<=julianday(?2) ORDER BY julianday(changed_at) DESC,id DESC LIMIT 1),0),?5,?6,?1,?7)")

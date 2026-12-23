@@ -50,6 +50,8 @@ See [watchdog limits and recovery](DIAGNOSTICS.md#independent-watchdog). No live
 
 #### Screen memory investigation
 
+Source now counts delivered monitor images, total pixel bytes and largest payload in the health pipeline. These process totals include visual checks and exclude isolated window capture. Next verify the integrated build under normal pressure and measure retained bytes separately.
+
 Keep the sustained pressure stop. It reads system pressure and cannot attribute allocations to one process. Measure actual delivered dimensions, engine physical footprint, in-flight frame bytes, OCR backlog and audio model overhead using aggregate counters only. Compare matched baselines with screens, microphone and playback independently before combining them in attended tests.
 
 The pinned sck-rs stream manager converts incoming frames into owned RGBA buffers and clones the latest image for readers. Test sharing immutable pixels and recycling a bounded pool before replacing the capture backend. The offline two-slot experiment is a model only. Check stale frame rejection, exclusions, slow consumers, small-text search recall and shutdown before integration. Verify the existing width cap before trading resolution for memory.

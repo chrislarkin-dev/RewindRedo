@@ -415,3 +415,9 @@ This covers receipt formatting only. No live capture, installed changes or full 
 Three standalone Rust tests passed in screenpipeos/scripts/frame-budget.rs. Synthetic readers shared pixels, retained buffers survived 10,000 refused updates without additional conversion, and a released allocation was reused. A policy change invalidated the latest lookup and marked existing references stale. A real consumer must check the epoch before use.
 
 Two RGBA buffers each for three displays require about 190 MiB at 3840 × 2160 or 47 MiB at 1920 × 1080. These are calculated pixel payloads only. No process memory savings, OCR accuracy or live capture behavior were measured. The installed capture path is unchanged.
+
+### Monitor payload accounting · offline fixtures
+
+Added aggregate delivery count, cumulative image bytes and largest delivery to the health pipeline in source. The counters retain no pixels or target identifiers. Two tests passed standalone and through the screen metrics module with cached dependencies, covering 300 concurrent synthetic deliveries across three resolutions, consistent reads and saturation.
+
+These counters measure image traffic through the monitor helper, including repeated visual checks. They do not measure memory retained by the process, native buffers, isolated window capture or saved frame counts. Integrated engine build and live measurements remain pending.

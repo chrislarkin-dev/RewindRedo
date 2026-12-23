@@ -158,6 +158,13 @@ pub struct PipelineHealthInfo {
     pub avg_db_latency_ms: f64,
     pub ocr_queue_depth: u64,
     pub video_queue_depth: u64,
+    /// Process totals include change checks. These are not resident bytes.
+    #[serde(default)]
+    pub monitor_deliveries: u64,
+    #[serde(default)]
+    pub monitor_payload_bytes_total: u64,
+    #[serde(default)]
+    pub monitor_largest_payload_bytes: u64,
     pub time_to_first_frame_ms: Option<f64>,
     pub pipeline_stall_count: u64,
     pub ocr_cache_hit_rate: f64,
@@ -813,6 +820,7 @@ async fn health_check_inner(state: &Arc<AppState>) -> HealthCheckResponse {
     // Build pipeline metrics from the snapshot already taken above
     let pipeline = if !state.vision_disabled {
         let total_ocr_ops = vision_snap.ocr_cache_hits + vision_snap.ocr_cache_misses;
+        let payload = screenpipe_screen::metrics::frame_payload::MONITOR_PAYLOAD.snapshot();
         Some(PipelineHealthInfo {
             uptime_secs: vision_snap.uptime_secs,
             frames_captured: vision_snap.frames_captured,
@@ -824,6 +832,9 @@ async fn health_check_inner(state: &Arc<AppState>) -> HealthCheckResponse {
             avg_db_latency_ms: vision_snap.avg_db_latency_ms,
             ocr_queue_depth: vision_snap.ocr_queue_depth,
             video_queue_depth: vision_snap.video_queue_depth,
+            monitor_deliveries: payload.deliveries,
+            monitor_payload_bytes_total: payload.bytes,
+            monitor_largest_payload_bytes: payload.largest,
             time_to_first_frame_ms: vision_snap.time_to_first_frame_ms,
             pipeline_stall_count: vision_snap.pipeline_stall_count,
             ocr_cache_hit_rate: if total_ocr_ops > 0 {

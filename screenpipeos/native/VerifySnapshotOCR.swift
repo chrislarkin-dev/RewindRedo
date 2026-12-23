@@ -9,13 +9,6 @@ import ImageIO
 import UniformTypeIdentifiers
 
 @main struct VerifySnapshotOCR {
-    struct MissingLines: Error {
-        let palette: String
-        let width: Int
-        let jpegQuality: Double?
-        let sizes: [Int]
-    }
-
     typealias Buffer = ManualSnapshot.PixelBuffer
     static let sizes = [14, 18, 24, 32]
 
@@ -50,14 +43,36 @@ import UniformTypeIdentifiers
         return context.makeImage()!
     }
 
-    // ImageIO is an offline compression probe. The Rust writer uses a
-    // different encoder, so numeric quality settings are not interchangeable.
-    static func jpeg(_ image: CGImage, quality: Double) -> CGImage {
+    // Supply the compiled snapshot_ocr_fixture example as the first argument
+    // to exercise the Rust writer. No argument keeps the standalone ImageIO check.
+    static let writer = CommandLine.arguments.dropFirst().first
+
+    static func jpeg(_ image: CGImage, quality: Double) throws -> CGImage {
         let data = NSMutableData()
-        let destination = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil)!
-        let properties = [kCGImageDestinationLossyCompressionQuality: quality] as CFDictionary
-        CGImageDestinationAddImage(destination, image, properties)
-        precondition(CGImageDestinationFinalize(destination))
+        if let writer {
+            let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false,
+                                                    attributes: [.posixPermissions: 0o700])
+            defer { try? FileManager.default.removeItem(at: folder) }
+            let input = folder.appendingPathComponent("fixture.png")
+            let png = CGImageDestinationCreateWithURL(input as CFURL, UTType.png.identifier as CFString, 1, nil)!
+            CGImageDestinationAddImage(png, image, nil)
+            precondition(CGImageDestinationFinalize(png))
+            let task = Process()
+            let output = Pipe()
+            task.executableURL = URL(fileURLWithPath: writer)
+            task.arguments = [String(Int((quality * 100).rounded())), input.path]
+            task.standardOutput = output
+            try task.run()
+            data.append(output.fileHandleForReading.readDataToEndOfFile())
+            task.waitUntilExit()
+            guard task.terminationStatus == 0 else { throw CocoaError(.fileWriteUnknown) }
+        } else {
+            let destination = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil)!
+            let properties = [kCGImageDestinationLossyCompressionQuality: quality] as CFDictionary
+            CGImageDestinationAddImage(destination, image, properties)
+            precondition(CGImageDestinationFinalize(destination))
+        }
         let source = CGImageSourceCreateWithData(data, nil)!
         precondition(CGImageSourceGetType(source) as String? == UTType.jpeg.identifier)
         let decoded = CGImageSourceCreateImageAtIndex(source, 0, nil)!
@@ -65,7 +80,11 @@ import UniformTypeIdentifiers
         return decoded
     }
 
-    static func verify(_ label: String, ink: CGFloat, paper: CGFloat) throws {
+    static let qualities: [Double?] = writer == nil ? [nil, 0.80, 0.60] :
+        [nil, 0.92, 0.85, 0.80, 0.60]
+
+    static func verify(_ label: String, ink: CGFloat, paper: CGFloat) throws -> Int {
+        var missed = 0
         let source = fixture(ink: ink, paper: paper)
         for width in [3840, 5120, 7680] {
             try autoreleasepool {
@@ -77,29 +96,36 @@ import UniformTypeIdentifiers
                 scaled.interpolationQuality = .high
                 scaled.draw(source, in: CGRect(x: 0, y: 0, width: w, height: h))
                 let image = scaled.makeImage()!
-                for quality in [nil, 0.80, 0.60] as [Double?] {
-                    let input = quality.map { jpeg(image, quality: $0) } ?? image
+                for quality in qualities {
+                    let input = try quality.map { try jpeg(image, quality: $0) } ?? image
                     let boxes = try SearchHighlights(["Glacier"]).boxes(in: input)
                     let matched = Set(boxes.map { Int($0.midY * 4) })
                     if matched != Set(sizes.indices) {
-                        throw MissingLines(palette: label, width: width, jpegQuality: quality,
-                                           sizes: sizes.indices.filter { !matched.contains($0) }.map { sizes[$0] })
+                        let missing = sizes.indices.filter { !matched.contains($0) }.map { sizes[$0] }
+                        missed += missing.count
+                        print("MISS", label, width, quality ?? 1, missing)
                     }
                 }
             }
         }
+        return missed
     }
 
     static func main() throws {
-        try verify("Light", ink: 0, paper: 1)
-        try verify("Dark", ink: 0.95, paper: 0.08)
-        try verify("Muted light", ink: 0.55, paper: 0.95)
-        try verify("Muted dark", ink: 0.60, paper: 0.20)
+        var missed = 0
+        missed += try verify("Light", ink: 0, paper: 1)
+        missed += try verify("Dark", ink: 0.95, paper: 0.08)
+        missed += try verify("Muted light", ink: 0.55, paper: 0.95)
+        missed += try verify("Muted dark", ink: 0.60, paper: 0.20)
         let negative = fixture(ink: 0.60, paper: 0.20, word: "Harbor")
-        for input in [negative, jpeg(negative, quality: 0.80), jpeg(negative, quality: 0.60)] {
+        for quality in qualities {
+            let input = try quality.map { try jpeg(negative, quality: $0) } ?? negative
             let falseHits = try SearchHighlights(["Glacier"]).boxes(in: input)
             precondition(falseHits.isEmpty, "Unrelated text produced a match")
         }
+        print(writer == nil ? "ImageIO" : "Rust SnapshotWriter")
+        print("Missing lines", missed, "of", qualities.count * 48)
+        if missed != 0 { exit(1) }
         print("PASS synthetic highlights on original and JPEG crops across four contrast settings and three scales")
     }
 }

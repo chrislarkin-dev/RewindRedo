@@ -547,3 +547,11 @@ All 48 expected line matches passed in two standalone runs covering four font si
 Two standalone runs each verified 48 original line matches and 96 matches after in-memory ImageIO JPEG encoding and decoding at 0.80 and 0.60. All three unrelated-word controls remained clear. The test also checks the encoded type and decoded dimensions.
 
 These results apply to the native Vision highlighter on small synthetic crops. ImageIO quality settings are not equivalent to those of the Rust snapshot writer. No live capture, installed changes or full suite rerun.
+
+### Rust snapshot writer readability · four reproducible misses
+
+The optional writer probe uses the actual SnapshotWriter on already fitted synthetic crops in disposable storage. Run the compiled VerifySnapshotOCR executable with the snapshot_ocr_fixture example binary as its first argument. Without arguments it retains the ImageIO regression check.
+
+Three full Rust matrices each returned a failing exit status with 236 of 240 line matches. The original, quality 92 and quality 80 each matched 48 of 48. Quality 85 missed size 18 on muted dark. Quality 60 missed size 14 on dark, muted light and muted dark. All misses occurred at the fitted 8K scale. Unrelated-word controls stayed clear. ImageIO separately passed 144 of 144.
+
+These are native search highlight checks on synthetic crops, not live indexing results. Quality numbers are not interchangeable across encoders. No installed settings or recording behavior changed.

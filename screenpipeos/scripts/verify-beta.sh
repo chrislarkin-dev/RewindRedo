@@ -10,6 +10,8 @@ TEMP_ROOT=$(mktemp -d "${TMPDIR:-/tmp}/RewindRedoRules-XXXXXXXX")
 trap 'rm -rf "$TEMP_ROOT"' EXIT
 swiftc -parse-as-library -module-cache-path "$PWD/screenpipeos/native/.build/ModuleCache" screenpipeos/native/Sources/CapturePlan.swift screenpipeos/native/Sources/ManualSnapshot.swift screenpipeos/native/Sources/SnapshotControls.swift screenpipeos/native/VerifyManualSnapshot.swift -o "$TEMP_ROOT/manual"
 "$TEMP_ROOT/manual"
+swiftc -parse-as-library -target arm64-apple-macosx14.0 -module-cache-path "$PWD/screenpipeos/native/.build/ModuleCache" screenpipeos/native/Sources/{CapturePlan,ManualSnapshot,SearchHighlights}.swift screenpipeos/native/VerifySnapshotOCR.swift -o "$TEMP_ROOT/ocr"
+"$TEMP_ROOT/ocr"
 swiftc -parse-as-library -module-cache-path "$PWD/screenpipeos/native/.build/ModuleCache" screenpipeos/native/Sources/EngineHealth.swift screenpipeos/native/VerifyEngineHealth.swift -o "$TEMP_ROOT/health"
 "$TEMP_ROOT/health"
 python3 screenpipeos/scripts/verify-destination.py

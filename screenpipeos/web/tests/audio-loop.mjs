@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createEngineControl} from '../engine-control.mjs';
 import {fileURLToPath} from 'node:url';
 import {execFileSync,spawn} from 'node:child_process';
-import {mkdtemp,mkdir,access} from 'node:fs/promises';
+import {mkdtemp,mkdir,access,writeFile} from 'node:fs/promises';
 const repo=fileURLToPath(new URL('../../../',import.meta.url));
 await mkdir(repo+'.screenpipeos-test',{recursive:true});
 const dataDir=await mkdtemp(repo+'.screenpipeos-test/audio-loop-');
@@ -23,13 +23,14 @@ try{
  assert.equal((await change({enabled:true},{Origin:'https://evil.test'})).status,403);
  assert.equal((await change({enabled:true,path:'/tmp/forbidden'})).status,422);
  assert.equal((await change({enabled:true})).status,200);
- assert.equal((await retention({enabled:true,mode:'all',retention_days:1})).status,409);
+ assert.equal((await retention({enabled:true,mode:'all',retention_days:1})).status,404);
  const ids=JSON.parse(execFileSync('python3',['-c',`import sqlite3,json,sys,pathlib,shutil
 p=pathlib.Path(sys.argv[1]);assert (p/'FIXTURE.json').exists()
 c=sqlite3.connect(p/'db.sqlite');ids=[]
 for name,status in [('buffer-old','transcribed'),('buffer-pending','pending')]:
  f=p/'data'/f'{name}.wav';shutil.copyfile(p/'data/fixtures/tone.wav',f)
- chunk=c.execute("INSERT INTO audio_chunks(file_path,timestamp,audio_write_id,original_audio_path,media_duration_secs,audio_ring_managed,transcription_status) VALUES(?,'2024-01-15T12:00:00Z',?,?,30,1,?)",(str(f),name,str(f),status)).lastrowid
+ info=f.stat();identity=f"{info.st_dev}:{info.st_ino}:{info.st_size}:{info.st_mtime_ns}"
+ chunk=c.execute("INSERT INTO audio_chunks(file_path,timestamp,audio_write_id,original_audio_path,media_duration_secs,audio_ring_managed,transcription_status,audio_file_fingerprint) VALUES(?,'2024-01-15T12:00:00Z',?,?,30,1,?,?)",(str(f),name,str(f),status,identity)).lastrowid
  if status=='transcribed':
   ids.append(c.execute("INSERT INTO audio_transcriptions(audio_chunk_id,offset_index,timestamp,transcription,device,start_time,end_time) VALUES(?,0,'2024-01-15T12:00:00Z','AUDIO-LOOP-YEAR-OLD-ANCHOR','fixture',0,2)",(chunk,)).lastrowid)
 c.commit();print(json.dumps(ids))`,dataDir],{encoding:'utf8'}));
@@ -41,8 +42,14 @@ c.commit();print(json.dumps(ids))`,dataDir],{encoding:'utf8'}));
  const all=await (await fetch(base+'/api/history?limit=100')).json();assert.equal(all.items.length,43);
  await control.action('stop');await control.action('start');await ready('http://127.0.0.1:3047/health');assert.equal((await get()).enabled,true);
  assert.equal((await change({enabled:false})).status,200);
- assert.equal((await retention({enabled:true,mode:'all',retention_days:1})).status,200);
+ // The local edition deliberately excludes /retention/configure. Seed
+ // the disposable store while stopped to exercise the reverse conflict.
+ await control.action('stop');
+ await writeFile(dataDir+'/screenpipeos-retention.json',JSON.stringify({enabled:true,mode:'all',retention_days:3650}),{flag:'wx',mode:0o600});
+ await control.action('start');await ready('http://127.0.0.1:3047/health');
+ assert.equal((await get()).text_retention.enabled,false);
  assert.equal((await change({enabled:true})).status,409);
- assert.equal((await retention({enabled:false})).status,200);
- console.log('PASS disposable engine/proxy: default off, strict same-origin changes, text retention conflicts both ways, year-old transcript after raw expiry, pending gap, archive preservation, persisted policy after restart');
+ assert.equal((await get()).enabled,false);
+ assert.equal((await retention({enabled:false})).status,404);
+ console.log('PASS disposable engine/proxy: default off, strict same-origin changes, restricted retention endpoint, saved text retention conflict, year-old transcript after raw expiry, pending gap, archive preservation, persisted policy after restart');
 }finally{web?.kill('SIGTERM');await control.action('stop');}

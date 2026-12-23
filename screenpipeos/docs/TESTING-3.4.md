@@ -319,3 +319,9 @@ The disposable restore suite passed using the workspace browse-only bundle. It c
 Relocation now checks the available original against the recorded Unix file metadata, compares bytes in bounded blocks and rechecks open files and paths before updating the copy in the database transaction. Missing originals keep their old identity so an offline restore can proceed without granting fresh deletion authority. Legacy rows without recorded identities remain unchanged.
 
 The disposable restore suite passed with an identical copy, a same-size content mismatch, an identical replacement of the original, and an unavailable original. It also verified expired paths, backup creation, search and media retrieval with the source offline. Both mismatch cases stopped before modifying the database. No personal history or installed software was changed.
+
+### Post-restore expiry and deletion
+
+An expiry or merge could use the current file at a reused path to authorize its own removal. Existing files now require the recorded identity to match. All 17 offline audio ring cases passed. Synthetic copies with stale identities survived expiry, merge and explicit deletion cleanup. After a simulated verified identity update, expiry removed the copy and preserved the original and transcript.
+
+The proxy fixture had expected a general retention endpoint that the local edition excludes. The revised check confirms HTTP 404 and exercises conflicting saved settings through a disposable stopped store. The buffer now refuses a conflicting saved policy even when its cleanup task is inactive. No general deletion route was enabled. The held engine build, startup refusal, web access-control suite and disposable engine/proxy checks passed. Installed Dev unchanged.

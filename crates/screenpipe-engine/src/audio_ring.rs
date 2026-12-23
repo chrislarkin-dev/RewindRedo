@@ -126,6 +126,20 @@ pub async fn status_for_db(db: &DatabaseManager) -> anyhow::Result<Value> {
 pub struct Configure {
     pub enabled: bool,
 }
+// The local edition blocks the general retention endpoint. A saved policy
+// can still conflict with a new buffer request even when no task is active.
+async fn saved_text_conflict(root: &Path) -> anyhow::Result<bool> {
+    let path = root.join("screenpipeos-retention.json");
+    let meta = match tokio::fs::symlink_metadata(&path).await {
+        Ok(meta) => meta,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+        Err(e) => return Err(e.into()),
+    };
+    anyhow::ensure!(meta.is_file() && meta.len() <= 16384, "Invalid retention settings");
+    let policy: retention::RetentionConfig = serde_json::from_slice(&tokio::fs::read(path).await?)?;
+    Ok(policy.enabled && policy.mode == RetentionMode::All)
+}
+
 pub async fn configure(
     State(state): State<Arc<AppState>>,
     Json(body): Json<Configure>,
@@ -148,6 +162,11 @@ pub async fn configure(
         .0;
     if body.enabled && text_policy.enabled && text_policy.mode == RetentionMode::All {
         return Err(error(StatusCode::CONFLICT,"Finite deletion of transcript history is enabled. Choose a compatible text-retention policy before enabling the audio-only buffer."));
+    }
+    if body.enabled && saved_text_conflict(&state.screenpipe_dir).await.map_err(|_| {
+        error(StatusCode::SERVICE_UNAVAILABLE, "Cannot verify saved retention settings")
+    })? {
+        return Err(error(StatusCode::CONFLICT, "Saved transcript deletion settings conflict with the audio buffer. Review retention settings before enabling it."));
     }
     state.db.set_audio_ring(body.enabled).await.map_err(|_| {
         error(
@@ -458,6 +477,50 @@ mod tests {
         assert_eq!(page.items[0].text, "exact retained evidence");
         assert_eq!(run_once(&db, &root, now()).await.unwrap().deleted, 0);
     }
+    #[tokio::test]
+    async fn restored_audio_requires_verified_identity_before_expiry_or_merge() {
+        let (temp, root, db) = setup().await;
+        enable(&db).await;
+        let (id, intent) = audio(&db, &root, "restored.wav", 4000, true).await;
+        transcript(&db, id, "retain this transcript").await;
+        let before = texts(&db).await;
+        let original = temp.path().join("original.wav");
+        let copy = Path::new(&intent.file_path);
+        std::fs::rename(copy, &original).unwrap();
+        std::fs::copy(&original, copy).unwrap();
+        let result = run_once(&db, &root, now()).await.unwrap();
+        assert_eq!((result.expired, result.deleted, result.errors), (0, 0, 1));
+        assert!(db.retire_merged_audio(&[id]).await.is_err());
+        assert!(db.audio_media_publishable(id, &intent.file_path).await.unwrap());
+        assert_eq!(texts(&db).await, before);
+        assert_eq!(std::fs::read(&original).unwrap(), std::fs::read(copy).unwrap());
+
+        // Simulate the verified relocation transaction after comparing the two files.
+        let identity = screenpipe_db::audio_media::file_fingerprint(copy).unwrap();
+        sqlx::query("UPDATE audio_chunks SET audio_file_fingerprint=? WHERE id=?")
+            .bind(identity).bind(id).execute(&db.pool).await.unwrap();
+        let later = now() + chrono::Duration::seconds(61);
+        let result = run_once(&db, &root, later).await.unwrap();
+        assert_eq!((result.expired, result.deleted, result.errors), (1, 1, 0));
+        assert!(!copy.exists());
+        assert_eq!(std::fs::read(original).unwrap(), b"disposable raw audio bytes");
+        assert_eq!(texts(&db).await, before);
+    }
+
+    #[tokio::test]
+    async fn explicit_deletion_after_restore_protects_unverified_copy() {
+        let (temp, root, db) = setup().await;
+        let (id, intent) = audio(&db, &root, "copy.wav", 5, true).await;
+        let copy = Path::new(&intent.file_path);
+        let original = temp.path().join("source.wav");
+        std::fs::rename(copy, &original).unwrap();
+        std::fs::copy(&original, copy).unwrap();
+        db.delete_audio_chunk(id).await.unwrap();
+        let result = run_once(&db, &root, now()).await.unwrap();
+        assert_eq!((result.deleted, result.errors), (0, 1));
+        assert_eq!(std::fs::read(original).unwrap(), std::fs::read(copy).unwrap());
+    }
+
     #[tokio::test]
     async fn deletion_queue_survives_obstruction_and_restart_and_preserves_replaced_files() {
         let (_temp, root, db) = setup().await;

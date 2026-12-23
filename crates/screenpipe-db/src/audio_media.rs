@@ -305,12 +305,18 @@ impl DatabaseManager {
         let fingerprint = file_fingerprint(Path::new(path))
             .map_err(|_| sqlx::Error::Protocol("audio file identity unavailable".into()))?;
         let mut tx = self.begin_immediate_with_retry().await?;
-        let eligible: i64 = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM audio_chunks WHERE id=?1 AND file_path=?2 AND audio_ring_managed=1 AND evicted_at IS NULL
-            AND julianday(timestamp)+media_duration_secs/86400.0 <= julianday(?3)-60.0/1440.0)")
-            .bind(id).bind(path).bind(now).fetch_one(&mut **tx.conn()).await?;
-        if eligible == 0 {
+        let recorded = sqlx::query_scalar::<_, Option<String>>(
+            "SELECT audio_file_fingerprint FROM audio_chunks WHERE id=?1 AND file_path=?2
+             AND audio_ring_managed=1 AND evicted_at IS NULL
+             AND julianday(timestamp)+media_duration_secs/86400.0 <= julianday(?3)-60.0/1440.0"
+        ).bind(id).bind(path).bind(now).fetch_optional(&mut **tx.conn()).await?;
+        let Some(expected) = recorded else {
             tx.commit().await?;
             return Ok(false);
+        };
+        // A copied or replaced file cannot authorize its own deletion.
+        if fingerprint != "absent" && expected.as_ref() != Some(&fingerprint) {
+            return Err(sqlx::Error::Protocol("audio expiry identity mismatch".into()));
         }
         sqlx::query("INSERT INTO audio_media_delete_jobs(chunk_id,file_path,reason,created_at,file_fingerprint) VALUES(?,?,'audio_ring',?,?) ON CONFLICT(file_path) DO NOTHING")
             .bind(id).bind(path).bind(now).bind(fingerprint).execute(&mut **tx.conn()).await?;
@@ -325,7 +331,7 @@ impl DatabaseManager {
     pub async fn retire_merged_audio(&self, ids: &[i64]) -> Result<(), sqlx::Error> {
         let mut tx = self.begin_immediate_with_retry().await?;
         for id in ids {
-            if let Some(row) = sqlx::query("SELECT file_path FROM audio_chunks WHERE id=?")
+            if let Some(row) = sqlx::query("SELECT file_path,audio_file_fingerprint FROM audio_chunks WHERE id=?")
                 .bind(id)
                 .fetch_optional(&mut **tx.conn())
                 .await?
@@ -335,6 +341,10 @@ impl DatabaseManager {
                     let fingerprint = file_fingerprint(Path::new(&path)).map_err(|_| {
                         sqlx::Error::Protocol("audio file identity unavailable".into())
                     })?;
+                    let expected: Option<String> = row.try_get("audio_file_fingerprint")?;
+                    if fingerprint != "absent" && expected.as_ref() != Some(&fingerprint) {
+                        return Err(sqlx::Error::Protocol("merged audio identity mismatch".into()));
+                    }
                     sqlx::query("INSERT INTO audio_media_delete_jobs(chunk_id,file_path,reason,created_at,file_fingerprint) VALUES(?,?,'merged',?,?) ON CONFLICT(file_path) DO NOTHING")
                         .bind(id).bind(&path).bind(Utc::now()).bind(fingerprint).execute(&mut **tx.conn()).await?;
                 }

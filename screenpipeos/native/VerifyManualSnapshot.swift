@@ -388,6 +388,27 @@ import Foundation
                 fatalError("Invalid buffer reached writer")
             }) else { fatalError("Unsafe pixel dimensions accepted") }
         }
+        for (width, height) in [(3840, 2160), (4096, 2048), (5120, 2880), (7680, 4320),
+                                (7680, 2160), (6016, 3384), (4096, 4096), (5001, 3017)] {
+            guard let fit = Buffer.fittedSize(width: width, height: height),
+                  let bytes = Buffer.byteCount(width: fit.width, height: fit.height) else {
+                fatalError("Missing bounded snapshot dimensions")
+            }
+            precondition(bytes <= Buffer.byteLimit && fit.width <= width && fit.height <= height)
+            precondition(abs(fit.height * width - fit.width * height) * 2 <= width)
+            precondition(Buffer.fittedSize(width: height, height: width) ==
+                         Buffer.Size(width: fit.height, height: fit.width))
+            if width * height * 4 <= Buffer.byteLimit {
+                precondition(fit == Buffer.Size(width: width, height: height))
+            } else {
+                let nextHeight = ((fit.width + 1) * height + width / 2) / width
+                precondition(Buffer.byteCount(width: fit.width + 1, height: nextHeight) == nil)
+            }
+        }
+        for (width, height) in [(0, 1), (1, -1), (Int.max, Int.max), (Int(Int32.max), 1)] {
+            precondition(Buffer.fittedSize(width: width, height: height) == nil)
+        }
+        print("PASS proportional snapshot sizing preserves native fits and bounds portrait, ultrawide and 8K inputs")
         let buffered = try S.Attempt(.allScreens, beforeClick: nil, first: threeDisplays(1))
         var nextSequence: UInt64 = 2
         var queuedPixels: [S.Target] = []
@@ -395,7 +416,10 @@ import Foundation
             nextSequence += 1
             return threeDisplays(nextSequence)
         }, isCancelled: { false }, enqueueOCR: { queuedPixels.append($0.target); return true }) { _, target in
-            Buffer.withRGBA(width: 320, height: 180) { buffer in
+            let portrait = target == thirdDisplay.target
+            return Buffer.withFittedRGBA(sourceWidth: portrait ? 180 : 320,
+                                         sourceHeight: portrait ? 320 : 180) { size, buffer in
+                precondition(size.width == (portrait ? 180 : 320) && size.height == (portrait ? 320 : 180))
                 precondition(buffer.count == 320 * 180 * 4 && buffer.allSatisfy { $0 == 0 })
                 buffer[0] = 255
                 guard case .failure(.bufferBusy) = Buffer.withRGBA(width: 1, height: 1, write: { _ in

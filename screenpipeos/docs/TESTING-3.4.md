@@ -525,3 +525,9 @@ Malformed display bounds and invalid window geometry during exclusion checks now
 Twenty-one standalone Swift fixture groups passed. A synthetic three-display writer used a single nonblocking RGBA allocation at a time. Tests exercised zero initialization, nested writer refusal, release after a failed save and OCR submission only for confirmed saves. Dimension arithmetic accepted 3840 × 2160 and the exact 32 MiB boundary and rejected overflow, invalid sizes and oversized requests before allocation.
 
 The cap applies to the manual scratch helper only. Native capture surfaces, encoding and process footprint are separate. No live frames were read and the installed recorder was unchanged.
+
+### Proportional snapshot sizing · offline fixtures
+
+Twenty-two Swift fixture groups and native probe type checking passed. Fitted dimensions retained native 4K and exact-budget sizes, respected orientation and bounded larger inputs including 8K. Tests checked rounding, invalid dimensions and the largest available long edge. A synthetic writer received fitted dimensions and a matching packed RGBA buffer.
+
+Large inputs were tested arithmetically. No live display capture, OCR accuracy measurement or installed changes. The 32 MiB cap covers the manual scratch allocation only.

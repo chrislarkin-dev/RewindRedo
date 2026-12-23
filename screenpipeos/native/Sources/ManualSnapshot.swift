@@ -477,6 +477,50 @@ extension ManualSnapshot {
             return width * height * 4
         }
 
+        struct Size: Equatable {
+            let width: Int
+            let height: Int
+        }
+
+        // Choose the capture dimensions before asking for pixels. Search the
+        // longer edge and round the shorter one to the nearest whole pixel.
+        static func fittedSize(width: Int, height: Int) -> Size? {
+            let long = max(width, height)
+            let short = min(width, height)
+            guard short > 0, long <= Int(Int32.max) else { return nil }
+            if byteCount(width: width, height: height) != nil {
+                return Size(width: width, height: height)
+            }
+            var low = 1
+            var high = min(long, byteLimit / 4)
+            var result: Size?
+            while low <= high {
+                let edge = low + (high - low) / 2
+                // The 32-bit input bound and pixel budget keep this product
+                // within a 64-bit Int, even for malformed source dimensions.
+                let other = (edge * short + long / 2) / long
+                if other == 0 {
+                    low = edge + 1
+                } else if byteCount(width: edge, height: other) == nil {
+                    high = edge - 1
+                } else {
+                    result = width >= height ? Size(width: edge, height: other)
+                                             : Size(width: other, height: edge)
+                    low = edge + 1
+                }
+            }
+            return result
+        }
+
+        static func withFittedRGBA(sourceWidth: Int, sourceHeight: Int,
+                                   write: (Size, UnsafeMutableRawBufferPointer) -> Result<Void, SaveFailure>)
+            -> Result<Void, SaveFailure> {
+            guard let fit = fittedSize(width: sourceWidth, height: sourceHeight) else {
+                return .failure(.imageTooLarge)
+            }
+            return withRGBA(width: fit.width, height: fit.height) { write(fit, $0) }
+        }
+
         // Render and encode inside the closure. Neither the pointer nor a view
         // into it may be held by asynchronous OCR or retained by the writer.
         static func withRGBA(width: Int, height: Int,

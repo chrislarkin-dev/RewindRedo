@@ -180,7 +180,14 @@ import Foundation
         }
         let groupAttempt = try S.Attempt(.allScreens, beforeClick: nil, first: multi(1))
         var writes: [UUID] = []
-        let receipt = try groupAttempt.complete(multi(2)) { group, target in
+        var jobs: [S.OCRJob] = []
+        func enqueue(_ job: S.OCRJob) -> Bool {
+            precondition(writes.count == 2)
+            jobs.append(job)
+            return true
+        }
+        func unexpected(_ job: S.OCRJob) -> Bool { fatalError("Unexpected OCR") }
+        let receipt = try groupAttempt.complete(multi(2), isCancelled: { false }, enqueueOCR: enqueue) { group, target in
             writes.append(group)
             return target == display.target ? .failure(.insufficientSpace) : .success(())
         }
@@ -188,18 +195,35 @@ import Foundation
         precondition(receipt.saved == [second.target] && receipt.failed == [display.target: .insufficientSpace])
         precondition(receipt.skipped == [mirror.target: .mirrored])
         precondition(receipt.summary == "All screens · 1 saved · 1 skipped · 1 failed")
-        do { _ = try groupAttempt.complete(multi(2)) { _, _ in fatalError("Duplicate write") }
+        do { _ = try groupAttempt.complete(multi(2), isCancelled: { false }, enqueueOCR: unexpected) { _, _ in fatalError("Duplicate write") }
              fatalError("Replayed completion") }
         catch S.Reason.expiredAttempt {}
         let failedAttempt = try S.Attempt(.activeApp, beforeClick: focus, first: start)
-        let failed = try failedAttempt.complete(end) { _, _ in .failure(.writeFailed) }
+        let failed = try failedAttempt.complete(end, isCancelled: { false }, enqueueOCR: unexpected) { _, _ in .failure(.writeFailed) }
         precondition(failed.group != receipt.group && failed.failed == [row.target: .writeFailed])
         precondition(failed.summary == "Active app · 0 saved · 0 skipped · 1 failed")
         let skippedAttempt = try S.Attempt(.focusedWindow, beforeClick: focus, first: start)
-        let skipped = try skippedAttempt.complete(scan(11, normal, [changedRow])) { _, _ in
+        let skipped = try skippedAttempt.complete(scan(11, normal, [changedRow]), isCancelled: { false }, enqueueOCR: unexpected) { _, _ in
             fatalError("Skipped target reached writer")
         }
         precondition(skipped.summary == "Focused window · 0 saved · 1 skipped · 0 failed")
+        precondition(jobs == [.init(group: receipt.group, target: second.target)] && receipt.pendingOCR.isEmpty)
+        let partial = try S.Attempt(.allScreens, beforeClick: nil, first: multi(1))
+        var cancelled = false
+        let interrupted = try partial.complete(multi(2), isCancelled: { cancelled }, enqueueOCR: { _ in false }) { _, target in
+            precondition(target == display.target)
+            cancelled = true
+            return .success(())
+        }
+        precondition(interrupted.saved == [display.target] && interrupted.failed.isEmpty)
+        precondition(interrupted.skipped == [second.target: .cancelled, mirror.target: .mirrored])
+        precondition(interrupted.pendingOCR == [.init(group: interrupted.group, target: display.target)])
+        let abort = try S.Attempt(.allScreens, beforeClick: nil, first: multi(1))
+        let aborted = try abort.complete(multi(2), isCancelled: { true }, enqueueOCR: unexpected) { _, _ in
+            fatalError("Write after cancellation")
+        }
+        precondition(aborted.saved.isEmpty && aborted.skipped.count == 3 && aborted.pendingOCR.isEmpty)
+        print("PASS cancellation stops remaining writes and only confirmed saves reach OCR submission")
         print("PASS grouped snapshot receipts distinguish confirmed saves, skips and write failures")
         print("PASS single-use snapshot attempts enforce ordered scans, scope, identity and pause")
         print("PASS saved display, app, audio-only and block rules narrow snapshot eligibility")

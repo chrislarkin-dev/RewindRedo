@@ -8,7 +8,7 @@ import Foundation
 enum ManualSnapshot {
     enum Command { case allScreens, activeApp, focusedWindow }
     enum Reason: Equatable {
-        case expiredAttempt, incompleteInventory, changedIdentity, denied, paused, outsideSchedule, setupRequired, retryFocus, ambiguousTarget
+        case cancelled, expiredAttempt, incompleteInventory, changedIdentity, denied, paused, outsideSchedule, setupRequired, retryFocus, ambiguousTarget
         case excluded, protectedContent, covered, minimized, otherSpace, outsideScope, mirrored, disconnected
     }
     enum Target: Hashable {
@@ -242,7 +242,13 @@ extension ManualSnapshot {
 extension ManualSnapshot {
     enum SaveFailure: Error { case unavailable, insufficientSpace, writeFailed }
 
+    struct OCRJob: Hashable {
+        let group: UUID
+        let target: Target
+    }
+
     struct Receipt {
+        let pendingOCR: [OCRJob]
         let group: UUID
         let command: Command
         let saved: [Target]
@@ -265,19 +271,31 @@ extension ManualSnapshot.Attempt {
     // Only confirmed writes belong in the saved count. The writer receives
     // a shared group ID and only the targets that survived both scans.
     func complete(_ latest: ManualSnapshot.Scan,
+                  isCancelled: () -> Bool,
+                  enqueueOCR: (ManualSnapshot.OCRJob) -> Bool,
                   write: (UUID, ManualSnapshot.Target) -> Result<Void, ManualSnapshot.SaveFailure>)
         throws -> ManualSnapshot.Receipt {
         let final = try finish(latest)
         let group = UUID()
         var saved: [ManualSnapshot.Target] = []
         var failed: [ManualSnapshot.Target: ManualSnapshot.SaveFailure] = [:]
+        var skipped = final.skipped
+        var stopped = false
         for target in final.selected {
+            stopped = stopped || isCancelled()
+            if stopped {
+                skipped[target] = .cancelled
+                continue
+            }
             switch write(group, target) {
             case .success: saved.append(target)
             case .failure(let reason): failed[target] = reason
             }
         }
-        return ManualSnapshot.Receipt(group: group, command: final.command, saved: saved,
-                                      failed: failed, skipped: final.skipped)
+        // Submit work only after writes finish. Queue refusal must not erase a save.
+        let pending = saved.map { ManualSnapshot.OCRJob(group: group, target: $0) }
+            .filter { !enqueueOCR($0) }
+        return ManualSnapshot.Receipt(pendingOCR: pending, group: group, command: final.command, saved: saved,
+                                      failed: failed, skipped: skipped)
     }
 }

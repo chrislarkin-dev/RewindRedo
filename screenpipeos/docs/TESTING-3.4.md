@@ -385,3 +385,9 @@ Only metadata decisions were tested. No pixels were saved, no hardware was acces
 Six standalone Swift fixture groups passed. A simulated three-display command skipped a mirror, recorded one write failure and confirmed one save under a shared group ID. Other fixtures verified all-failed and all-skipped counts, distinct groups and replay refusal.
 
 The writer was a test closure. No media was saved or read. Native app builds, full regression and live acceptance were deferred.
+
+### Snapshot cancellation and OCR submission · synthetic fixtures
+
+Seven standalone Swift fixture groups passed. Cancellation before the first write or between displays prevented subsequent writes. Only confirmed saves reached the simulated OCR queue after writing. Refused jobs remained pending in the receipt without changing save counts.
+
+No live capture, persistence or real OCR was exercised. The full suite was deferred.

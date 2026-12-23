@@ -20,7 +20,13 @@ const route=quarter&&mode==='playback'&&process.argv[5]==='--route-tone';
 const integrated=extended&&!quarter&&mode==='mic'&&process.argv[5]==='--integrated-wake';
 const physical=integrated||(extended&&!quarter&&mode==='mic'&&process.argv[5]==='--manual-wake');
 const systemOutput=extended&&!quarter&&mode==='playback'&&process.argv[5]==='--system-output';
-const expected=offline?(process.argv[2]?3:2):(wake||route||physical||systemOutput)?6:(extended||awakeTrial)?5:4;
+const interactive=awakeTrial&&process.argv[5]==='--interactive';
+let cancelled=false;
+if(interactive){
+  const cancel=()=>{cancelled=true;};
+  process.stdin.once('end',cancel).once('error',cancel).resume();
+}
+const expected=interactive?6:offline?(process.argv[2]?3:2):(wake||route||physical||systemOutput)?6:(extended||awakeTrial)?5:4;
 assert.equal(process.argv.length,expected,'Unexpected test arguments');
 process.umask(0o077);
 const root=await mkdtemp('/private/tmp/rr-live-');
@@ -36,6 +42,7 @@ try{
     let normal=0;
     for(let i=0;i<60;i++){
       normal=pressure()==='1'?normal+1:0;
+      if(cancelled)throw Error('Cancelled');
       if(normal>=11)break;
       await wait(1000);
     }
@@ -80,9 +87,11 @@ try{
   const events=async file=>(await readFile(file,'utf8').catch(()=>'' )).trim().split('\n').map(l=>l.split(' ').at(-1)).filter(s=>/^[A-Za-z]+$/.test(s));
   const launch=(integrated||awakeTrial)?await (await import('./integrated-lab.mjs')).prepare(root,mode):null;
   if(!offline)assert.equal(pressure(),'1','Memory pressure changed during setup');
+  if(cancelled)throw Error('Cancelled');
   safe=false;
   const native=launch?await launch(env,port):null;
   const pid=native?.pid??await startSupervised(args,env);
+  if(interactive)console.log('LAB_STARTED');
   const start=performance.now(),limit=offline?8000:quarter?900000:extended?180000:screen?18000:52000;
   let played=false,attempted=false;
   let halfway=null,nextReport=60000,routeTried=false,routed=false,afterRecovery=null;
@@ -148,7 +157,7 @@ try{
       catch(error){console.error(error.message);afterRecovery=-1;}
       console.log({afterRecovery});
     }
-    if(mode==='playback'&&!attempted&&elapsed>=15000&&elapsed<40000&&
+    if(!cancelled&&mode==='playback'&&!attempted&&elapsed>=15000&&elapsed<40000&&
         (await events(dir+'/rewind-health.log')).includes('AudioReady')){
       attempted=true;
       try{
@@ -156,7 +165,8 @@ try{
         played=true;
       }catch{console.error('Playback signal unavailable');}
     }
-    if(!sent&&(elapsed>=limit||awake?.stale)){
+    if(!sent&&(cancelled||elapsed>=limit||awake?.stale)){
+      if(interactive)console.log('LAB_STOPPING');
       sent=true;
       stopAt=performance.now();
       if(native)await writeFile(root+'/finish','stop');
@@ -267,6 +277,7 @@ print(json.dumps(out))
     }
   }
 }finally{
+  if(interactive)process.stdin.destroy();
   if(safe)await rm(root,{recursive:true,force:true});
   else console.error('Check lab exit before cleanup:',root);
 }

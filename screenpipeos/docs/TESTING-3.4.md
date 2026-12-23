@@ -235,3 +235,9 @@ The integrated controller verified the same engine at shutdown. Two microphone c
 ### Awake recording checks · v3.4.2 · Build 9BB3598C.041
 
 Added `--live --awake` to the isolated native runner for screen, mic and playback, one source per run. The signed test copy binds its controller to one temporary home and source. Reject sleep events. Keep production on hold. First display run reached DisplayStopped and Stopped, then required watchdog termination 5,009 ms after the stop request. This is a shutdown failure. It does not establish the cause of a Mac freeze.
+
+### Recording Lab · v3.4.2 · Build 9BB3598C.041
+
+The 52-second microphone and playback runs each wrote one audio chunk and zero frames. Exit took 166 ms and 110 ms respectively. Playback used a generated spoken phrase. These are write checks, not content or transcription accuracy checks. The 18-second screen retry wrote one frame and no audio and exited in 618 ms. Both database readers agreed on all three successful runs. Display shutdown remains intermittent.
+
+After building the workspace beta and the lab engine above, run `screenpipeos/scripts/build-recording-lab.sh <build-id>`. Leave Recording Lab in the workspace dist directory. Choose one source and press Start recording. Stop closes the control pipe. Early stops may produce incomplete results. The runner removes the private history after verified exit. No continuous recording, installation, or sleep test.

@@ -263,3 +263,7 @@ The status reader now reports the earliest recognized fault in the latest sessio
 ### Bounded shutdown fixtures
 
 Three offline watchdog runs passed. A synthetic child exited normally after a simulated pressure stop. A second child continued sending heartbeats during stuck cleanup and was terminated after the shortened 500 ms grace period. A second stop request preserved the first reason. Notice and restart suites also passed. These fixtures exercise the supervisor only. They do not simulate macOS memory load, validate hardware release or resolve the engine timeout.
+
+### Offline managed audio shutdown budget
+
+The queue drain could wait five seconds after device cleanup, beyond the four-second managed shutdown limit. Managed draining now counts device cleanup against a 3.5-second deadline, reserving up to half a second for remaining cleanup. Pending chunks after cleanup return an error. Ordinary restart retains its five-second drain window. All 11 audio manager tests passed, including three synthetic deadline cases. Watchdog and safety notice tests passed. This identifies a timeout risk. It does not establish the cause of a specific stop or guarantee persistence of the final in-flight chunk. Device teardown and final media checks require attended validation. Installed app unchanged.

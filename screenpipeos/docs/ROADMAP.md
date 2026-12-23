@@ -107,7 +107,7 @@ Keep personal use free and preserve MIT rights. Track independent clean-Mac acce
 
 ## Manual snapshot specification
 
-The offline target planner groups eligible displays or app windows, records per-target skips and refuses ambiguous focus. It consumes simulated eligibility decisions. Next connect the existing scope rules to metadata, revalidate identities before save and test changes between selection and save. Live commands, shortcuts, storage, OCR integration and permission and performance checks remain pending.
+The offline target planner groups eligible displays or app windows, records per-target skips and refuses ambiguous focus. It consumes simulated eligibility decisions. Offline revalidation now checks policy, focus and target lifetime tokens before save. It can only remove targets from the initial selection. Next connect existing scope rules to synthetic metadata and define how the inventory detects reused identifiers. Live commands, shortcuts, storage, OCR integration and permission and performance checks remain pending.
 
  Each command gets an independent, configurable global keyboard shortcut and an optional button that can be shown or hidden separately. Check for shortcut conflicts. Keep the controls out of the saved image. Pressing a button must preserve the target app and window that had focus immediately before the click.
 

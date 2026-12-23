@@ -6,7 +6,7 @@
 enum ManualSnapshot {
     enum Command { case allScreens, activeApp, focusedWindow }
     enum Reason: Equatable {
-        case denied, paused, outsideSchedule, setupRequired, retryFocus, ambiguousTarget
+        case changedIdentity, denied, paused, outsideSchedule, setupRequired, retryFocus, ambiguousTarget
         case excluded, protectedContent, covered, minimized, otherSpace, outsideScope, mirrored, disconnected
     }
     enum Target: Hashable {
@@ -28,12 +28,38 @@ enum ManualSnapshot {
     }
     struct Candidate {
         let target: Target
+        // Nonzero lifetime token supplied by inventory, independent of reusable system IDs.
+        let generation: UInt64
         // Explicit policy result required even when no exclusion applies.
         let eligibility: Result<Void, Reason>
     }
     struct Moment {
-        var selected: [Target] = []
-        var skipped: [Target: Reason] = [:]
+        fileprivate let command: Command
+        fileprivate let focus: Focus?
+        fileprivate var generations: [Target: UInt64] = [:]
+        fileprivate(set) var selected: [Target] = []
+        fileprivate(set) var skipped: [Target: Reason] = [:]
+    }
+
+    // A fresh inventory can narrow the original selection, never expand it.
+    static func revalidate(_ original: Moment, policy: Policy, current: Focus?,
+                           candidates: [Candidate]) -> Result<Moment, Reason> {
+        plan(original.command, policy: policy, beforeClick: original.focus,
+             current: current, candidates: candidates).map { fresh in
+            var result = original
+            result.selected = original.selected.filter { target in
+                if let reason = fresh.skipped[target] {
+                    result.skipped[target] = reason
+                } else if let token = fresh.generations[target] {
+                    if token == original.generations[target] { return true }
+                    result.skipped[target] = .changedIdentity
+                } else {
+                    result.skipped[target] = .disconnected
+                }
+                return false
+            }
+            return result
+        }
     }
 
     static func plan(_ command: Command, policy: Policy, beforeClick: Focus?,
@@ -59,7 +85,7 @@ enum ManualSnapshot {
             }
         }
         var seen = Set<UInt32>()
-        var moment = Moment()
+        var moment = Moment(command: command, focus: beforeClick)
         for candidate in relevant {
             let id: UInt32
             switch candidate.target {
@@ -67,7 +93,10 @@ enum ManualSnapshot {
             }
             guard id != 0, seen.insert(id).inserted else { return .failure(.ambiguousTarget) }
             switch candidate.eligibility {
-            case .success: moment.selected.append(candidate.target)
+            case .success:
+                guard candidate.generation != 0 else { return .failure(.changedIdentity) }
+                moment.generations[candidate.target] = candidate.generation
+                moment.selected.append(candidate.target)
             case .failure(let reason): moment.skipped[candidate.target] = reason
             }
         }

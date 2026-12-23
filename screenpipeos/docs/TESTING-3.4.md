@@ -355,3 +355,9 @@ No installed software changed. Offline results do not establish live multi-displ
 The standalone Swift planner test passed and now runs in verify-beta.sh. Synthetic metadata covered three displays, mirroring, multiple windows and owners, exclusions, protected or obscured windows, missing and duplicate targets, changed focus and one-shot policy gates. The full native history probe target passed type checking. The full beta suite was not repeated for this planning change.
 
 The planner accepts preclassified metadata only. No command is exposed and no pixels or audio are acquired. The standard distribution hold remains in place.
+
+### Manual snapshot revalidation · synthetic inventory
+
+Both Swift fixture groups and the full native probe type check passed. The planner now rechecks policy and focus and rejects unknown or changed target lifetimes. Newly connected displays and newly eligible windows cannot expand an existing selection. Fixtures covered unplugging, protection changes, duplicate focus matches, pause and repeated checks.
+
+Lifetime tokens are simulated. The live inventory provider and save path remain pending. No hardware tests, installed changes or distribution changes.

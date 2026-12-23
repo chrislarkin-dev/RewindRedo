@@ -307,3 +307,9 @@ All 13 offline audio ring tests passed, including native AAC recovery, replaced 
 New ready journals retain file identity metadata from encoding. A mismatch blocks a new registration and preserves the journal for retry. Delayed deletion uses the original identity. Legacy journals remain readable and rely on the original database deletion job instead of authorizing deletion of whatever now occupies a path.
 
 All 15 offline audio ring tests passed. Cases covered a same-size replacement, restoration of the original file, delayed deletion with both journal formats and a generated AAC file truncated to nonempty invalid data. This metadata check cannot detect every change that preserves file identity, size and modification time. Older builds may reject journals containing the new field. No installed changes.
+
+### Offline history relocation with audio recovery work
+
+The relocation helper now refuses a copied history with unfinished journal entries, redirected journal folders, pending deletion jobs or hard-linked media. It updates original audio lookup paths during the same transaction as media paths, preserving the empty live paths of expired rows. File identity metadata is left unchanged.
+
+The disposable restore suite passed using the workspace browse-only bundle. It covered legacy databases without journal tables, missing and redirected files, blocked recovery work, unchanged originals, backup creation, search and decoded frames with the original offline. No installed changes or live capture. Verified identity updates for independent copies remain open.

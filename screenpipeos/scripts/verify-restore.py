@@ -113,6 +113,21 @@ with tempfile.TemporaryDirectory(prefix="RewindRestore-") as folder:
         assert (result.returncode==0)==expected, result.stdout + result.stderr
     repair()
     assert before==digest(new)
+    journal = new / "data/audio-write-intents"
+    journal.mkdir(exist_ok=True)
+    pending = journal / "1-1.json"
+    pending.write_text('{"ready":true}')
+    repair(expected=False)
+    repair("--apply",expected=False)
+    assert pending.read_text() == '{"ready":true}' and digest(new)==before
+    pending.unlink()
+    journal.rmdir()
+    journal.symlink_to(old/"data",target_is_directory=True)
+    repair("--apply",expected=False)
+    journal.unlink()
+    (new/media).unlink()
+    os.link(old/media,new/media)
+    repair("--apply",expected=False)
     (new/media).unlink()
     repair("--apply",expected=False)
     (new/media).symlink_to(old/media)
@@ -123,10 +138,24 @@ with tempfile.TemporaryDirectory(prefix="RewindRestore-") as folder:
     with contextlib.closing(sqlite3.connect(new/"db.sqlite")) as reader:
         reader.execute("SELECT count(*) FROM frames").fetchone()
         repair("--apply",expected=False)
+    with contextlib.closing(sqlite3.connect(new/"db.sqlite")) as fixture:
+        with fixture:
+            fixture.execute("INSERT INTO audio_media_delete_jobs(file_path,reason,file_fingerprint,created_at) VALUES(?,?,?,?)",
+                            (str(old/media),"record_deleted","fixture",stamp))
+    repair("--apply",expected=False)
+    assert not list(new.glob("db.before-relocation-*.sqlite"))
+    with contextlib.closing(sqlite3.connect(new/"db.sqlite")) as fixture:
+        with fixture:
+            fixture.execute("DELETE FROM audio_media_delete_jobs WHERE file_fingerprint='fixture'")
+            fixture.execute("UPDATE audio_chunks SET original_audio_path=file_path WHERE id=1")
+            fixture.execute("INSERT INTO audio_chunks(file_path,timestamp,original_audio_path,evicted_at) VALUES('',?,?,?)",
+                            (stamp,str(old/"data/expired.wav"),stamp))
     repair("--apply")
     assert digest(old)==before
     assert len(list(new.glob("db.before-relocation-*.sqlite")))==1
     with contextlib.closing(sqlite3.connect(new/"db.sqlite")) as reader:
+        assert reader.execute("SELECT original_audio_path FROM audio_chunks WHERE id=1").fetchone()==(str(new/media),)
+        assert reader.execute("SELECT file_path,original_audio_path FROM audio_chunks WHERE evicted_at IS NOT NULL").fetchone()==("",str(new/"data/expired.wav"))
         for table,column in (("frames","snapshot_path"),("video_chunks","file_path"),("audio_chunks","file_path")):
             path = Path(reader.execute(f"SELECT {column} FROM {table} WHERE id=1").fetchone()[0])
             assert path.parent == new/"data" and path.is_file()
@@ -138,4 +167,17 @@ with tempfile.TemporaryDirectory(prefix="RewindRestore-") as folder:
             pixel = Image.open(io.BytesIO(image)).convert("RGB").getpixel((10,10))
             assert len(pixel)==3 and pixel[channel]>190 and sum(pixel)-pixel[channel]<65, pixel[:3]
         assert len(json.loads(get("/history?q=restoration"))["items"])==1
+    legacy = root / "Legacy copy"
+    (legacy/"data").mkdir(parents=True)
+    shutil.copyfile(new/media,legacy/media)
+    with contextlib.closing(sqlite3.connect(legacy/"db.sqlite")) as fixture:
+        with fixture:
+            fixture.executescript("CREATE TABLE frames(snapshot_path TEXT);"
+                                  "CREATE TABLE video_chunks(file_path TEXT);"
+                                  "CREATE TABLE audio_chunks(file_path TEXT);")
+            fixture.execute("INSERT INTO audio_chunks VALUES(?)",(str(old/media),))
+    sp.run([sys.executable,helper,old,legacy,"--apply"],check=True,capture_output=True,timeout=30)
+    with contextlib.closing(sqlite3.connect(legacy/"db.sqlite")) as reader:
+        assert reader.execute("SELECT file_path FROM audio_chunks").fetchone()==(str(legacy/media),)
+    print("PASS legacy schema, pending journals, queued deletion, hard links and evicted lookup paths")
     print("PASS disposable restore, preview, missing file, symlink, busy store, backup, search and audio bytes and decoded snapshot/video frames with original offline")

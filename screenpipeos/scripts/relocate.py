@@ -30,7 +30,28 @@ def validate(old, new):
     return db
 
 
+def check_audio_work(conn, new):
+    # Pending intents and deletion jobs can refer to the original volume.
+    # Never replay them against another store or derive ownership from a name.
+    data = new / "data"
+    journal = data / "audio-write-intents"
+    if data.is_symlink() or journal.is_symlink():
+        raise SystemExit("Redirected audio journal. No paths changed.")
+    try:
+        with os.scandir(journal) as entries:
+            if any(entry.name.endswith(".json") for entry in entries):
+                raise SystemExit("Unresolved audio journal. Finish recovery before relocation.")
+    except FileNotFoundError:
+        pass
+    except OSError:
+        raise SystemExit("Cannot inspect audio recovery work. No paths changed.") from None
+    if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='audio_media_delete_jobs'").fetchone():
+        if conn.execute("SELECT 1 FROM audio_media_delete_jobs LIMIT 1").fetchone():
+            raise SystemExit("Pending audio deletion. Finish cleanup before relocation.")
+
+
 def preview(conn, old, new):
+    check_audio_work(conn, new)
     source = str(old) + "/"
     total = invalid = 0
     for table, column in targets:
@@ -41,7 +62,7 @@ def preview(conn, old, new):
             count += 1
             relative = Path(path[len(source):])
             dest = new / relative
-            if relative.is_absolute() or ".." in relative.parts or dest.resolve() != dest or not dest.is_file():
+            if relative.is_absolute() or ".." in relative.parts or dest.resolve() != dest or not dest.is_file() or dest.stat().st_nlink != 1:
                 missing += 1
         print(table, "paths", count, "missing or redirected", missing)
         total += count
@@ -86,6 +107,15 @@ def relocate(old, new, apply):
                 changed += writer.execute(
                     f"UPDATE {table} SET {column}=? || substr({column},?) WHERE substr({column},1,?)=?",
                     (str(new)+"/",len(source)+1,len(source),source)).rowcount
+            # Evicted rows have no live file. Preserve that state while moving
+            # their history lookup keys to the copied location.
+            columns = {row[1] for row in writer.execute("PRAGMA table_info(audio_chunks)")}
+            if "original_audio_path" in columns:
+                writer.execute(
+                    "UPDATE audio_chunks SET original_audio_path=? || substr(original_audio_path,?) "
+                    "WHERE substr(original_audio_path,1,?)=?",
+                    (str(new)+"/",len(source)+1,len(source),source))
+            check_audio_work(writer, new)
             if changed != expected or not media_integrity(writer):
                 raise SystemExit("Unexpected database change. Rolled back.")
     print("Updated media references in copied history",changed)

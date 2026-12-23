@@ -187,3 +187,9 @@ The second attended sleep command was accepted. The display turned off and on. T
 Limited the observer lifetime experiment to the non-recording test monitor. Replaced its standard Rust test harness with an explicit main-thread Core Foundation loop and a main-queue responsiveness check. The revised monitor passed the 12-second registration and dispatch preflight. The seven automatic sleep monitor tests passed. The manual screen-lock test was excluded. No further sleep request was issued after the timeout. The lifetime-only command above remains valid. Physical retest with the revised probe remains pending.
 
 A later attempt to check live playback across the system-wide route change was deferred before capture by elevated system memory pressure. The standalone hardware switch passed. Recording continuity and physical recovery remain unverified. Keep production on hold.
+
+### Attended retest with revised monitor
+
+The non-recording observer passed registration and the system sleep command triggered the expected MacSleep, MacWake and LabWritesResumed events. The unlocked state and both stream reset requests were confirmed. No 30-second acknowledgement timeout was observed. The power log showed the display off and on one second apart with no matching sustained system sleep entry. Treat this as a notification-path pass only. No continuous capture across suspended hardware is established.
+
+The playback trial initially stopped before recording when the cached audio model was missing. The exact pinned Whisper Tiny revision was restored and verified against the project SHA-256 before retry.

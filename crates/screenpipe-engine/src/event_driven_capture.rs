@@ -18,6 +18,7 @@ use screenpipe_capture::paired_capture::{paired_capture, CaptureContext, PairedC
 use screenpipe_core::window_pattern::{self, WindowPattern};
 use screenpipe_db::DatabaseManager;
 use screenpipe_screen::capture_screenshot_by_window::{get_excluded_sck_window_ids, WindowFilters};
+use screenpipe_screen::metrics::frame_payload::{ImageLease, EVENT_IMAGES};
 use screenpipe_screen::frame_comparison::{FrameComparer, FrameComparisonConfig};
 use screenpipe_screen::monitor::{list_monitors, SafeMonitor};
 use screenpipe_screen::snapshot_writer::SnapshotWriter;
@@ -925,6 +926,7 @@ pub async fn event_driven_capture_loop(
                     let snap = capture_monitor_image(&monitor, &cached_excluded_ids).await;
                     match snap {
                         Ok((image, _)) => {
+                            let _payload = EVENT_IMAGES.track(image.as_bytes().len());
                             let diff = comparer.compare(&image);
                             if diff > visual_change_threshold {
                                 debug!(
@@ -1280,6 +1282,7 @@ pub async fn event_driven_capture_loop(
             if let Some(ref mut comparer) = frame_comparer {
                 match capture_monitor_image(&monitor, &cached_excluded_ids).await {
                     Ok((image, _dur)) => {
+                        let _payload = EVENT_IMAGES.track(image.as_bytes().len());
                         let diff = comparer.compare(&image);
                         if diff > visual_change_threshold {
                             debug!(
@@ -1652,6 +1655,7 @@ struct CaptureOutput {
     /// The captured image — reused for frame comparer update to avoid taking
     /// a redundant extra screenshot after each capture.
     image: image::DynamicImage,
+    _payload: Option<ImageLease<'static>>,
     /// Whether elements were deduped (referenced another frame's elements).
     elements_deduped: bool,
 }
@@ -1854,11 +1858,13 @@ async fn do_capture(
     if !crate::rewind_rules::allowed(params.monitor_id) {
         params.monitor.release_capture_stream();
         return Ok(CaptureOutput {
+            _payload: None,
             image: image::DynamicImage::new_rgb8(1, 1), result: None, elements_deduped: false,
         });
     }
     // Take screenshot (with ignored windows excluded at the OS level)
     let (image, capture_dur) = capture_monitor_image(params.monitor, &excluded_ids).await?;
+    let payload = EVENT_IMAGES.track(image.as_bytes().len());
     debug!(
         "screenshot captured in {:?} for monitor {}",
         capture_dur, params.monitor_id
@@ -1876,6 +1882,7 @@ async fn do_capture(
             params.monitor_id
         );
         return Ok(CaptureOutput {
+            _payload: Some(payload),
             result: None,
             image,
             elements_deduped: false,
@@ -1922,6 +1929,7 @@ async fn do_capture(
                     app
                 );
                 return Ok(CaptureOutput {
+                    _payload: Some(payload),
                     result: None,
                     image,
                     elements_deduped: false,
@@ -1944,6 +1952,7 @@ async fn do_capture(
             // throttled to save CPU. The next trigger past the budget
             // min_interval will produce a fresh walk with real AX text.
             return Ok(CaptureOutput {
+                _payload: Some(payload),
                 result: None,
                 image,
                 elements_deduped: false,
@@ -1995,6 +2004,7 @@ async fn do_capture(
                 reason, params.monitor_id
             );
             return Ok(CaptureOutput {
+                _payload: Some(payload),
                 result: None,
                 image,
                 elements_deduped: false,
@@ -2024,6 +2034,7 @@ async fn do_capture(
                     app, params.monitor_id
                 );
                 return Ok(CaptureOutput {
+                    _payload: Some(payload),
                     result: None,
                     image,
                     elements_deduped: false,
@@ -2049,6 +2060,7 @@ async fn do_capture(
                             trigger.as_str()
                         );
                         return Ok(CaptureOutput {
+                            _payload: Some(payload),
                             result: None,
                             image,
                             elements_deduped: false,
@@ -2083,6 +2095,7 @@ async fn do_capture(
             );
             crate::sleep_monitor::set_screen_locked(true);
             return Ok(CaptureOutput {
+                _payload: Some(payload),
                 result: None,
                 image,
                 elements_deduped: false,
@@ -2104,6 +2117,7 @@ async fn do_capture(
             params.monitor_id
         );
         return Ok(CaptureOutput {
+            _payload: Some(payload),
             result: None,
             image,
             elements_deduped: false,
@@ -2128,6 +2142,7 @@ async fn do_capture(
                 check_app, check_win, params.monitor_id
             );
             return Ok(CaptureOutput {
+                _payload: Some(payload),
                 result: None,
                 image,
                 elements_deduped: false,
@@ -2144,6 +2159,7 @@ async fn do_capture(
         browser_url_owned.as_deref(),
     ) {
         return Ok(CaptureOutput {
+            _payload: Some(payload),
             result: None,
             image,
             elements_deduped: false,
@@ -2152,7 +2168,7 @@ async fn do_capture(
 
     if !crate::rewind_rules::allowed(params.monitor_id) {
         params.monitor.release_capture_stream();
-        return Ok(CaptureOutput { result: None, image, elements_deduped: false });
+        return Ok(CaptureOutput { _payload: Some(payload), result: None, image, elements_deduped: false });
     }
     let ctx = CaptureContext {
         db: params.db,
@@ -2179,6 +2195,7 @@ async fn do_capture(
     // because paired_capture no longer retains a clone.
     let image = Arc::try_unwrap(ctx.image).unwrap_or_else(|arc| (*arc).clone());
     Ok(CaptureOutput {
+        _payload: Some(payload),
         result: Some(result),
         image,
         elements_deduped: deduped,

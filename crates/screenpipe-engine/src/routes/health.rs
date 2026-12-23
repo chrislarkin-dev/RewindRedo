@@ -165,6 +165,11 @@ pub struct PipelineHealthInfo {
     pub monitor_payload_bytes_total: u64,
     #[serde(default)]
     pub monitor_largest_payload_bytes: u64,
+    /// Event-driven monitor image payloads only, not process memory.
+    #[serde(default)]
+    pub event_image_bytes_current: u64,
+    #[serde(default)]
+    pub event_image_bytes_peak: u64,
     pub time_to_first_frame_ms: Option<f64>,
     pub pipeline_stall_count: u64,
     pub ocr_cache_hit_rate: f64,
@@ -821,6 +826,7 @@ async fn health_check_inner(state: &Arc<AppState>) -> HealthCheckResponse {
     let pipeline = if !state.vision_disabled {
         let total_ocr_ops = vision_snap.ocr_cache_hits + vision_snap.ocr_cache_misses;
         let payload = screenpipe_screen::metrics::frame_payload::MONITOR_PAYLOAD.snapshot();
+        let images = screenpipe_screen::metrics::frame_payload::EVENT_IMAGES.snapshot();
         Some(PipelineHealthInfo {
             uptime_secs: vision_snap.uptime_secs,
             frames_captured: vision_snap.frames_captured,
@@ -835,6 +841,8 @@ async fn health_check_inner(state: &Arc<AppState>) -> HealthCheckResponse {
             monitor_deliveries: payload.deliveries,
             monitor_payload_bytes_total: payload.bytes,
             monitor_largest_payload_bytes: payload.largest,
+            event_image_bytes_current: images.current,
+            event_image_bytes_peak: images.peak,
             time_to_first_frame_ms: vision_snap.time_to_first_frame_ms,
             pipeline_stall_count: vision_snap.pipeline_stall_count,
             ocr_cache_hit_rate: if total_ocr_ops > 0 {

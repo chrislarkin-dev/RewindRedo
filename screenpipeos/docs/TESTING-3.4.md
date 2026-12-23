@@ -421,3 +421,9 @@ Two RGBA buffers each for three displays require about 190 MiB at 3840 × 2160 o
 Added aggregate delivery count, cumulative image bytes and largest delivery to the health pipeline in source. The counters retain no pixels or target identifiers. Two tests passed standalone and through the screen metrics module with cached dependencies, covering 300 concurrent synthetic deliveries across three resolutions, consistent reads and saturation.
 
 These counters measure image traffic through the monitor helper, including repeated visual checks. They do not measure memory retained by the process, native buffers, isolated window capture or saved frame counts. Integrated engine build and live measurements remain pending.
+
+### Concurrent monitor image accounting · offline fixtures
+
+Added current and peak logical image bytes to the health pipeline for event-driven monitor processing and visual comparisons. Scoped guards release the count on normal return, error or cancellation. Four screen metrics tests passed, including overlapping images released out of order and dropping a suspended future. The two engine files passed Rust syntax checks.
+
+The gauge excludes native surfaces, isolated windows, downstream copies and OCR scratch buffers. It does not measure process footprint or establish memory savings. Integrated compilation and live profiling remain pending.

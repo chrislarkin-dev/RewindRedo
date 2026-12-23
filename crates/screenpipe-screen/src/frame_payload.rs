@@ -36,9 +36,93 @@ impl Counters {
     }
 }
 
+/// Logical bytes held by event-driven monitor image consumers. Excludes
+/// native surfaces, OCR scratch space and copies held by downstream workers.
+#[derive(Clone, Copy, Default, Debug, PartialEq)]
+pub struct InFlight {
+    pub current: u64,
+    pub peak: u64,
+}
+
+#[derive(Default)]
+pub struct Gauge(Mutex<InFlight>);
+
+pub static EVENT_IMAGES: Gauge = Gauge(Mutex::new(InFlight {
+    current: 0,
+    peak: 0,
+}));
+
+#[must_use]
+pub struct ImageLease<'a> {
+    gauge: &'a Gauge,
+    bytes: u64,
+}
+
+impl Gauge {
+    pub fn track(&self, size: usize) -> ImageLease<'_> {
+        let mut state = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        let bytes = size as u64;
+        state.current += bytes;
+        state.peak = state.peak.max(state.current);
+        ImageLease { gauge: self, bytes }
+    }
+
+    pub fn snapshot(&self) -> InFlight {
+        *self.0.lock().unwrap_or_else(|e| e.into_inner())
+    }
+}
+
+impl Drop for ImageLease<'_> {
+    fn drop(&mut self) {
+        let mut state = self.gauge.0.lock().unwrap_or_else(|e| e.into_inner());
+        state.current -= self.bytes;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn overlapping_images_release_out_of_order() {
+        let gauge = Gauge::default();
+        let first = gauge.track(8192);
+        let second = gauge.track(4096);
+        drop(first);
+        assert_eq!(
+            gauge.snapshot(),
+            InFlight {
+                current: 4096,
+                peak: 12288
+            }
+        );
+        drop(second);
+        assert_eq!(
+            gauge.snapshot(),
+            InFlight {
+                current: 0,
+                peak: 12288
+            }
+        );
+    }
+
+    #[test]
+    fn cancelled_future_releases_image() {
+        use std::future::Future;
+        use std::task::{Context, Waker};
+        let gauge = Gauge::default();
+        let mut task = Box::pin(async {
+            let _image = gauge.track(2048);
+            std::future::pending::<()>().await;
+        });
+        assert!(task
+            .as_mut()
+            .poll(&mut Context::from_waker(Waker::noop()))
+            .is_pending());
+        assert_eq!(gauge.snapshot().current, 2048);
+        drop(task);
+        assert_eq!(gauge.snapshot().current, 0);
+    }
 
     #[test]
     fn mixed_monitor_reads() {

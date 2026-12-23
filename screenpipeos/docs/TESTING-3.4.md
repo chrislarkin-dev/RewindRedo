@@ -481,3 +481,11 @@ No global shortcuts were registered or capture commands activated. Focus metadat
 Fourteen standalone Swift fixture groups passed. Queued shortcuts now carry a single-use attempt built from the original inventory. Simulated dispatch refused a different focused window, skipped a reused identifier and rejected a press during pause. Reassigned keys selected only the intended targets.
 
 This exercised synthetic metadata only. No global keys, recording or installed controls changed.
+
+### Search pagination precision · integrated failure and isolated repair
+
+Two disposable runs of the previous held engine failed the last page count. One diagnostic run returned only 4,996 distinct IDs across the first 5,000 rows. Default JSON decoding shifted 39 of 1,667 synthetic SQLite Julian-day values. This can bypass the ID tie breaker when several screens share a timestamp.
+
+Enabled serde_json float_roundtrip for the database crate. The isolated cursor test failed with the old configuration and passed with exact decoding. A standalone traversal reproduced 5,005 descending results before the change and verified exactly 5,001 ordered results in each direction afterward. The expanded browse fixture also inserts a new result between pages and checks it on a fresh search.
+
+The integrated rerun requires a rebuilt workspace engine and remains pending. No installed history was accessed or modified.

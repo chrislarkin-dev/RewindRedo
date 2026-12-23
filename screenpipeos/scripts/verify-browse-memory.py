@@ -12,6 +12,7 @@ from contextlib import closing
 import subprocess as sp
 import tempfile
 import time
+import urllib.parse
 import urllib.request
 import urllib.error
 
@@ -93,6 +94,41 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="rr-memory-") as roo
         print("PASS 20 populated searches matched 1000 distinct synthetic screen records")
         print("Engine MiB seeded, after, process peak",
               *(round(v/1048576, 1) for v in (seeded, populated, peak)))
+        # Equal timestamps straddle page boundaries. A new matching record
+        # inserted behind the first page must wait until the next search.
+        with closing(sqlite3.connect(store / "db.sqlite")) as db:
+            insert = "INSERT INTO frames(timestamp,full_text,device_name) VALUES(?,?,?)"
+            with db:
+                db.executemany(insert, (
+                    (f"2026-12-17T16:{i // 180:02d}:{(i // 3) % 60:02d}Z",
+                     f"PageFixture {i}", f"Display {i % 3}") for i in range(5001)))
+            expected = [r[0] for r in db.execute(
+                "SELECT id FROM frames WHERE full_text LIKE 'PageFixture %' "
+                "ORDER BY timestamp DESC, id DESC")]
+            assert len(expected) == 5001
+            before_pages, _ = sample()
+            query = {"q": "PageFixture", "limit": 100, "kind": "screen"}
+            received = []
+            for page in range(51):
+                response = get("/history?" + urllib.parse.urlencode(query))
+                rows = response["items"]
+                assert len(rows) == (100 if page < 50 else 1), (page, len(rows), len(received), len(set(received)))
+                received.extend(row["record_id"] for row in rows)
+                cursor = response.get("next_cursor")
+                assert bool(cursor) == (page < 50)
+                if cursor:
+                    query["cursor"] = cursor
+                if page == 0:
+                    with db:
+                        added = db.execute(insert, ("2026-12-17T16:01:00Z",
+                                                    "PageFixture LateArrival", "Display 1")).lastrowid
+            assert received == expected
+            fresh = get("/history?q=LateArrival&limit=10")["items"]
+            assert [row["record_id"] for row in fresh] == [added]
+            after_pages, peak = sample()
+            print("PASS 51 pages, 5001 ordered records, tied timestamps and concurrent insert isolation")
+            print("Engine MiB before pages, after, process peak",
+                  *(round(v/1048576, 1) for v in (before_pages, after_pages, peak)))
     finally:
         if process.poll() is None:
             process.send_signal(signal.SIGINT)

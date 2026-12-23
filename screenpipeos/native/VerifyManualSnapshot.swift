@@ -7,6 +7,44 @@ import Foundation
 @main struct VerifyManualSnapshot {
     typealias S = ManualSnapshot
     static func main() throws {
+        var controls = S.Controls()
+        precondition(controls.buttons.isEmpty && controls.shortcuts.isEmpty)
+        let firstKey = try S.Shortcut("A", [.command, .control])
+        let secondKey = try S.Shortcut("b", [.control, .option])
+        let thirdKey = try S.Shortcut("c", [.command, .control])
+        try controls.assign(firstKey, to: .allScreens)
+        try controls.assign(secondKey, to: .activeApp)
+        try controls.assign(thirdKey, to: .focusedWindow)
+        controls.show(true, for: .activeApp)
+        let savedControls = controls
+        do {
+            try controls.assign(S.Shortcut("a", [.control, .command]), to: .focusedWindow)
+            fatalError("Duplicate shortcut accepted")
+        } catch S.ControlError.duplicate(.allScreens) {}
+        do {
+            try controls.assign(secondKey, to: .activeApp, unavailable: [secondKey])
+            fatalError("Unavailable shortcut accepted")
+        } catch S.ControlError.reserved {}
+        do {
+            try controls.assign(S.Shortcut("K", [.command]), to: .activeApp)
+            fatalError("Search conflict accepted")
+        } catch S.ControlError.reserved {}
+        precondition(controls == savedControls)
+        let decoded = try JSONDecoder().decode(S.Controls.self, from: JSONEncoder().encode(controls))
+        precondition(decoded == controls)
+        controls.show(false, for: .activeApp)
+        try controls.assign(nil, to: .allScreens)
+        precondition(controls.buttons.isEmpty && controls.shortcuts == [.activeApp: secondKey, .focusedWindow: thirdKey])
+        let rowJSON = #"{"command":"activeApp","showButton":true,"shortcut":{"key":"g","modifiers":["control"]}}"#
+        for invalid in ["[" + rowJSON + "," + rowJSON + "]",
+                        "[" + rowJSON.replacingOccurrences(of: "control", with: "shift") + "]",
+                        "[" + rowJSON + "," + rowJSON.replacingOccurrences(of: "activeApp", with: "allScreens") + "]"] {
+            do {
+                _ = try JSONDecoder().decode(S.Controls.self, from: Data(invalid.utf8))
+                fatalError("Invalid settings accepted")
+            } catch is S.ControlError {}
+        }
+        print("PASS independent snapshot buttons and shortcuts, collision checks and settings round trip")
         let focus = S.Focus(owner: 7, window: 20)
         let normal = S.Policy(permitted: true, paused: false, scheduled: true, recording: true, oneShotEnabled: false)
         let original = UUID()

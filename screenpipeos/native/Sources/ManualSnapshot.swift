@@ -6,7 +6,7 @@ import Foundation
 
 // Metadata only. The caller must revalidate the plan before saving any pixels.
 enum ManualSnapshot {
-    enum Command { case allScreens, activeApp, focusedWindow }
+    enum Command: String, Codable, CaseIterable { case allScreens, activeApp, focusedWindow }
     enum Reason: Equatable {
         case cancelled, expiredAttempt, incompleteInventory, changedIdentity, denied, paused, outsideSchedule, setupRequired, retryFocus, ambiguousTarget
         case excluded, protectedContent, covered, minimized, otherSpace, outsideScope, mirrored, disconnected

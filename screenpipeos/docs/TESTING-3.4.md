@@ -457,3 +457,9 @@ This short baseline excludes the native UI, populated history, recording, transc
 Compared the same synthetic 1920 × 1080 RGBA change with d700e64c9 and the optimized implementation. On the comparison thread, allocations matching the reduced image size of 518,400 bytes fell from two to one. With downscaling disabled, allocations matching 8,294,400 bytes also fell from two to one. All 14 current tests passed using cached dependencies.
 
 The test allocator is isolated to the frame_allocations test binary. It measures allocation requests of a specific size on the calling thread, not total memory, resident savings or live capture performance.
+
+### Manual snapshot control preferences · offline fixtures
+
+Eleven standalone Swift fixture groups passed. All three commands support independent shortcut assignments and button visibility in the settings model. Tests covered disabled defaults, case normalization, conflicting bindings, preservation of prior assignments, removal and validation when decoding saved preferences.
+
+No shortcuts were registered, settings written to the installed app or capture commands activated. Global conflict detection and the live UI remain pending.

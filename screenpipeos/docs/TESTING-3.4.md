@@ -409,3 +409,9 @@ Queue acceptance does not confirm searchable text. Native UI integration and ful
 Ten standalone Swift fixture groups passed. Per-target explanations preserve the original selection order through display removal, reordering and partial saves. Tests verified separate wording for skips and failed writes with no app names, titles, identifiers or paths in the messages.
 
 This covers receipt formatting only. No live capture, installed changes or full regression.
+
+### Screen memory budget · offline ownership experiment
+
+Three standalone Rust tests passed in screenpipeos/scripts/frame-budget.rs. Synthetic readers shared pixels, retained buffers survived 10,000 refused updates without additional conversion, and a released allocation was reused. A policy change invalidated the latest lookup and marked existing references stale. A real consumer must check the epoch before use.
+
+Two RGBA buffers each for three displays require about 190 MiB at 3840 × 2160 or 47 MiB at 1920 × 1080. These are calculated pixel payloads only. No process memory savings, OCR accuracy or live capture behavior were measured. The installed capture path is unchanged.

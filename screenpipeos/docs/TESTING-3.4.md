@@ -201,3 +201,11 @@ Playback-only recording ran for 180 seconds. Two audio chunks were present at 90
 ### Physical sleep confirmed on second attempt
 
 The system power log recorded one second in sleep followed by HID-triggered wake. The revised non-recording monitor confirmed registration, MacSleep, MacWake, resumed writes, unlocked state and both stream reset requests. The earlier monitor acknowledgement timeout did not recur. The timed wait alone could not distinguish suspension, so the duration comes from the power log. This is a short physical cycle in the standalone probe. Sustained sleep, capture continuity after real suspension and packaged app behavior remain open. No production deployment.
+
+### Extended physical sleep and wake passed in the standalone monitor
+
+Earlier immediate wakes coincided with HID activity. WindowServer logged the internal keyboard or trackpad at the one-second wake and a keyboard event during a subsequent aborted sleep attempt. Input during the sleep transition is the best-supported explanation. The records cannot establish a particular gesture or prove that unlocking caused every wake.
+
+After a 20-second hands-off interval, the Mac logged 315 seconds of uninterrupted sleep. A background wake labeled voice_trigger lasted about ten seconds before another nine seconds of maintenance sleep. The full wake was attributed to Bluetooth user activity. The monitor confirmed MacSleep, MacWake, resumed writes, unlocked state and both audio and display reset requests. No monitor acknowledgement timeout appeared in the kernel power records for this cycle. The earlier 30-second timeout did not recur.
+
+This was the non-recording observer. No media or production history was accessed by the test. Keep production on hold pending packaged integration and a separate attended recording continuity check.

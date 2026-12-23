@@ -194,7 +194,7 @@ import Foundation
         precondition(writes == [receipt.group, receipt.group])
         precondition(receipt.saved == [second.target] && receipt.failed == [display.target: .insufficientSpace])
         precondition(receipt.skipped == [mirror.target: .mirrored])
-        precondition(receipt.summary == "All screens · 1 saved · 1 skipped · 1 failed")
+        precondition(receipt.summary == "All screens · 1 saved · 1 skipped · 1 failed · Text extraction queued")
         do { _ = try groupAttempt.complete(multi(2), isCancelled: { false }, enqueueOCR: unexpected) { _, _ in fatalError("Duplicate write") }
              fatalError("Replayed completion") }
         catch S.Reason.expiredAttempt {}
@@ -223,14 +223,28 @@ import Foundation
             fatalError("Write after cancellation")
         }
         precondition(aborted.saved.isEmpty && aborted.skipped.count == 3 && aborted.pendingOCR.isEmpty)
+        precondition(interrupted.summary.hasSuffix("Waiting to queue text extraction for 1 image"))
         let copy = interrupted
         let retryResult = interrupted.retries.retry { job in
             precondition(copy.retries.retry(unexpected) == .busy)
             precondition(copy.pendingOCR == [job])
+            precondition(copy.summary.hasSuffix("Retrying text extraction requests"))
             return true
         }
         precondition(retryResult == .complete && copy.pendingOCR.isEmpty)
         precondition(copy.retries.retry(unexpected) == .complete)
+        precondition(copy.summary.hasSuffix("Text extraction queued"))
+        let delayed = try S.Attempt(.allScreens, beforeClick: nil, first: multi(1))
+        let waiting = try delayed.complete(multi(2), isCancelled: { false }, enqueueOCR: { _ in false }) {
+            _, _ in .success(())
+        }
+        precondition(waiting.summary.hasSuffix("Waiting to queue text extraction for 2 images"))
+        let partialQueue = waiting.retries.retry { $0.target == display.target }
+        precondition(partialQueue == .deferred && waiting.summary.hasSuffix("Waiting to queue text extraction for 1 image"))
+        let limit = waiting.retries.retry { _ in false }
+        precondition(limit == .exhausted)
+        precondition(waiting.summary == "All screens · 2 saved · 1 skipped · 0 failed · Text extraction not queued for 1 image. Retry limit reached.")
+        print("PASS receipt distinguishes queue acceptance, waiting, in-flight retry and exhaustion from save status")
         let a = S.OCRJob(group: receipt.group, target: display.target)
         let b = S.OCRJob(group: receipt.group, target: second.target)
         let c = S.OCRJob(group: interrupted.group, target: display.target)

@@ -266,6 +266,18 @@ extension ManualSnapshot {
             return jobs
         }
 
+        // Read count and retry state together. Queue acceptance does not
+        // guarantee that text extraction or indexing has completed.
+        var submissionSummary: String {
+            lock.lock()
+            defer { lock.unlock() }
+            if busy { return "Retrying text extraction requests" }
+            if jobs.isEmpty { return "Text extraction queued" }
+            let count = jobs.count == 1 ? "1 image" : "\(jobs.count) images"
+            if remaining == 0 { return "Text extraction not queued for \(count). Retry limit reached." }
+            return "Waiting to queue text extraction for \(count)"
+        }
+
         enum Outcome { case complete, busy, deferred, exhausted }
 
         func retry(_ submit: (OCRJob) -> Bool) -> Outcome {
@@ -305,7 +317,8 @@ extension ManualSnapshot {
             case .activeApp: scope = "Active app"
             case .focusedWindow: scope = "Focused window"
             }
-            return "\(scope) · \(saved.count) saved · \(skipped.count) skipped · \(failed.count) failed"
+            let counts = "\(scope) · \(saved.count) saved · \(skipped.count) skipped · \(failed.count) failed"
+            return saved.isEmpty ? counts : counts + " · " + retries.submissionSummary
         }
     }
 }

@@ -397,3 +397,9 @@ No live capture, persistence or real OCR was exercised. The full suite was defer
 Eight standalone Swift fixture groups passed. Two caller-triggered retry rounds retain only refused jobs. Tests covered duplicate jobs, distinct groups sharing a target, copied receipts, reentrant callbacks, partial acceptance and exhaustion. Exhausted jobs remain visible in memory.
 
 No background scheduler or durable job store was enabled. The full beta suite and live acceptance remain separate.
+
+### Snapshot receipt text extraction status · offline fixtures
+
+Nine standalone Swift fixture groups passed. Receipts preserve saved, skipped and failed counts while distinguishing queue acceptance, pending submissions, active retries and retry exhaustion. Tests verified partial acceptance, singular and plural counts, and omission of queue status when nothing was saved.
+
+Queue acceptance does not confirm searchable text. Native UI integration and full regression remain pending.

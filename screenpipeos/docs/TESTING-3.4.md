@@ -567,3 +567,9 @@ Two runs of the selected approach matched 239 of 240 synthetic Rust writer lines
 Kept the existing bounded grayscale pass. Contrast stretching and fractional scaling each left one miss. Thresholding missed three lines and local sharpening missed two. These alternatives were reverted.
 
 Expanded negative checks to Harbor, Glider and Glazier at original and reduced sizes. ImageIO passed 144 target lines with zero false highlights in 18 negative crops. The Rust writer probe still fails with 239 of 240 lines and zero false highlights in 30 negative crops. The remaining muted dark size 14 miss at quality 60 is unresolved. No live media or installed changes.
+
+### Engine OCR versus saved-image highlights · synthetic crops
+
+Two runs of the Rust companion called the engine's perform_ocr_apple on uncompressed fitted crops with an empty language list. All 48 expected marker occurrences were counted and six negative crops returned zero. Only counts crossed the test process boundary for this check.
+
+The highlight probe still fails at 239 of 240 with zero false hits on 30 negative crops. The muted dark quality 60 miss occurred after JPEG encoding despite the expected pre-compression count. ImageIO passed 144 of 144 with 18 negative crops clear. Word counts do not establish exact box positions, database indexing or live recall. No installed changes.

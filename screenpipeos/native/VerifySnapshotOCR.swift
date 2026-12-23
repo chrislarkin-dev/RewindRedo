@@ -47,26 +47,40 @@ import UniformTypeIdentifiers
     // to exercise the Rust writer. No argument keeps the standalone ImageIO check.
     static let writer = CommandLine.arguments.dropFirst().first
 
+    static func runWriter(_ writer: String, image: CGImage, quality: Int) throws -> Data {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false,
+                                                attributes: [.posixPermissions: 0o700])
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let input = folder.appendingPathComponent("fixture.png")
+        let png = CGImageDestinationCreateWithURL(input as CFURL, UTType.png.identifier as CFString, 1, nil)!
+        CGImageDestinationAddImage(png, image, nil)
+        precondition(CGImageDestinationFinalize(png))
+        let task = Process()
+        let output = Pipe()
+        task.executableURL = URL(fileURLWithPath: writer)
+        task.arguments = [String(quality), input.path]
+        task.standardOutput = output
+        try task.run()
+        let bytes = output.fileHandleForReading.readDataToEndOfFile()
+        task.waitUntilExit()
+        guard task.terminationStatus == 0 else { throw CocoaError(.fileWriteUnknown) }
+        return bytes
+    }
+
+    static func originalMatches(_ image: CGImage, expected: Int) throws -> Int {
+        guard let writer else { return 0 }
+        let bytes = try runWriter(writer, image: image, quality: 0)
+        guard let count = Int(String(decoding: bytes, as: UTF8.self)) else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        return abs(expected - count)
+    }
+
     static func jpeg(_ image: CGImage, quality: Double) throws -> CGImage {
         let data = NSMutableData()
         if let writer {
-            let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false,
-                                                    attributes: [.posixPermissions: 0o700])
-            defer { try? FileManager.default.removeItem(at: folder) }
-            let input = folder.appendingPathComponent("fixture.png")
-            let png = CGImageDestinationCreateWithURL(input as CFURL, UTType.png.identifier as CFString, 1, nil)!
-            CGImageDestinationAddImage(png, image, nil)
-            precondition(CGImageDestinationFinalize(png))
-            let task = Process()
-            let output = Pipe()
-            task.executableURL = URL(fileURLWithPath: writer)
-            task.arguments = [String(Int((quality * 100).rounded())), input.path]
-            task.standardOutput = output
-            try task.run()
-            data.append(output.fileHandleForReading.readDataToEndOfFile())
-            task.waitUntilExit()
-            guard task.terminationStatus == 0 else { throw CocoaError(.fileWriteUnknown) }
+            data.append(try runWriter(writer, image: image, quality: Int((quality * 100).rounded())))
         } else {
             let destination = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil)!
             let properties = [kCGImageDestinationLossyCompressionQuality: quality] as CFDictionary
@@ -83,7 +97,7 @@ import UniformTypeIdentifiers
     static let qualities: [Double?] = writer == nil ? [nil, 0.80, 0.60] :
         [nil, 0.92, 0.85, 0.80, 0.60]
 
-    static func verify(_ label: String, ink: CGFloat, paper: CGFloat) throws -> Int {
+    static func verify(_ label: String, ink: CGFloat, paper: CGFloat, originalErrors: inout Int) throws -> Int {
         var missed = 0
         let source = fixture(ink: ink, paper: paper)
         for width in [3840, 5120, 7680] {
@@ -96,6 +110,9 @@ import UniformTypeIdentifiers
                 scaled.interpolationQuality = .high
                 scaled.draw(source, in: CGRect(x: 0, y: 0, width: w, height: h))
                 let image = scaled.makeImage()!
+                let delta = try originalMatches(image, expected: sizes.count)
+                if delta != 0 { print("Pre-compression OCR count difference", label, width, delta) }
+                originalErrors += delta
                 for quality in qualities {
                     let input = try quality.map { try jpeg(image, quality: $0) } ?? image
                     let boxes = try SearchHighlights(["Glacier"]).boxes(in: input)
@@ -112,11 +129,12 @@ import UniformTypeIdentifiers
     }
 
     static func main() throws {
+        var originalErrors = 0
         var missed = 0
-        missed += try verify("Light", ink: 0, paper: 1)
-        missed += try verify("Dark", ink: 0.95, paper: 0.08)
-        missed += try verify("Muted light", ink: 0.55, paper: 0.95)
-        missed += try verify("Muted dark", ink: 0.60, paper: 0.20)
+        missed += try verify("Light", ink: 0, paper: 1, originalErrors: &originalErrors)
+        missed += try verify("Dark", ink: 0.95, paper: 0.08, originalErrors: &originalErrors)
+        missed += try verify("Muted light", ink: 0.55, paper: 0.95, originalErrors: &originalErrors)
+        missed += try verify("Muted dark", ink: 0.60, paper: 0.20, originalErrors: &originalErrors)
         var negativeCount = 0
         var falseMatches = 0
         for word in ["Harbor", "Glider", "Glazier"] {
@@ -128,6 +146,7 @@ import UniformTypeIdentifiers
             scaled.interpolationQuality = .high
             scaled.draw(negative, in: CGRect(x: 0, y: 0, width: w, height: h))
             for crop in [negative, scaled.makeImage()!] {
+                originalErrors += try originalMatches(crop, expected: 0)
                 for quality in qualities {
                     try autoreleasepool {
                         let input = try quality.map { try jpeg(crop, quality: $0) } ?? crop
@@ -143,8 +162,11 @@ import UniformTypeIdentifiers
         }
         print("False highlights", falseMatches, "across", negativeCount, "negative crops")
         print(writer == nil ? "ImageIO" : "Rust SnapshotWriter")
-        print("Missing lines", missed, "of", qualities.count * 48)
-        if missed != 0 || falseMatches != 0 { exit(1) }
+        if writer != nil {
+            print("Pre-compression count errors across 48 expected words and 6 negative crops", originalErrors)
+        }
+        print("Missing highlight lines", missed, "of", qualities.count * 48)
+        if originalErrors != 0 || missed != 0 || falseMatches != 0 { exit(1) }
         print("PASS synthetic highlights on original and JPEG crops across four contrast settings and three scales")
     }
 }

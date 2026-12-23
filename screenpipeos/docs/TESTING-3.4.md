@@ -561,3 +561,9 @@ These are native search highlight checks on synthetic crops, not live indexing r
 The native highlighter now tries one additional accurate Vision pass for small images up to 262,144 pixels and 1,024 pixels per side. It enlarges a grayscale copy twofold, retains original matches and adds nonoverlapping matches. Language correction remains off. Larger images retain the original path.
 
 Two runs of the selected approach matched 239 of 240 synthetic Rust writer lines, up from 236. The probe still fails for muted dark size 14 at fitted 8K scale and quality 60. The ImageIO check passed all 144 lines and unrelated-word controls remained clear. The limit covers the retry raster, not Vision working memory. These tests do not demonstrate improved whole-screen indexing. No installed changes.
+
+### OCR contrast alternatives and similar-word controls
+
+Kept the existing bounded grayscale pass. Contrast stretching and fractional scaling each left one miss. Thresholding missed three lines and local sharpening missed two. These alternatives were reverted.
+
+Expanded negative checks to Harbor, Glider and Glazier at original and reduced sizes. ImageIO passed 144 target lines with zero false highlights in 18 negative crops. The Rust writer probe still fails with 239 of 240 lines and zero false highlights in 30 negative crops. The remaining muted dark size 14 miss at quality 60 is unresolved. No live media or installed changes.

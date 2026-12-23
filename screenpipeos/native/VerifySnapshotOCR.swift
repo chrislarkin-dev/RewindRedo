@@ -117,15 +117,34 @@ import UniformTypeIdentifiers
         missed += try verify("Dark", ink: 0.95, paper: 0.08)
         missed += try verify("Muted light", ink: 0.55, paper: 0.95)
         missed += try verify("Muted dark", ink: 0.60, paper: 0.20)
-        let negative = fixture(ink: 0.60, paper: 0.20, word: "Harbor")
-        for quality in qualities {
-            let input = try quality.map { try jpeg(negative, quality: $0) } ?? negative
-            let falseHits = try SearchHighlights(["Glacier"]).boxes(in: input)
-            precondition(falseHits.isEmpty, "Unrelated text produced a match")
+        var negativeCount = 0
+        var falseMatches = 0
+        for word in ["Harbor", "Glider", "Glazier"] {
+            let negative = fixture(ink: 0.60, paper: 0.20, word: word)
+            let fit = Buffer.fittedSize(width: 7680, height: 4320)!
+            let w = negative.width * fit.width / 7680
+            let h = negative.height * fit.height / 4320
+            let scaled = bitmap(w, h)
+            scaled.interpolationQuality = .high
+            scaled.draw(negative, in: CGRect(x: 0, y: 0, width: w, height: h))
+            for crop in [negative, scaled.makeImage()!] {
+                for quality in qualities {
+                    try autoreleasepool {
+                        let input = try quality.map { try jpeg(crop, quality: $0) } ?? crop
+                        let hits = try SearchHighlights(["Glacier"]).boxes(in: input)
+                        negativeCount += 1
+                        if !hits.isEmpty {
+                            falseMatches += hits.count
+                            print("FALSE MATCH", word, crop.width, quality ?? 1, hits.count)
+                        }
+                    }
+                }
+            }
         }
+        print("False highlights", falseMatches, "across", negativeCount, "negative crops")
         print(writer == nil ? "ImageIO" : "Rust SnapshotWriter")
         print("Missing lines", missed, "of", qualities.count * 48)
-        if missed != 0 { exit(1) }
+        if missed != 0 || falseMatches != 0 { exit(1) }
         print("PASS synthetic highlights on original and JPEG crops across four contrast settings and three scales")
     }
 }

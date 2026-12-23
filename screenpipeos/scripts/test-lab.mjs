@@ -246,6 +246,10 @@ print(json.dumps(out))
       }
       assert(journal.filter(m=>m==='MacWake').length===1);
       assert(afterRecovery>=halfway&&audio>afterRecovery,'No confirmed audio growth after physical wake');
+      if(native){
+        console.log({estimatedSuspensionSeconds:Math.round(awake.suspendedMs/1000)});
+        assert(awake.suspendedMs>=90000,'Short notification cycle only: sustained sleep unverified');
+      }
     }
     if(wake){
       const ordered=['AudioReady','LabSleep','LabWake','LabWritesResumed','StopRequested'];

@@ -14,8 +14,13 @@ try{
   assert.equal(await clock.elapsed(),90000);
   await writeFile(clock.path,'90500');
   assert.equal(await clock.elapsed(),90500);
+  assert(clock.suspendedMs<1000);
+  clock.firstOffset-=120000;
+  await writeFile(clock.path,'91000');
+  assert.equal(await clock.elapsed(),91000);
+  assert(clock.suspendedMs>115000);
   await writeFile(clock.path,'1000');
-  for(let i=0;i<29;i++)assert.equal(await clock.elapsed(),90500);
+  for(let i=0;i<29;i++)assert.equal(await clock.elapsed(),91000);
   assert(!clock.stale);
   await clock.elapsed();
   assert(clock.stale);

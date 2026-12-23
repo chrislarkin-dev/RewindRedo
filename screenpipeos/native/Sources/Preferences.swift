@@ -101,6 +101,28 @@ struct MissingAudio: View {
     }
 }
 
+struct AudioCleanupNotice: View {
+    let status: EngineStatus?
+
+    var body: some View {
+        if status?.audio_cleanup_blocked == true {
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.orange).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Audio cleanup or recovery is blocked").font(.headline)
+                    Text("Some audio files may remain on disk after deletion or expiry. Check the history drive and keep the original files intact.")
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(12)
+            .background(.orange.opacity(0.10), in: RoundedRectangle(cornerRadius: 8))
+            .accessibilityElement(children: .combine)
+        }
+    }
+}
+
 struct CapturePreferences: View {
     @ObservedObject var model: HistoryModel
     @Environment(\.dismiss) var dismiss
@@ -341,9 +363,7 @@ struct CapturePreferences: View {
             LabeledContent("History drive",value:free)
             if plan.source.appScoped { LabeledContent("Selected audio app",value:plan.audioBundleID ?? "Choose an app") }
             LabeledContent("Screen capture",value:model.status?.health.frame_status ?? "Offline")
-            if model.status?.audio_cleanup_blocked == true {
-                Text("Audio cleanup or recovery is blocked. Some files may remain on disk after deletion or expiry. Check the history drive and keep the original files intact.").foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
-            }
+            AudioCleanupNotice(status: model.status)
             LabeledContent("Audio pipeline",value:model.status?.health.audio_status ?? "Offline")
             if let sources=model.status?.sources {
                 ForEach(["mic","playback"],id:\.self) { key in

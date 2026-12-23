@@ -337,3 +337,9 @@ All 18 offline audio ring tests passed. A synthetic legacy row without file iden
 Built the held engine and confirmed recording refusal. The disposable browse-only test at 390 px used the real local proxy and normal status polling. A missing synthetic audio file produced one blocked journal and a visible warning. Restoring the fixture cleared both without reloading or enabling the audio buffer. The status response and warning omitted the fixture filename. The web status region now avoids rewriting unchanged text on each poll.
 
 Run `node screenpipeos/web/tests/audio-loop.mjs --check-warning` with the held workspace engine and standalone headless shell. The policy restart checks, synthetic replay workflow and web security tests also passed. Native visual and assistive technology verification remain open. No installed changes.
+
+### Native cleanup warning presentation
+
+The Health view now groups a warning symbol, heading and guidance in one accessibility element. The wording explains why audio may remain after expiry or deletion. The symbol is decorative and the warning does not rely on color alone.
+
+Swift verification decoded synthetic engine responses and rendered the production warning component offscreen at 320 and 620 points in light and dark modes. The narrower layout expanded vertically. Cleared, legacy and offline states left no warning space. The offline rules and privacy checks passed. This checks component layout and visibility, not actual VoiceOver output or full-window interaction. No installed changes.

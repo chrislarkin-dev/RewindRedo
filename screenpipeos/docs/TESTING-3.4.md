@@ -209,3 +209,9 @@ Earlier immediate wakes coincided with HID activity. WindowServer logged the int
 After a 20-second hands-off interval, the Mac logged 315 seconds of uninterrupted sleep. A background wake labeled voice_trigger lasted about ten seconds before another nine seconds of maintenance sleep. The full wake was attributed to Bluetooth user activity. The monitor confirmed MacSleep, MacWake, resumed writes, unlocked state and both audio and display reset requests. No monitor acknowledgement timeout appeared in the kernel power records for this cycle. The earlier 30-second timeout did not recur.
 
 This was the non-recording observer. No media or production history was accessed by the test. Keep production on hold pending packaged integration and a separate attended recording continuity check.
+
+### Integrated microphone wake preparation
+
+Built a disposable macOS bundle for attended microphone-only testing. The native LocalEngine controller uses its bundled Node controller, watchdog, signed media helper, rules library and lab engine. A test entry point substitutes for the interactive window. The main thread services macOS events while the engine works on a separate thread. The installed app, its recording hold and production history are untouched.
+
+The normal engine hold, lab source rejection, 16 SQLite fixture checks and disposable bundle signature verification passed. Memory pressure blocked the first live launch before device access.

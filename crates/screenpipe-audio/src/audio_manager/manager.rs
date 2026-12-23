@@ -873,8 +873,11 @@ impl AudioManager {
                     let write_result = tokio::task::spawn_blocking(move || {
                         let _lease = encode_lease;
                         let result = write_audio_to_file(&resampled, SAMPLE_RATE, &path_buf, false);
-                        intent.ready = result.is_ok();
-                        if !intent.ready { intent.instance = "failed".into(); }
+                        if result.is_ok() {
+                            intent.mark_encoded()?;
+                        } else {
+                            intent.instance = "failed".into();
+                        }
                         screenpipe_db::audio_media::write_intent(&journal_folder, &intent)?;
                         result?;
                         Ok::<_, anyhow::Error>(intent)

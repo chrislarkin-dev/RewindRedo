@@ -51,6 +51,8 @@ pub struct AudioWriteIntent {
     pub timestamp: DateTime<Utc>,
     pub duration_secs: f64,
     pub ready: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    encoded_identity: Option<String>,
 }
 impl AudioWriteIntent {
     pub fn new(file_path: String, timestamp: DateTime<Utc>, duration_secs: f64) -> Self {
@@ -65,7 +67,14 @@ impl AudioWriteIntent {
             timestamp,
             duration_secs,
             ready: false,
+            encoded_identity: None,
         }
+    }
+    /// Bind the ready journal to the file published by the encoder.
+    pub fn mark_encoded(&mut self) -> std::io::Result<()> {
+        self.encoded_identity = Some(fingerprint(Path::new(&self.file_path), true)?);
+        self.ready = true;
+        Ok(())
     }
     pub fn active_writer(&self) -> bool {
         ACTIVE_WRITERS
@@ -162,8 +171,12 @@ impl DatabaseManager {
         &self,
         intent: &AudioWriteIntent,
     ) -> Result<(), sqlx::Error> {
-        let fingerprint = file_fingerprint(Path::new(&intent.file_path))
-            .map_err(|_| sqlx::Error::Protocol("audio file identity unavailable".into()))?;
+        // A delayed tombstone must not authorize removal of a replacement.
+        // For older journals rely on the original deletion job created by
+        // the database trigger. Never infer ownership from today's path.
+        let Some(fingerprint) = &intent.encoded_identity else {
+            return Ok(());
+        };
         sqlx::query("INSERT INTO audio_media_delete_jobs(file_path,reason,created_at,file_fingerprint) SELECT ?1,'explicit_delete',?2,?3 WHERE EXISTS(SELECT 1 FROM audio_write_tombstones WHERE audio_write_id=?4) ON CONFLICT(file_path) DO NOTHING")
             .bind(&intent.file_path).bind(Utc::now()).bind(fingerprint).bind(&intent.id).execute(&self.pool).await?;
         Ok(())
@@ -221,6 +234,9 @@ impl DatabaseManager {
         // new registrations so expiry and deliberate deletion still win.
         let fingerprint = fingerprint(Path::new(&intent.file_path), intent.ready)
             .map_err(|_| sqlx::Error::Protocol("audio file identity unavailable".into()))?;
+        if intent.encoded_identity.as_ref().is_some_and(|expected| expected != &fingerprint) {
+            return Err(sqlx::Error::Protocol("encoded audio file changed".into()));
+        }
         let id = sqlx::query("INSERT INTO audio_chunks(file_path,timestamp,audio_write_id,media_duration_secs,audio_ring_managed,transcription_status,transcription_failure_reason,original_audio_path,audio_file_fingerprint)
             VALUES(?1,?2,?3,?4,COALESCE((SELECT enabled FROM audio_ring_events WHERE julianday(changed_at)<=julianday(?2) ORDER BY julianday(changed_at) DESC,id DESC LIMIT 1),0),?5,?6,?1,?7)")
             .bind(&intent.file_path).bind(intent.timestamp).bind(&intent.id).bind(intent.duration_secs)

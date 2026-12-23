@@ -523,7 +523,7 @@ mod tests {
                 .map(|i| 0.25 * (std::f32::consts::TAU * hz * i as f32 / 16000.0).sin())
                 .collect();
             write_audio_to_file(&samples, 16000, &path, false).unwrap();
-            intent.ready = true;
+            intent.mark_encoded().unwrap();
             let journal = write_intent(&data, &intent).unwrap();
             pair.push((intent, journal, lease, hz));
         }
@@ -548,6 +548,56 @@ mod tests {
             let cycles = middle.windows(2).filter(|w| w[0] <= 0.0 && w[1] > 0.0).count();
             assert!((cycles as f32 * 2.0 - hz).abs() < 8.0);
         }
+    }
+
+    #[tokio::test]
+    async fn replaced_media_is_neither_registered_nor_deleted_by_stale_journal() {
+        let (_temp, root, db) = setup().await;
+        let data = root.join("data");
+        let path = data.join("pair.mp4");
+        let original = data.join("saved.mp4");
+        std::fs::write(&path, b"original").unwrap();
+        let mut intent = AudioWriteIntent::new(path.to_string_lossy().into_owned(), now(), 1.0);
+        intent.mark_encoded().unwrap();
+        let journal = write_intent(&data, &intent).unwrap();
+        std::fs::rename(&path, &original).unwrap();
+        std::fs::write(&path, b"replaced").unwrap();
+        assert!(db.register_audio_write(&intent).await.is_err());
+        let report = run_once(&db, &root, now()).await.unwrap();
+        assert_eq!((report.recovered, report.errors), (0, 1));
+        assert!(journal.exists());
+        std::fs::remove_file(&path).unwrap();
+        std::fs::rename(&original, &path).unwrap();
+        assert_eq!(run_once(&db, &root, now()).await.unwrap().recovered, 1);
+        let id = db.register_audio_write(&intent).await.unwrap();
+        db.delete_audio_chunk(id).await.unwrap();
+        run_once(&db, &root, now()).await.unwrap();
+        assert!(!path.exists());
+        std::fs::write(&path, b"new file").unwrap();
+        write_intent(&data, &intent).unwrap();
+        run_once(&db, &root, now()).await.unwrap();
+        assert_eq!(std::fs::read(path).unwrap(), b"new file");
+        assert!(!journal.exists());
+    }
+
+    #[cfg(target_os = "macos")]
+    #[tokio::test]
+    #[ignore = "requires the workspace RewindMedia helper"]
+    async fn corrupted_encoded_media_is_blocked_before_recovery() {
+        use screenpipe_audio::utils::ffmpeg::{read_audio_from_file, write_audio_to_file};
+        let (_temp, root, db) = setup().await;
+        let data = root.join("data");
+        let path = data.join("damaged.mp4");
+        let mut intent = AudioWriteIntent::new(path.to_string_lossy().into_owned(), now(), 1.0);
+        write_audio_to_file(&vec![0.0; 16000], 16000, &path, false).unwrap();
+        intent.mark_encoded().unwrap();
+        let journal = write_intent(&data, &intent).unwrap();
+        std::fs::write(&path, b"truncated").unwrap();
+        assert!(read_audio_from_file(&path).is_err());
+        let report = run_once(&db, &root, now()).await.unwrap();
+        assert_eq!((report.recovered, report.errors), (0, 1));
+        assert!(journal.exists());
+        assert_eq!(std::fs::read(path).unwrap(), b"truncated");
     }
 
     #[tokio::test]
@@ -576,6 +626,13 @@ mod tests {
             "Deleted journal must not orphan its raw file"
         );
         assert!(db.register_audio_write(&intent).await.is_err());
+        // A legacy journal has no identity. Replaying it must not recreate
+        // a deletion job for an unrelated file at the original path.
+        std::fs::write(&path, b"unrelated").unwrap();
+        write_intent(&root.join("data"), &intent).unwrap();
+        run_once(&db, &root, now()).await.unwrap();
+        assert_eq!(std::fs::read(path).unwrap(), b"unrelated");
+        assert!(!journal.exists());
     }
     #[tokio::test]
     async fn missing_and_empty_ready_media_retry_without_phantom_rows() {

@@ -301,3 +301,9 @@ With the workspace RewindMedia helper built, run `cargo +1.93.1 test --offline -
 New ready registrations now require a nonempty regular file. An absent or empty file leaves the journal available for retry without inserting a pending transcription. A synthetic file restored at the expected path registered once and cleared the recovery issue. An incomplete encode with an unfinished intent retained its partial data and was marked failed. Existing registrations and deletion tombstones take precedence over the file check.
 
 All 13 offline audio ring tests passed, including native AAC recovery, replaced symlink protection and the two new cases. The metadata check does not verify decodability or detect every nonempty corrupt file. No installed changes.
+
+### Protect replaced media during recovery
+
+New ready journals retain file identity metadata from encoding. A mismatch blocks a new registration and preserves the journal for retry. Delayed deletion uses the original identity. Legacy journals remain readable and rely on the original database deletion job instead of authorizing deletion of whatever now occupies a path.
+
+All 15 offline audio ring tests passed. Cases covered a same-size replacement, restoration of the original file, delayed deletion with both journal formats and a generated AAC file truncated to nonempty invalid data. This metadata check cannot detect every change that preserves file identity, size and modification time. Older builds may reject journals containing the new field. No installed changes.

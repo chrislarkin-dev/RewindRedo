@@ -256,6 +256,28 @@ import Foundation
             fatalError("Paused press queued")
         } catch S.Reason.paused {}
         print("PASS queued shortcuts preserve key-down scope, identity and pause checks")
+        let hidden = try registry.button(.focusedWindow, beforeClick: start)
+        precondition(hidden == nil)
+        let activeButton = try registry.button(.activeApp, beforeClick: start)!
+        let activeMoment = try registry.consume(activeButton)?.finish(end)
+        precondition(activeMoment?.selected == [row.target])
+        var onlyButtons = S.Controls()
+        onlyButtons.show(true, for: .focusedWindow)
+        onlyButtons.show(true, for: .allScreens)
+        try registry.apply(onlyButtons)
+        precondition(held.isEmpty)
+        let screenButton = try registry.button(.allScreens, beforeClick: start)!
+        let screenMoment = try registry.consume(screenButton)?.finish(end)
+        precondition(screenMoment?.selected == [display.target])
+        let focusButton = try registry.button(.focusedWindow, beforeClick: start)!
+        do {
+            _ = try registry.consume(focusButton)?.finish(changedFocus)
+            fatalError("Redirected button capture")
+        } catch S.Reason.retryFocus {}
+        let pendingButton = try registry.button(.focusedWindow, beforeClick: start)!
+        try registry.apply(savedControls)
+        precondition(registry.consume(pendingButton) == nil)
+        print("PASS snapshot buttons require visibility and preserve pre-click scope across dispatch")
         let delayedPress = keyDown(firstKey, repeating: false)!
         try registry.close()
         try registry.close()

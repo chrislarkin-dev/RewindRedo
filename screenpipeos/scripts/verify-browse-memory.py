@@ -107,26 +107,32 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="rr-memory-") as roo
                 "ORDER BY timestamp DESC, id DESC")]
             assert len(expected) == 5001
             before_pages, _ = sample()
-            query = {"q": "PageFixture", "limit": 100, "kind": "screen"}
-            received = []
-            for page in range(51):
-                response = get("/history?" + urllib.parse.urlencode(query))
-                rows = response["items"]
-                assert len(rows) == (100 if page < 50 else 1), (page, len(rows), len(received), len(set(received)))
-                received.extend(row["record_id"] for row in rows)
-                cursor = response.get("next_cursor")
-                assert bool(cursor) == (page < 50)
-                if cursor:
-                    query["cursor"] = cursor
-                if page == 0:
-                    with db:
-                        added = db.execute(insert, ("2026-12-17T16:01:00Z",
-                                                    "PageFixture LateArrival", "Display 1")).lastrowid
-            assert received == expected
-            fresh = get("/history?q=LateArrival&limit=10")["items"]
-            assert [row["record_id"] for row in fresh] == [added]
+            for ascending in (False, True):
+                query = {"q": "PageFixture", "limit": 100, "kind": "screen",
+                         "ascending": str(ascending).lower()}
+                received = []
+                for page in range(51):
+                    response = get("/history?" + urllib.parse.urlencode(query))
+                    rows = response["items"]
+                    assert len(rows) == (100 if page < 50 else 1), (
+                        ascending, page, len(rows), len(received), len(set(received)))
+                    received.extend(row["record_id"] for row in rows)
+                    cursor = response.get("next_cursor")
+                    assert bool(cursor) == (page < 50)
+                    if cursor:
+                        query["cursor"] = cursor
+                    if page == 0:
+                        # Place the new row ahead of the cursor in traversal order.
+                        stamp = "2026-12-17T16:20:00Z" if ascending else "2026-12-17T16:01:00Z"
+                        with db:
+                            added = db.execute(insert, (stamp, "PageFixture LateArrival", "Display 1")).lastrowid
+                assert received == (expected[::-1] if ascending else expected)
+                fresh = get("/history?q=LateArrival&limit=10")["items"]
+                assert [row["record_id"] for row in fresh] == [added]
+                with db:
+                    db.execute("DELETE FROM frames WHERE id=?", (added,))
             after_pages, peak = sample()
-            print("PASS 51 pages, 5001 ordered records, tied timestamps and concurrent insert isolation")
+            print("PASS 51 pages each direction, 5001 ordered records, tied timestamps and concurrent insert isolation")
             print("Engine MiB before pages, after, process peak",
                   *(round(v/1048576, 1) for v in (before_pages, after_pages, peak)))
     finally:

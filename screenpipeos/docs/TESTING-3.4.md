@@ -489,3 +489,9 @@ Two disposable runs of the previous held engine failed the last page count. One 
 Enabled serde_json float_roundtrip for the database crate. The isolated cursor test failed with the old configuration and passed with exact decoding. A standalone traversal reproduced 5,005 descending results before the change and verified exactly 5,001 ordered results in each direction afterward. The expanded browse fixture also inserts a new result between pages and checks it on a fresh search.
 
 The integrated rerun requires a rebuilt workspace engine and remains pending. No installed history was accessed or modified.
+
+### Integrated pagination repair and offline button dispatch
+
+The held engine rebuilt offline and passed the recording hold. Two independent disposable browse-only stores each returned all 5,001 matching IDs in the expected order across 51 pages in each direction, including tied timestamps. Inserts after page one remained outside the active traversal and appeared in fresh searches. Process peaks were 32.7 and 32.0 MiB. Both engines exited cleanly. These measurements exclude live recording.
+
+Fifteen Swift fixture groups passed. Button dispatch used pre-click inventory, refused hidden buttons, respected changes to visibility and rejected redirected focus. No installed application or live settings changed.

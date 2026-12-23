@@ -120,6 +120,17 @@ extension ManualSnapshot {
         // targets, but cannot redirect this press to a newly focused window.
         func press(_ key: Shortcut, repeating: Bool, first: Scan) throws -> Press? {
             guard !repeating, let command = command(for: key) else { return nil }
+            return try prepare(command, first: first)
+        }
+
+        // The caller supplies the inventory from before the button took focus.
+        // A button must never infer a new target from the controls themselves.
+        func button(_ command: Command, beforeClick: Scan) throws -> Press? {
+            guard !closed, !updating, controls.buttons.contains(command) else { return nil }
+            return try prepare(command, first: beforeClick)
+        }
+
+        private func prepare(_ command: Command, first: Scan) throws -> Press {
             let attempt = try Attempt(command, beforeClick: first.focus, first: first)
             return Press(generation, attempt)
         }

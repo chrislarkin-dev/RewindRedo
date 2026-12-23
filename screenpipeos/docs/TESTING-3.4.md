@@ -513,3 +513,9 @@ The filter evidence is synthetic. Hardware exclusion behavior and changes betwee
 Eighteen standalone Swift fixture groups passed. After the first simulated write, a missing or repeated scan, newly visible controls without filter coverage, and a pause each prevented the second write. The first confirmed save remained in the receipt and was the only OCR submission. Existing mixed-result tests also passed with fresh inventories.
 
 Synthetic metadata only. No live capture, installed changes or full suite rerun.
+
+### Three-display snapshot decisions · offline fixtures
+
+Twenty standalone Swift fixture groups and native probe type checking passed. Three eligible simulated displays included a negative origin and portrait orientation. A failed or excluded middle display preserved the first and third saves. Cancellation during refresh prevented the remaining writes. Only successful targets reached simulated OCR under one group identifier.
+
+Malformed display bounds and invalid window geometry during exclusion checks now prevent selection. This test used metadata only. No live pixels, installed changes or full suite rerun.

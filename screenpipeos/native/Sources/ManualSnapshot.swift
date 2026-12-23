@@ -128,15 +128,25 @@ extension ManualSnapshot {
         let filterRevision: UUID
         let evidence: FilterEvidence?
 
+        private static func validGeometry(_ rect: CGRect) -> Bool {
+            rect.origin.x.isFinite && rect.origin.y.isFinite &&
+            rect.size.width > 0 && rect.size.height > 0 &&
+            rect.maxX.isFinite && rect.maxY.isFinite && !rect.isInfinite
+        }
+
         // Intersect existing eligibility with the saved plan. Never promote a skip.
         func applying(_ plan: CapturePlan, to candidate: Candidate, at now: Date) -> Candidate {
             func skip(_ reason: Reason) -> Candidate {
                 Candidate(target: candidate.target, generation: candidate.generation, eligibility: .failure(reason))
             }
             guard case .success = candidate.eligibility else { return candidate }
-            guard id != 0, !key.isEmpty, !bounds.isEmpty, !bounds.isInfinite,
+            guard id != 0, !key.isEmpty, Self.validGeometry(bounds),
                   plan.invalid == nil, plan.includes(key) else { return skip(.outsideScope) }
             guard plan.scheduled(now) else { return skip(.outsideSchedule) }
+            // A malformed window must not disappear from an exclusion check.
+            if plan.needsWindows, let windows, windows.contains(where: { !Self.validGeometry($0.bounds) }) {
+                return skip(.excluded)
+            }
             guard plan.reason(key: key, bounds: bounds, windows: windows, now: now) == nil else {
                 return skip(.excluded)
             }
@@ -157,7 +167,7 @@ extension ManualSnapshot {
                 guard matches.count == 1, let sample = matches.first, sample.pid == owner else {
                     return skip(.ambiguousTarget)
                 }
-                guard !sample.bounds.isEmpty, bounds.contains(sample.bounds),
+                guard Self.validGeometry(sample.bounds), bounds.contains(sample.bounds),
                       !plan.isolated || plan.matches(sample) else { return skip(.outsideScope) }
             }
             return candidate

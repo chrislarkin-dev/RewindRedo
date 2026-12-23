@@ -146,8 +146,8 @@ import Foundation
             .init(sequence: sequence, display: displayID, revision: revision, excluded: excluded)
         }
         var rules = CapturePlan()
-        func check(_ index: Int, _ expected: S.Reason?, _ rows: [WindowSample]? = [sample, other]) {
-            let screen = S.ScreenInventory(id: 1, key: "A", bounds: frame, windows: rows, controlWindowIDs: [],
+        func check(_ index: Int, _ expected: S.Reason?, _ rows: [WindowSample]? = [sample, other], bounds: CGRect = frame) {
+            let screen = S.ScreenInventory(id: 1, key: "A", bounds: bounds, windows: rows, controlWindowIDs: [],
                                            sequence: 1, filterRevision: revision, evidence: proof(1, 1))
             let value = screen.applying(rules, to: fixtures[index], at: Date(timeIntervalSince1970: 0))
             precondition(value.generation == fixtures[index].generation && value.target == fixtures[index].target)
@@ -157,6 +157,14 @@ import Foundation
             }
         }
         check(0, nil)
+        check(0, nil, bounds: CGRect(x: -1920, y: -240, width: 1920, height: 1080))
+        check(0, .outsideScope, bounds: CGRect(x: CGFloat.nan, y: 0, width: 800, height: 600))
+        check(0, .outsideScope, bounds: CGRect(x: 0, y: 0, width: -800, height: 600))
+        let malformed = WindowSample(owner: "Private", bounds: .null, top: false, id: 31, pid: 9)
+        rules.blocked = "Private"
+        check(0, .excluded, [sample, malformed])
+        rules.blocked = ""
+        print("PASS negative display origins allowed and malformed exclusion geometry rejected")
         check(2, .outsideScope)
         check(3, .ambiguousTarget, [sample, sample])
         check(3, .excluded, nil)
@@ -361,11 +369,54 @@ import Foundation
                    observations: [display, mirror, second], screens: [
                     display.target: .init(id: 20, key: "A", bounds: frame, windows: [], controlWindowIDs: [],
                                          sequence: sequence, filterRevision: revision, evidence: proof(sequence, 20)),
-                    second.target: .init(id: 21, key: "B", bounds: frame, windows: [], controlWindowIDs: controls,
+                    second.target: .init(id: 21, key: "B", bounds: CGRect(x: -1920, y: -240, width: 1920, height: 1080), windows: [], controlWindowIDs: controls,
                                          sequence: sequence, filterRevision: revision, evidence: proof(sequence, 21)),
-                    mirror.target: .init(id: 22, key: "C", bounds: frame, windows: [], controlWindowIDs: [],
+                    mirror.target: .init(id: 22, key: "C", bounds: CGRect(x: 800, y: 0, width: 1080, height: 1920), windows: [], controlWindowIDs: [],
                                          sequence: sequence, filterRevision: revision, evidence: proof(sequence, 22))])
         }
+        let thirdDisplay = S.Inventory.Observation(target: .display(22), lifetime: UUID(), eligibility: .success(()))
+        func threeDisplays(_ sequence: UInt64, hideSecond: Bool = false) -> S.Scan {
+            let base = multi(sequence, controls: hideSecond ? [99] : [])
+            return S.Scan(sequence: sequence, time: base.time, focus: nil, policy: base.policy,
+                          rules: base.rules, observations: [display, second, thirdDisplay], screens: base.screens)
+        }
+        func verifyThreeDisplays(cancelDuringRefresh: Bool, excludeSecond: Bool) throws {
+            let attempt = try S.Attempt(.allScreens, beforeClick: nil, first: threeDisplays(1))
+            var sequence: UInt64 = 2
+            var cancelling = false
+            var writes: [S.Target] = []
+            var groups = Set<UUID>()
+            var queued: [S.OCRJob] = []
+            let receipt = try attempt.complete(threeDisplays(2), nextScan: {
+                sequence += 1
+                if cancelDuringRefresh && sequence == 3 { cancelling = true }
+                return threeDisplays(sequence, hideSecond: excludeSecond && sequence == 3)
+            }, isCancelled: { cancelling }, enqueueOCR: { queued.append($0); return true }) { group, target in
+                groups.insert(group)
+                writes.append(target)
+                return target == second.target ? .failure(.writeFailed) : .success(())
+            }
+            precondition(groups == [receipt.group])
+            precondition(queued == receipt.saved.map { S.OCRJob(group: receipt.group, target: $0) })
+            if cancelDuringRefresh {
+                precondition(sequence == 3 && writes == [display.target] && receipt.saved == writes)
+                precondition(receipt.failed.isEmpty)
+                precondition(receipt.skipped == [second.target: .cancelled, thirdDisplay.target: .cancelled])
+            } else {
+                precondition(sequence == 4 && receipt.saved == [display.target, thirdDisplay.target])
+                if excludeSecond {
+                    precondition(writes == receipt.saved && receipt.failed.isEmpty)
+                    precondition(receipt.skipped == [second.target: .controlsVisible])
+                } else {
+                    precondition(writes == [display.target, second.target, thirdDisplay.target])
+                    precondition(receipt.failed == [second.target: .writeFailed] && receipt.skipped.isEmpty)
+                }
+            }
+        }
+        try verifyThreeDisplays(cancelDuringRefresh: false, excludeSecond: false)
+        try verifyThreeDisplays(cancelDuringRefresh: false, excludeSecond: true)
+        try verifyThreeDisplays(cancelDuringRefresh: true, excludeSecond: false)
+        print("PASS three eligible displays preserve grouped saves across failure, exclusion and mid-refresh cancellation")
         func checkBetweenWrites(_ next: S.Scan?, _ reason: S.Reason) throws {
             let attempt = try S.Attempt(.allScreens, beforeClick: nil, first: multi(1))
             var written: [S.Target] = []

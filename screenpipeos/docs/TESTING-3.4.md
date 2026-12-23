@@ -259,3 +259,7 @@ Combined recording wrote searchable frames across multiple displays and separate
 ### Offline pressure and shutdown notices
 
 The status reader now reports the earliest recognized fault in the latest session and a separate cleanup timeout when present. Synthetic pressure followed by shutdown timeout passed both within a file and across rotation. Duplicate timeout, session reset, privacy, watchdog and restart checks passed. This is a reporting change only. The installed Dev session was left alone.
+
+### Bounded shutdown fixtures
+
+Three offline watchdog runs passed. A synthetic child exited normally after a simulated pressure stop. A second child continued sending heartbeats during stuck cleanup and was terminated after the shortened 500 ms grace period. A second stop request preserved the first reason. Notice and restart suites also passed. These fixtures exercise the supervisor only. They do not simulate macOS memory load, validate hardware release or resolve the engine timeout.

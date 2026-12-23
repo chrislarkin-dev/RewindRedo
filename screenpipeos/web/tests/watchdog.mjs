@@ -32,6 +32,39 @@ try{
     await once(probe,'exit',{signal:AbortSignal.timeout(5000)});
     assert.deepEqual(events,expected);
   }
+  // Simulate cleanup after pressure. A worker can still send heartbeats
+  // while stuck in teardown. Neither those nor another stop extend grace.
+  for(const hangs of [false,true]){
+    const worker=spawn(process.execPath,['-e',`
+      const beat=()=>require('fs').writeSync(3,'H');
+      process.once('SIGINT',()=>{
+        beat();
+        if(!${hangs})setTimeout(()=>process.exit(0),40);
+      });
+      setInterval(beat,25);
+      beat();
+    `],{stdio:['ignore','ignore','ignore','pipe']});
+    const events=[];
+    const grace=500;
+    const stop=supervise(worker,event=>events.push(event),grace);
+    try{
+      await once(worker.stdio[3],'data',{signal:AbortSignal.timeout(3000)});
+      const exit=once(worker,'exit',{signal:AbortSignal.timeout(3000)});
+      const start=performance.now();
+      stop('MemoryPressure');
+      if(hangs)await sleep(200);
+      stop('EmergencyStop');
+      const result=await exit;
+      const elapsed=performance.now()-start;
+      assert.deepEqual(result,hangs?[null,'SIGKILL']:[0,null]);
+      assert.deepEqual(events,hangs
+        ? ['MemoryPressure','ForcedExit','SignalExit','Exited']
+        : ['MemoryPressure','Exited']);
+      if(hangs)assert(elapsed>=grace-10 && elapsed<grace+1000);
+    }finally{
+      if(worker.exitCode===null&&worker.signalCode===null)worker.kill('SIGKILL');
+    }
+  }
   // An unresponsive, synthetic process with no capture code.
   const child=spawn(process.execPath,['-e',"process.on('SIGINT',()=>{});require('fs').writeSync(3,'H');setInterval(()=>{},500)"],{stdio:['ignore','ignore','ignore','pipe']});
   const events=[];

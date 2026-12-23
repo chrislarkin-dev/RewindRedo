@@ -9,7 +9,7 @@ enum ManualSnapshot {
     enum Command: String, Codable, CaseIterable { case allScreens, activeApp, focusedWindow }
     enum Reason: Equatable {
         case cancelled, expiredAttempt, incompleteInventory, changedIdentity, denied, paused, outsideSchedule, setupRequired, retryFocus, ambiguousTarget
-        case excluded, protectedContent, covered, minimized, otherSpace, outsideScope, mirrored, disconnected
+        case controlsVisible, excluded, protectedContent, covered, minimized, otherSpace, outsideScope, mirrored, disconnected
     }
     enum Target: Hashable {
         case display(UInt32)
@@ -115,6 +115,9 @@ extension ManualSnapshot {
         let key: String
         let bounds: CGRect
         let windows: [WindowSample]?
+        // nil means the inventory provider could not verify control visibility.
+        let controlWindowIDs: Set<UInt32>?
+        let excludedByFilter: Set<UInt32>
 
         // Intersect existing eligibility with the saved plan. Never promote a skip.
         func applying(_ plan: CapturePlan, to candidate: Candidate, at now: Date) -> Candidate {
@@ -128,11 +131,16 @@ extension ManualSnapshot {
             guard plan.reason(key: key, bounds: bounds, windows: windows, now: now) == nil else {
                 return skip(.excluded)
             }
+            guard let controls = controlWindowIDs, !controls.contains(0) else {
+                return skip(.controlsVisible)
+            }
             switch candidate.target {
             case .display(let display):
+                guard controls.isSubset(of: excludedByFilter) else { return skip(.controlsVisible) }
                 // An allowed window never authorizes its surrounding desktop.
                 guard display == id, !plan.isolated else { return skip(.outsideScope) }
             case .window(let owner, let windowID):
+                guard !controls.contains(windowID) else { return skip(.controlsVisible) }
                 guard let windows, owner > 0, windowID != 0 else { return skip(.excluded) }
                 let matches = windows.filter { $0.id == windowID }
                 guard matches.count == 1, let sample = matches.first, sample.pid == owner else {
@@ -374,6 +382,7 @@ extension ManualSnapshot.Reason {
         case .ambiguousTarget: return "Could not identify a unique target"
         case .excluded: return "Capture rules blocked this target"
         case .protectedContent: return "Protected content"
+        case .controlsVisible: return "Could not exclude snapshot controls"
         case .covered: return "Window covered"
         case .minimized: return "Window minimized"
         case .otherSpace: return "Window on another desktop"

@@ -143,7 +143,7 @@ import Foundation
         let other = WindowSample(owner: "Other", bounds: frame, top: false, id: 23, pid: 7, bundle: "test.other")
         var rules = CapturePlan()
         func check(_ index: Int, _ expected: S.Reason?, _ rows: [WindowSample]? = [sample, other]) {
-            let screen = S.ScreenInventory(id: 1, key: "A", bounds: frame, windows: rows)
+            let screen = S.ScreenInventory(id: 1, key: "A", bounds: frame, windows: rows, controlWindowIDs: [], excludedByFilter: [])
             let value = screen.applying(rules, to: fixtures[index], at: Date(timeIntervalSince1970: 0))
             precondition(value.generation == fixtures[index].generation && value.target == fixtures[index].target)
             switch value.eligibility {
@@ -174,14 +174,31 @@ import Foundation
         rules.displays = ["B"]
         check(3, .outsideScope)
         func scan(_ sequence: UInt64, _ policy: S.Policy, _ observations: [S.Inventory.Observation]?,
-                  _ plan: CapturePlan = CapturePlan(), omitScreen: Bool = false) -> S.Scan {
-            let screen = S.ScreenInventory(id: 20, key: "A", bounds: frame, windows: [sample, other])
+                  _ plan: CapturePlan = CapturePlan(), omitScreen: Bool = false,
+                  controls: Set<UInt32>? = [], excluded: Set<UInt32> = []) -> S.Scan {
+            let screen = S.ScreenInventory(id: 20, key: "A", bounds: frame, windows: [sample, other],
+                                           controlWindowIDs: controls, excludedByFilter: excluded)
             return S.Scan(sequence: sequence, time: Date(timeIntervalSince1970: 0), focus: focus,
                 policy: policy, rules: plan, observations: observations,
                 screens: omitScreen ? [:] : [display.target: screen, row.target: screen])
         }
         let start = scan(10, normal, [row, display])
         let end = scan(11, normal, [display, row])
+        func checkControls(_ ids: Set<UInt32>?, _ excluded: Set<UInt32>, allowed: Bool) throws {
+            let attempt = try S.Attempt(.allScreens, beforeClick: nil, first: start)
+            let latest = scan(11, normal, [display], controls: ids, excluded: excluded)
+            let result = try attempt.finish(latest)
+            precondition(result.selected == (allowed ? [display.target] : []))
+            if !allowed { precondition(result.skipped[display.target] == .controlsVisible) }
+        }
+        try checkControls(nil, [], allowed: false)
+        try checkControls([0], [0], allowed: false)
+        try checkControls([91, 92], [91], allowed: false)
+        try checkControls([91, 92], [91, 92], allowed: true)
+        let controlTarget = try S.Attempt(.focusedWindow, beforeClick: focus, first: start)
+        let blockedControl = try controlTarget.finish(scan(11, normal, [row], controls: [20], excluded: [20]))
+        precondition(blockedControl.selected.isEmpty && blockedControl.skipped[row.target] == .controlsVisible)
+        print("PASS unverified controls, partial display exclusions and direct control selection refused")
         var held = Set<S.Shortcut>()
         var registrations = 0
         var blockedKey: S.Shortcut?
@@ -318,9 +335,9 @@ import Foundation
         func multi(_ sequence: UInt64) -> S.Scan {
             S.Scan(sequence: sequence, time: start.time, focus: nil, policy: normal, rules: CapturePlan(),
                    observations: [display, mirror, second], screens: [
-                    display.target: .init(id: 20, key: "A", bounds: frame, windows: []),
-                    second.target: .init(id: 21, key: "B", bounds: frame, windows: []),
-                    mirror.target: .init(id: 22, key: "C", bounds: frame, windows: [])])
+                    display.target: .init(id: 20, key: "A", bounds: frame, windows: [], controlWindowIDs: [], excludedByFilter: []),
+                    second.target: .init(id: 21, key: "B", bounds: frame, windows: [], controlWindowIDs: [], excludedByFilter: []),
+                    mirror.target: .init(id: 22, key: "C", bounds: frame, windows: [], controlWindowIDs: [], excludedByFilter: [])])
         }
         let groupAttempt = try S.Attempt(.allScreens, beforeClick: nil, first: multi(1))
         var writes: [UUID] = []

@@ -495,3 +495,9 @@ The integrated rerun requires a rebuilt workspace engine and remains pending. No
 The held engine rebuilt offline and passed the recording hold. Two independent disposable browse-only stores each returned all 5,001 matching IDs in the expected order across 51 pages in each direction, including tied timestamps. Inserts after page one remained outside the active traversal and appeared in fresh searches. Process peaks were 32.7 and 32.0 MiB. Both engines exited cleanly. These measurements exclude live recording.
 
 Fifteen Swift fixture groups passed. Button dispatch used pre-click inventory, refused hidden buttons, respected changes to visibility and rejected redirected focus. No installed application or live settings changed.
+
+### Control exclusions and full held workspace regression
+
+All 16 standalone snapshot fixture groups passed. Synthetic inventory checks refused unknown control visibility, invalid IDs, incomplete display exclusions and direct control-window selection. An explicitly verified complete filter allowed the display.
+
+The recording-disabled workspace Mac bundle rebuilt successfully. The full offline beta suite exited successfully with 75 PASS lines, including the native memory health and snapshot fixtures. The tests do not prove actual OS-level pixel exclusion. Live capture, physical recovery, independent Mac acceptance and general distribution remain separate. No installed app changed.

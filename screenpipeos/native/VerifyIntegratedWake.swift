@@ -15,12 +15,16 @@ import Foundation
                   env["REWIND_LAB_SOURCE"] == "mic",
                   try HistoryStorage.current().path == root.appendingPathComponent("RewindHistory").path
             else { exit(2) }
+            let clock = root.appendingPathComponent("awake-ms")
+            let start = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
             let controller = LocalEngine()
             let started = try await controller.control(.start)
             guard started.managed, started.mode == "record", let pid = started.pid else { exit(3) }
             try String(pid).write(to: root.appendingPathComponent("started"), atomically: true, encoding: .utf8)
             while true {
-                try await Task.sleep(for: .seconds(1))
+                let elapsed = (clock_gettime_nsec_np(CLOCK_UPTIME_RAW) - start) / 1_000_000
+                try String(elapsed).write(to: clock, atomically: true, encoding: .utf8)
+                try await Task.sleep(for: .milliseconds(500))
                 if FileManager.default.fileExists(atPath: root.appendingPathComponent("finish").path) {
                     let status = try await controller.control(.status)
                     guard status.managed, status.pid == pid, status.mode == "record" else { exit(4) }

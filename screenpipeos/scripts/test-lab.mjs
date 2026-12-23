@@ -26,6 +26,7 @@ const root=await mkdtemp('/private/tmp/rr-live-');
 const dir=root+'/RewindHistory',bin=root+'/target/debug',web=root+'/screenpipeos/web';
 const run=(cmd,args)=>execFileSync(cmd,args,{encoding:'utf8',timeout:15000,stdio:['ignore','pipe','ignore']}).trim();
 // Report a fixed category only. SQLite may include paths or stored text.
+import {AwakeClock} from './awake-clock.mjs';
 import {closedDatabase,query} from './lab-database.mjs';
 let safe=true;
 try{
@@ -85,11 +86,15 @@ try{
   let played=false,attempted=false;
   let halfway=null,nextReport=60000,routeTried=false,routed=false,afterRecovery=null;
   const table=screen?'frames':'audio_chunks';
+  const awake=native?new AwakeClock(root):null;
+  let stopAt=null;
   let sent=false,cpuPeak=0,rssPeakKiB=0,sampleAt=0;
   for(;;){
     const marks=await events(log);
     if(marks.includes('Exited')){safe=true;break;}
-    const elapsed=performance.now()-start;
+    // CLOCK_UPTIME_RAW excludes hardware sleep, unlike the JS timer here.
+    // Time out an unresponsive native controller after consecutive stale polls.
+    const elapsed=native?await awake.elapsed():performance.now()-start;
     if(elapsed>=sampleAt){
       sampleAt=elapsed+1000;
       try{
@@ -150,14 +155,15 @@ try{
         played=true;
       }catch{console.error('Playback signal unavailable');}
     }
-    if(!sent&&elapsed>=limit){
+    if(!sent&&(elapsed>=limit||awake?.stale)){
       sent=true;
+      stopAt=performance.now();
       if(native)await writeFile(root+'/finish','stop');
       else await emergency(port).catch(()=>{});
     }
-    if(native&&elapsed>limit+3000&&!marks.includes('EmergencyStop'))await emergency(port).catch(()=>{});
+    if(native&&sent&&performance.now()-stopAt>3000&&!marks.includes('EmergencyStop'))await emergency(port).catch(()=>{});
 
-    if(elapsed>(extended?limit+18000:70000))throw Error('Exit unverified');
+    if(sent&&performance.now()-stopAt>18000)throw Error('Exit unverified');
     await wait(200);
   }
   const journal=await events(dir+'/rewind-health.log'),marks=await events(log);
@@ -174,6 +180,7 @@ try{
     console.log({stopToExitMs:exitAt-sentAt,afterStoppedMs:stoppedAt===null?null:exitAt-stoppedAt});
   }
   if(native){
+    assert(!awake.stale,'Native uptime stopped advancing');
     assert.equal(await Promise.race([native.exited,wait(3000).then(()=>-1)]),0);
     assert(journal.includes('ObserverReady')&&!journal.includes('ObserverExited'));
   }

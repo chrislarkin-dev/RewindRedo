@@ -25,6 +25,13 @@ assert.deepEqual([1,2,3].map(i=>missing.sample(i,i,null)),[null,null,'SamplingFa
 const tmp=await mkdtemp('/private/tmp/rr-guard-');
 try{
   await assert.rejects(createEngineControl({repo:tmp,dataDir:tmp,port:3030}).action('start'),/on hold/);
+  for(const [code,expected] of [[0,['Exited']],[17,['ErrorExit','Exited']]]){
+    const probe=spawn(process.execPath,['-e','process.exit('+code+')'],{stdio:['ignore','ignore','ignore','pipe']});
+    const events=[];
+    supervise(probe,event=>events.push(event));
+    await once(probe,'exit',{signal:AbortSignal.timeout(5000)});
+    assert.deepEqual(events,expected);
+  }
   // An unresponsive, synthetic process with no capture code.
   const child=spawn(process.execPath,['-e',"process.on('SIGINT',()=>{});require('fs').writeSync(3,'H');setInterval(()=>{},500)"],{stdio:['ignore','ignore','ignore','pipe']});
   const events=[];
@@ -34,7 +41,7 @@ try{
     const ended=once(child,'exit',{signal:AbortSignal.timeout(3000)});
     stop('EmergencyStop');stop('EmergencyStop');
     assert.equal((await ended)[1],'SIGKILL');
-    assert.deepEqual(events,['EmergencyStop','ForcedExit','Exited']);
+    assert.deepEqual(events,['EmergencyStop','ForcedExit','SignalExit','Exited']);
   }finally{if(child.exitCode===null&&child.signalCode===null)child.kill('SIGKILL');}
 
   // Test the complete IPC handshake and emergency socket with a dummy executable.
@@ -53,7 +60,7 @@ try{
     await guard.emergency(port);
     const log=join(tmp,'Library/Application Support/RewindRedo/Safety',port+'.log');
     for(let i=0;i<60;i++){if((await readFile(log,'utf8')).includes('Exited'))break;await sleep(100);}
-    assert.deepEqual((await readFile(log,'utf8')).trim().split('\n').map(l=>l.split(' ')[1]),['Starting','Started','EmergencyStop','Exited']);
+    assert.deepEqual((await readFile(log,'utf8')).trim().split('\n').map(l=>l.split(' ')[1]),['Starting','Started','EmergencyStop','SignalExit','Exited']);
   }finally{process.env.HOME=previous;}
 }finally{await rm(tmp,{recursive:true,force:true});}
 console.log('PASS recording hold, CPU, RSS, missing samples, heartbeat, independent watchdog, emergency socket, forced exit and checkpoints');

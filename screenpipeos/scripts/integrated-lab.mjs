@@ -18,6 +18,7 @@ export async function prepare(root,source='mic'){
   const entry=contents+'/MacOS/RewindRedo';
   await copyFile('screenpipeos/native/.build/VerifyIntegratedWake',entry);
   await copyFile('target/debug/rewind-lab',binary);
+  await copyFile('screenpipeos/web/watchdog.mjs',runtime+'/screenpipeos/web/watchdog.mjs');
   const controller=runtime+'/screenpipeos/web/engine-control.mjs';
   const src=await readFile(controller,'utf8');
   const hold='const recordingHold=true;';

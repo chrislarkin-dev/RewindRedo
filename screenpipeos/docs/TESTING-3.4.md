@@ -245,3 +245,7 @@ After building the workspace beta and the lab engine above, run `screenpipeos/sc
 ### Awake manual stop and offline beta
 
 Closed the same pipe used by the Stop button after 12.5 seconds of native uptime. Both status signals arrived. Exit took 581 ms. One frame, no audio, both readers agreed. Closing the pipe before setup also cancelled before capture. The launcher was compiled and signature-checked, without foreground UI automation. The full workspace verify-beta.sh suite passed including synthetic speech, search, restore, watchdog and overload checks, offscreen native Hybrid and headless replay. The awake checks do not qualify suspended recording or simultaneous sources.
+
+### Offline shutdown acceptance hardening
+
+The watchdog records ErrorExit for a nonzero return and SignalExit for termination by signal, before the final Exited marker. Future live checks reject both even when Stopped was present. The disposable signed copy includes the updated watchdog. No signal names, numeric codes or payloads are logged. Synthetic normal, nonzero, interrupted and forced shutdown tests passed, as did overload and privacy checks. Both held and invalid-rule engines returned the expected error before permissions or workers started. This change improves detection. The intermittent delay still needs investigation.

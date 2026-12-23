@@ -8,7 +8,7 @@ The product test for 2.0 is a single request. “Find the meeting where we appro
 
 ## Awake recording lab · v3.4.2 · Build 9BB3598C.041
 
-Short isolated microphone, playback and display trials wrote data. The offline beta passed. One of three display runs required forced termination after the display worker stopped. Before production, isolate the intermittent exit delay, repeat clean shutdown checks and separately verify sustained physical sleep recovery with permission. See [test results](TESTING-3.4.md).
+Short isolated microphone, playback and display trials wrote data. The offline beta passed. One of three display runs required forced termination after the display worker stopped. The offline watchdog now distinguishes normal exit, nonzero exit and signal termination. Before production, isolate the intermittent exit delay, repeat clean shutdown checks and separately verify sustained physical sleep recovery with permission. See [test results](TESTING-3.4.md).
 
 ## Release plan · 3.4.1 through 5.0
 

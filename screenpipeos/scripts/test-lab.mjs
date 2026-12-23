@@ -197,9 +197,10 @@ try{
     assert(journal.includes('ObserverReady')&&!journal.includes('ObserverExited'));
   }
   assert(!marks.includes('ForcedExit'));
+  if(!offline)assert(!marks.some(m=>m==='ErrorExit'||m==='SignalExit'),'Abnormal engine exit');
+  if(offline)assert.deepEqual(marks,['Starting','Started','ErrorExit','Exited']);
   if(mode==='hold'){
     assert.deepEqual(journal,[]);
-    assert.deepEqual(marks,['Starting','Started','Exited']);
   }else if(mode==='reject'){
     assert(journal.includes('RulesRejected')&&!journal.includes('PermissionsChecking'));
   }else{

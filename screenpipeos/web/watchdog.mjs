@@ -73,7 +73,15 @@ export function supervise(child,checkpoint,grace=5000){
     const reason=budget.sample(performance.now(),beat,usage);
     if(reason)stop(reason);
   },1000);
-  child.once('exit',()=>{clearInterval(timer);clearTimeout(deadline);checkpoint('Exited');});
+  child.once('exit',(code,signal)=>{
+    clearInterval(timer);
+    clearTimeout(deadline);
+    // A final engine marker can precede a crash during runtime teardown.
+    // Keep the terminal checkpoint last and never record raw status details.
+    if(signal)checkpoint('SignalExit');
+    else if(code!==0)checkpoint('ErrorExit');
+    checkpoint('Exited');
+  });
   return stop;
 }
 

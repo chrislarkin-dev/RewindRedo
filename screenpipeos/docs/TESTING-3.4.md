@@ -273,3 +273,9 @@ The queue drain could wait five seconds after device cleanup, beyond the four-se
 A consumer could dequeue the last chunk before the shutdown check and still be writing it. The managed consumer now tracks that interval until file and database registration complete. It yields while idle, and shutdown checks both queued and active writes within its existing budget. A cancelled or unsuccessful write prevents a clean result. The status reader distinguishes cleanup errors from actual timeouts.
 
 All 13 audio manager tests, both private journal tests and the offline watchdog and notice suites passed. The engine entry point was syntax checked. Full engine integration, media recovery and attended device release remain unverified. No installed changes.
+
+### Offline interrupted journal updates
+
+Audio intent publication now creates an exclusive temporary file, retries occupied slots within a fixed limit and refuses records above the reader's size limit. The writer and recovery scan reject linked data or journal directories. A blocked scan records an error while allowing independent expiry work to proceed.
+
+Three isolated Rust fixtures passed using the journal helper and intent serialization code with cached dependencies. They cover abandoned partial files, previous record preservation, writer lease release, oversized updates and linked paths. The integration modules passed syntax checks. Elevated system memory pressure deferred the full engine build and database recovery suite. No installed changes.

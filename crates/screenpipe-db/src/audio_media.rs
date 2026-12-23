@@ -1,11 +1,13 @@
 //! Durable audio file lifecycle. Raw-file expiry never deletes transcript rows.
+#[path = "audio_journal.rs"]
+mod journal;
+pub use journal::journal_directory;
 use crate::DatabaseManager;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use sqlx::Row;
 use std::{
     collections::HashSet,
-    io::Write,
     path::{Path, PathBuf},
     sync::{
         atomic::{AtomicU64, Ordering},
@@ -92,28 +94,29 @@ pub fn write_intent(data_folder: &Path, intent: &AudioWriteIntent) -> std::io::R
     if !intent.valid() {
         return Err(std::io::Error::other("invalid audio write intent"));
     }
-    let directory = data_folder.join("audio-write-intents");
-    std::fs::create_dir_all(&directory)?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(&directory, std::fs::Permissions::from_mode(0o700))?;
-    }
-    let target = directory.join(format!("{}.json", intent.id));
-    let temporary = directory.join(format!("{}.tmp", intent.id));
-    let mut options = std::fs::OpenOptions::new();
-    options.write(true).create(true).truncate(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        options.mode(0o600);
-    }
-    let mut file = options.open(&temporary)?;
-    file.write_all(&serde_json::to_vec(intent).map_err(std::io::Error::other)?)?;
-    file.sync_all()?;
-    drop(file);
-    std::fs::rename(temporary, &target)?;
-    Ok(target)
+    let bytes = serde_json::to_vec(intent).map_err(std::io::Error::other)?;
+    journal::publish(data_folder, &intent.id, &bytes)
+}
+
+#[test]
+fn ready_replaces_pending_after_interruption() {
+    let data = std::env::temp_dir().join(format!("rr-intent-{}", std::process::id()));
+    std::fs::create_dir(&data).unwrap();
+    let mut intent = AudioWriteIntent::new("synthetic.wav".into(), Utc::now(), 30.0);
+    let lease = intent.writer_lease();
+    let path = write_intent(&data, &intent).unwrap();
+    let read = || -> AudioWriteIntent {
+        serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap()
+    };
+    let first = read();
+    assert!(!first.ready && first.active_writer());
+    std::fs::write(path.with_extension("0.tmp"), b"partial").unwrap();
+    intent.ready = true;
+    assert_eq!(write_intent(&data, &intent).unwrap(), path);
+    drop(lease);
+    let last = read();
+    assert!(last.ready && !last.active_writer() && first.id == last.id);
+    std::fs::remove_dir_all(data).unwrap();
 }
 
 /// Detect path replacement before a delayed cleanup retries an unlink.

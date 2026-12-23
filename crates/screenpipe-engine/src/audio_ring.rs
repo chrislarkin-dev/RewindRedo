@@ -184,7 +184,10 @@ pub async fn run_once(
             .await?;
     let mut page = std::collections::BTreeSet::new();
     let directory = root.join("data/audio-write-intents");
-    if let Ok(mut entries) = tokio::fs::read_dir(&directory).await {
+    // Block redirected journal reads without skipping independent expiry work.
+    let scan = async {
+        let path = screenpipe_db::audio_media::journal_directory(&root.join("data"))?;
+        let mut entries = tokio::fs::read_dir(path).await?;
         while let Some(entry) = entries.next_entry().await? {
             let name = entry.file_name().to_string_lossy().into_owned();
             if name.ends_with(".json") && name > cursor {
@@ -193,6 +196,13 @@ pub async fn run_once(
                     page.pop_last();
                 }
             }
+        }
+        Ok::<(), std::io::Error>(())
+    }.await;
+    if let Err(error) = scan {
+        page.clear();
+        if error.kind() != std::io::ErrorKind::NotFound {
+            report.errors += 1;
         }
     }
     let next_cursor = if page.len() < 100 {

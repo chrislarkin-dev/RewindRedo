@@ -439,3 +439,9 @@ Two standalone Rust tests passed using cached dependencies. They checked missing
 Native Health now shows engine footprint separately from logical screen image bytes. The standalone Swift fixture passed for older responses, audio-only operation, separate current and peak measurements, inconsistent peaks and exclusion of cumulative traffic. Added it to the offline beta script. Updated native sources passed syntax parsing.
 
 The full app build, rendered panel and integrated engine baseline remain unverified. No live recording or installed changes.
+
+### Frame comparison ownership and engine integration
+
+The comparison step now borrows the current image for histogram and SSIM calculations. This removes one temporary pixel copy on the non-hash comparison path while preserving the previous-frame history. All 13 standalone comparison tests passed with cached dependencies, including subtle changes, ultrawide frames, hash behavior and reset.
+
+The integrated workspace engine built offline with one job and passed the recording hold test. This verifies compilation of the process footprint and frame accounting changes. Process memory savings, browse-only baseline, native bundle and live acceptance remain unverified.

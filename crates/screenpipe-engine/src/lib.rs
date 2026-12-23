@@ -18,6 +18,7 @@ pub mod crash_log;
 pub mod drm_detector;
 pub mod event_driven_capture;
 pub mod rewind_diagnostics;
+mod rewind_footprint;
 pub mod rewind_overload;
 pub mod rewind_rules;
 pub mod external_memory_sync;

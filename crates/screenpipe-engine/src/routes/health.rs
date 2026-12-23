@@ -95,6 +95,12 @@ pub struct MonitorInfo {
 
 #[derive(Serialize, OaSchema, Deserialize, Clone)]
 pub struct HealthCheckResponse {
+    /// Engine process only. Includes audio and non-capture allocations.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub engine_footprint_bytes: Option<u64>,
+    /// Process lifetime high water mark, independent of recording sessions.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub engine_peak_footprint_bytes: Option<u64>,
     pub status: String,
     pub status_code: u16,
     pub last_frame_timestamp: Option<chrono::DateTime<Utc>>,
@@ -286,6 +292,8 @@ pub async fn health_check(State(state): State<Arc<AppState>>) -> JsonResponse<He
 /// can tell this apart from a normal response.
 fn degraded_response() -> HealthCheckResponse {
     HealthCheckResponse {
+        engine_footprint_bytes: None,
+        engine_peak_footprint_bytes: None,
         status: "degraded".to_string(),
         status_code: 503,
         last_frame_timestamp: None,
@@ -855,7 +863,10 @@ async fn health_check_inner(state: &Arc<AppState>) -> HealthCheckResponse {
         None
     };
 
+    let memory = crate::rewind_footprint::sample();
     HealthCheckResponse {
+        engine_footprint_bytes: memory.current,
+        engine_peak_footprint_bytes: memory.peak,
         status: overall_status.to_string(),
         status_code,
         last_frame_timestamp: last_frame,
@@ -1086,6 +1097,8 @@ mod tests {
 
     fn dummy_response(status: &str) -> HealthCheckResponse {
         HealthCheckResponse {
+            engine_footprint_bytes: None,
+            engine_peak_footprint_bytes: None,
             status: status.to_string(),
             status_code: 200,
             last_frame_timestamp: None,

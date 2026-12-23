@@ -427,3 +427,9 @@ These counters measure image traffic through the monitor helper, including repea
 Added current and peak logical image bytes to the health pipeline for event-driven monitor processing and visual comparisons. Scoped guards release the count on normal return, error or cancellation. Four screen metrics tests passed, including overlapping images released out of order and dropping a suspended future. The two engine files passed Rust syntax checks.
 
 The gauge excludes native surfaces, isolated windows, downstream copies and OCR scratch buffers. It does not measure process footprint or establish memory savings. Integrated compilation and live profiling remain pending.
+
+### Engine process footprint · offline sampler
+
+The health response now exposes optional current physical footprint and lifetime peak for the engine process on macOS. The sampler reads its own process only. Missing data is omitted. The system pressure watchdog remains independent.
+
+Two standalone Rust tests passed using cached dependencies. They checked missing and inconsistent values and sampled the disposable test process. The health route passed Rust syntax parsing. The integrated build and engine baseline remain pending. Process footprint overlaps with frame accounting and cannot be summed with it.

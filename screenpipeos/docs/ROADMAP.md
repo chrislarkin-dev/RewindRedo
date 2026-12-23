@@ -50,7 +50,7 @@ See [watchdog limits and recovery](DIAGNOSTICS.md#independent-watchdog). No live
 
 #### Screen memory investigation
 
-Source now counts delivered monitor images, total pixel bytes and largest payload in the health pipeline. These process totals include visual checks and exclude isolated window capture. Current and peak event-driven monitor image bytes are tracked separately through comparison and capture processing. They exclude native caches and downstream copies. Next verify the integrated build under normal pressure and add a process footprint baseline.
+Source now counts delivered monitor images, total pixel bytes and largest payload in the health pipeline. These process totals include visual checks and exclude isolated window capture. Current and peak event-driven monitor image bytes are tracked separately through comparison and capture processing. They exclude native caches and downstream copies. The health response now includes optional macOS engine footprint and process lifetime peak in source, even for audio-only operation. These overlap with image counters and must not be added together. Next verify the integrated build under normal pressure and compare a browse-only baseline with synthetic workloads.
 
 Keep the sustained pressure stop. It reads system pressure and cannot attribute allocations to one process. Measure actual delivered dimensions, engine physical footprint, in-flight frame bytes, OCR backlog and audio model overhead using aggregate counters only. Compare matched baselines with screens, microphone and playback independently before combining them in attended tests.
 

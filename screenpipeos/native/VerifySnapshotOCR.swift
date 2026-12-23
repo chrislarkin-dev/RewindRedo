@@ -5,8 +5,17 @@
 // Synthetic text crops only. Never enumerate or capture real displays.
 import AppKit
 import CoreText
+import ImageIO
+import UniformTypeIdentifiers
 
 @main struct VerifySnapshotOCR {
+    struct MissingLines: Error {
+        let palette: String
+        let width: Int
+        let jpegQuality: Double?
+        let sizes: [Int]
+    }
+
     typealias Buffer = ManualSnapshot.PixelBuffer
     static let sizes = [14, 18, 24, 32]
 
@@ -41,6 +50,21 @@ import CoreText
         return context.makeImage()!
     }
 
+    // ImageIO is an offline compression probe. The Rust writer uses a
+    // different encoder, so numeric quality settings are not interchangeable.
+    static func jpeg(_ image: CGImage, quality: Double) -> CGImage {
+        let data = NSMutableData()
+        let destination = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil)!
+        let properties = [kCGImageDestinationLossyCompressionQuality: quality] as CFDictionary
+        CGImageDestinationAddImage(destination, image, properties)
+        precondition(CGImageDestinationFinalize(destination))
+        let source = CGImageSourceCreateWithData(data, nil)!
+        precondition(CGImageSourceGetType(source) as String? == UTType.jpeg.identifier)
+        let decoded = CGImageSourceCreateImageAtIndex(source, 0, nil)!
+        precondition(decoded.width == image.width && decoded.height == image.height)
+        return decoded
+    }
+
     static func verify(_ label: String, ink: CGFloat, paper: CGFloat) throws {
         let source = fixture(ink: ink, paper: paper)
         for width in [3840, 5120, 7680] {
@@ -52,11 +76,16 @@ import CoreText
                 let scaled = bitmap(w, h)
                 scaled.interpolationQuality = .high
                 scaled.draw(source, in: CGRect(x: 0, y: 0, width: w, height: h))
-                let boxes = try SearchHighlights(["Glacier"]).boxes(in: scaled.makeImage()!)
-                let matched = Set(boxes.map { Int($0.midY * 4) })
-                let hits = sizes.indices.filter { matched.contains($0) }.map { sizes[$0] }
-                print(label, width, "matched font sizes", hits)
-                precondition(hits == sizes, "Synthetic search highlight missing at fitted scale")
+                let image = scaled.makeImage()!
+                for quality in [nil, 0.80, 0.60] as [Double?] {
+                    let input = quality.map { jpeg(image, quality: $0) } ?? image
+                    let boxes = try SearchHighlights(["Glacier"]).boxes(in: input)
+                    let matched = Set(boxes.map { Int($0.midY * 4) })
+                    if matched != Set(sizes.indices) {
+                        throw MissingLines(palette: label, width: width, jpegQuality: quality,
+                                           sizes: sizes.indices.filter { !matched.contains($0) }.map { sizes[$0] })
+                    }
+                }
             }
         }
     }
@@ -67,8 +96,10 @@ import CoreText
         try verify("Muted light", ink: 0.55, paper: 0.95)
         try verify("Muted dark", ink: 0.60, paper: 0.20)
         let negative = fixture(ink: 0.60, paper: 0.20, word: "Harbor")
-        let falseHits = try SearchHighlights(["Glacier"]).boxes(in: negative)
-        precondition(falseHits.isEmpty, "Unrelated text produced a match")
-        print("PASS synthetic search highlights across four contrast settings and three snapshot scales")
+        for input in [negative, jpeg(negative, quality: 0.80), jpeg(negative, quality: 0.60)] {
+            let falseHits = try SearchHighlights(["Glacier"]).boxes(in: input)
+            precondition(falseHits.isEmpty, "Unrelated text produced a match")
+        }
+        print("PASS synthetic highlights on original and JPEG crops across four contrast settings and three scales")
     }
 }

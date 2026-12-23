@@ -541,3 +541,9 @@ Small image crops model scaling only. Results do not establish whole-screen OCR 
 ### Snapshot OCR contrast · synthetic crops
 
 All 48 expected line matches passed in two standalone runs covering four font sizes, three fitted scales and four light or dark palettes. The second run also checked raster polarity and contrast and confirmed no match for an unrelated word. This measures the native search highlighter on uncompressed crops only. No live frames, installed changes or full suite rerun.
+
+### JPEG readability · synthetic crops
+
+Two standalone runs each verified 48 original line matches and 96 matches after in-memory ImageIO JPEG encoding and decoding at 0.80 and 0.60. All three unrelated-word controls remained clear. The test also checks the encoded type and decoded dimensions.
+
+These results apply to the native Vision highlighter on small synthetic crops. ImageIO quality settings are not equivalent to those of the Rust snapshot writer. No live capture, installed changes or full suite rerun.

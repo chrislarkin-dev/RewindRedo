@@ -223,6 +223,26 @@ import Foundation
             fatalError("Write after cancellation")
         }
         precondition(aborted.saved.isEmpty && aborted.skipped.count == 3 && aborted.pendingOCR.isEmpty)
+        let copy = interrupted
+        let retryResult = interrupted.retries.retry { job in
+            precondition(copy.retries.retry(unexpected) == .busy)
+            precondition(copy.pendingOCR == [job])
+            return true
+        }
+        precondition(retryResult == .complete && copy.pendingOCR.isEmpty)
+        precondition(copy.retries.retry(unexpected) == .complete)
+        let a = S.OCRJob(group: receipt.group, target: display.target)
+        let b = S.OCRJob(group: receipt.group, target: second.target)
+        let c = S.OCRJob(group: interrupted.group, target: display.target)
+        let retry = S.OCRRetries([a, a, b, c, b])
+        var calls: [S.OCRJob] = []
+        let roundOne = retry.retry { calls.append($0); return $0 != b }
+        precondition(roundOne == .deferred && calls == [a, b, c] && retry.pending == [b])
+        let roundTwo = retry.retry { calls.append($0); return false }
+        precondition(roundTwo == .exhausted && calls == [a, b, c, b])
+        precondition(retry.retry(unexpected) == .exhausted && retry.pending == [b])
+        precondition(receipt.retries.retry(unexpected) == .complete)
+        print("PASS OCR retries deduplicate by group and target, reject reentry and preserve exhausted jobs")
         print("PASS cancellation stops remaining writes and only confirmed saves reach OCR submission")
         print("PASS grouped snapshot receipts distinguish confirmed saves, skips and write failures")
         print("PASS single-use snapshot attempts enforce ordered scans, scope, identity and pause")

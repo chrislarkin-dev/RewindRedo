@@ -247,8 +247,51 @@ extension ManualSnapshot {
         let target: Target
     }
 
+    // Copies of a receipt share one retry budget. A caller schedules each
+    // retry separately after backpressure clears. Never spin on refusal.
+    final class OCRRetries {
+        private let lock = NSLock()
+        private var jobs: [OCRJob]
+        private var busy = false
+        private var remaining = 2
+
+        init(_ pending: [OCRJob]) {
+            var seen = Set<OCRJob>()
+            jobs = pending.filter { seen.insert($0).inserted }
+        }
+
+        var pending: [OCRJob] {
+            lock.lock()
+            defer { lock.unlock() }
+            return jobs
+        }
+
+        enum Outcome { case complete, busy, deferred, exhausted }
+
+        func retry(_ submit: (OCRJob) -> Bool) -> Outcome {
+            lock.lock()
+            guard !busy else { lock.unlock(); return .busy }
+            guard !jobs.isEmpty else { lock.unlock(); return .complete }
+            guard remaining > 0 else { lock.unlock(); return .exhausted }
+            busy = true
+            remaining -= 1
+            let batch = jobs
+            lock.unlock()
+
+            // Do not hold the lock across a caller's queue callback.
+            let refused = batch.filter { !submit($0) }
+            lock.lock()
+            defer { lock.unlock() }
+            jobs = refused
+            busy = false
+            if jobs.isEmpty { return .complete }
+            return remaining == 0 ? .exhausted : .deferred
+        }
+    }
+
     struct Receipt {
-        let pendingOCR: [OCRJob]
+        let retries: OCRRetries
+        var pendingOCR: [OCRJob] { retries.pending }
         let group: UUID
         let command: Command
         let saved: [Target]
@@ -295,7 +338,7 @@ extension ManualSnapshot.Attempt {
         // Submit work only after writes finish. Queue refusal must not erase a save.
         let pending = saved.map { ManualSnapshot.OCRJob(group: group, target: $0) }
             .filter { !enqueueOCR($0) }
-        return ManualSnapshot.Receipt(pendingOCR: pending, group: group, command: final.command, saved: saved,
+        return ManualSnapshot.Receipt(retries: .init(pending), group: group, command: final.command, saved: saved,
                                       failed: failed, skipped: skipped)
     }
 }

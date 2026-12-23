@@ -391,3 +391,9 @@ The writer was a test closure. No media was saved or read. Native app builds, fu
 Seven standalone Swift fixture groups passed. Cancellation before the first write or between displays prevented subsequent writes. Only confirmed saves reached the simulated OCR queue after writing. Refused jobs remained pending in the receipt without changing save counts.
 
 No live capture, persistence or real OCR was exercised. The full suite was deferred.
+
+### Snapshot OCR retry budget · synthetic fixtures
+
+Eight standalone Swift fixture groups passed. Two caller-triggered retry rounds retain only refused jobs. Tests covered duplicate jobs, distinct groups sharing a target, copied receipts, reentrant callbacks, partial acceptance and exhaustion. Exhausted jobs remain visible in memory.
+
+No background scheduler or durable job store was enabled. The full beta suite and live acceptance remain separate.

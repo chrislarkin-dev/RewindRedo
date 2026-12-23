@@ -507,3 +507,9 @@ The recording-disabled workspace Mac bundle rebuilt successfully. The full offli
 Seventeen standalone Swift fixture groups and native probe type checking passed. Missing evidence, a different display, a previous scan and a changed filter revision all prevented the synthetic writer and OCR callback from running. The focused window path also refused stale inventory.
 
 The filter evidence is synthetic. Hardware exclusion behavior and changes between individual writes still require verification. No installed changes.
+
+### Multi-display snapshot revalidation · offline fixtures
+
+Eighteen standalone Swift fixture groups passed. After the first simulated write, a missing or repeated scan, newly visible controls without filter coverage, and a pause each prevented the second write. The first confirmed save remained in the receipt and was the only OCR submission. Existing mixed-result tests also passed with fresh inventories.
+
+Synthetic metadata only. No live capture, installed changes or full suite rerun.

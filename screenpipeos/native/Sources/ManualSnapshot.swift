@@ -250,6 +250,10 @@ extension ManualSnapshot {
             defer { lock.unlock() }
             guard let initial = pending else { throw Reason.expiredAttempt }
             pending = nil
+            return try refresh(initial, after: sequence, with: latest)
+        }
+
+        private func refresh(_ initial: Moment, after sequence: UInt64, with latest: Scan) throws -> Moment {
             guard sequence < UInt64.max, latest.sequence == sequence + 1 else {
                 throw Reason.incompleteInventory
             }
@@ -349,6 +353,7 @@ extension ManualSnapshot.Attempt {
     // Only confirmed writes belong in the saved count. The writer receives
     // a shared group ID and only the targets that survived both scans.
     func complete(_ latest: ManualSnapshot.Scan,
+                  nextScan: () -> ManualSnapshot.Scan? = { nil },
                   isCancelled: () -> Bool,
                   enqueueOCR: (ManualSnapshot.OCRJob) -> Bool,
                   write: (UUID, ManualSnapshot.Target) -> Result<Void, ManualSnapshot.SaveFailure>)
@@ -358,11 +363,29 @@ extension ManualSnapshot.Attempt {
         var saved: [ManualSnapshot.Target] = []
         var failed: [ManualSnapshot.Target: ManualSnapshot.SaveFailure] = [:]
         var skipped = final.skipped
-        var stopped = false
-        for target in final.selected {
-            stopped = stopped || isCancelled()
-            if stopped {
-                skipped[target] = .cancelled
+        var verified = final
+        var sequence = latest.sequence
+        var stop: ManualSnapshot.Reason?
+        for (index, target) in final.selected.enumerated() {
+            if let reason = verified.skipped[target] {
+                skipped[target] = reason
+                continue
+            }
+            if stop == nil && isCancelled() { stop = .cancelled }
+            if stop == nil && index > 0 {
+                do {
+                    guard let scan = nextScan() else { throw ManualSnapshot.Reason.incompleteInventory }
+                    verified = try refresh(verified, after: sequence, with: scan)
+                    sequence = scan.sequence
+                    if isCancelled() { stop = .cancelled }
+                } catch let reason as ManualSnapshot.Reason {
+                    stop = reason
+                } catch {
+                    stop = .incompleteInventory
+                }
+            }
+            if let reason = stop ?? verified.skipped[target] {
+                skipped[target] = reason
                 continue
             }
             switch write(group, target) {

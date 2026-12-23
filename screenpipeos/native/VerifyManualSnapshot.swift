@@ -356,16 +356,35 @@ import Foundation
         precondition(replacement.selected.isEmpty && replacement.skipped[row.target] == .changedIdentity)
         let second = S.Inventory.Observation(target: .display(21), lifetime: UUID(), eligibility: .success(()))
         let mirror = S.Inventory.Observation(target: .display(22), lifetime: UUID(), eligibility: .failure(.mirrored))
-        func multi(_ sequence: UInt64) -> S.Scan {
-            S.Scan(sequence: sequence, time: start.time, focus: nil, policy: normal, rules: CapturePlan(),
+        func multi(_ sequence: UInt64, controls: Set<UInt32> = [], policy: S.Policy = normal) -> S.Scan {
+            S.Scan(sequence: sequence, time: start.time, focus: nil, policy: policy, rules: CapturePlan(),
                    observations: [display, mirror, second], screens: [
                     display.target: .init(id: 20, key: "A", bounds: frame, windows: [], controlWindowIDs: [],
                                          sequence: sequence, filterRevision: revision, evidence: proof(sequence, 20)),
-                    second.target: .init(id: 21, key: "B", bounds: frame, windows: [], controlWindowIDs: [],
+                    second.target: .init(id: 21, key: "B", bounds: frame, windows: [], controlWindowIDs: controls,
                                          sequence: sequence, filterRevision: revision, evidence: proof(sequence, 21)),
                     mirror.target: .init(id: 22, key: "C", bounds: frame, windows: [], controlWindowIDs: [],
                                          sequence: sequence, filterRevision: revision, evidence: proof(sequence, 22))])
         }
+        func checkBetweenWrites(_ next: S.Scan?, _ reason: S.Reason) throws {
+            let attempt = try S.Attempt(.allScreens, beforeClick: nil, first: multi(1))
+            var written: [S.Target] = []
+            var submitted: [S.Target] = []
+            let receipt = try attempt.complete(multi(2), nextScan: {
+                precondition(written == [display.target])
+                return next
+            }, isCancelled: { false }, enqueueOCR: { submitted.append($0.target); return true }) { _, target in
+                written.append(target)
+                return .success(())
+            }
+            precondition(written == [display.target] && submitted == written && receipt.saved == written)
+            precondition(receipt.skipped == [mirror.target: .mirrored, second.target: reason])
+        }
+        try checkBetweenWrites(nil, .incompleteInventory)
+        try checkBetweenWrites(multi(2), .incompleteInventory)
+        try checkBetweenWrites(multi(3, controls: [99]), .controlsVisible)
+        try checkBetweenWrites(multi(3, policy: paused), .paused)
+        print("PASS fresh policy and control exclusions required between display writes")
         let groupAttempt = try S.Attempt(.allScreens, beforeClick: nil, first: multi(1))
         var writes: [UUID] = []
         var jobs: [S.OCRJob] = []
@@ -375,7 +394,7 @@ import Foundation
             return true
         }
         func unexpected(_ job: S.OCRJob) -> Bool { fatalError("Unexpected OCR") }
-        let receipt = try groupAttempt.complete(multi(2), isCancelled: { false }, enqueueOCR: enqueue) { group, target in
+        let receipt = try groupAttempt.complete(multi(2), nextScan: { multi(3) }, isCancelled: { false }, enqueueOCR: enqueue) { group, target in
             writes.append(group)
             return target == display.target ? .failure(.insufficientSpace) : .success(())
         }
@@ -383,7 +402,7 @@ import Foundation
         precondition(receipt.saved == [second.target] && receipt.failed == [display.target: .insufficientSpace])
         precondition(receipt.skipped == [mirror.target: .mirrored])
         precondition(receipt.summary == "All screens · 1 saved · 1 skipped · 1 failed · Text extraction queued")
-        do { _ = try groupAttempt.complete(multi(2), isCancelled: { false }, enqueueOCR: unexpected) { _, _ in fatalError("Duplicate write") }
+        do { _ = try groupAttempt.complete(multi(2), nextScan: { multi(3) }, isCancelled: { false }, enqueueOCR: unexpected) { _, _ in fatalError("Duplicate write") }
              fatalError("Replayed completion") }
         catch S.Reason.expiredAttempt {}
         let failedAttempt = try S.Attempt(.activeApp, beforeClick: focus, first: start)
@@ -423,7 +442,7 @@ import Foundation
         precondition(copy.retries.retry(unexpected) == .complete)
         precondition(copy.summary.hasSuffix("Text extraction queued"))
         let delayed = try S.Attempt(.allScreens, beforeClick: nil, first: multi(1))
-        let waiting = try delayed.complete(multi(2), isCancelled: { false }, enqueueOCR: { _ in false }) {
+        let waiting = try delayed.complete(multi(2), nextScan: { multi(3) }, isCancelled: { false }, enqueueOCR: { _ in false }) {
             _, _ in .success(())
         }
         precondition(waiting.summary.hasSuffix("Waiting to queue text extraction for 2 images"))

@@ -258,6 +258,22 @@ import Foundation
         precondition(receipt.retries.retry(unexpected) == .complete)
         print("PASS OCR retries deduplicate by group and target, reject reentry and preserve exhausted jobs")
         print("PASS cancellation stops remaining writes and only confirmed saves reach OCR submission")
+        precondition(receipt.issues == ["Display 1 · Save failed · Insufficient storage space",
+                                        "Display 2 · Skipped · Mirrored display"])
+        precondition(interrupted.issues == ["Display 2 · Skipped · Mirrored display",
+                                            "Display 3 · Skipped · Snapshot cancelled"])
+        precondition(skipped.issues == ["Window 1 · Skipped · Could not confirm the same target"])
+        precondition(failed.issues == ["Window 1 · Save failed · Could not write the image"])
+        let reordering = try S.Attempt(.allScreens, beforeClick: nil, first: multi(1))
+        let changedOrder = S.Scan(sequence: 2, time: start.time, focus: nil, policy: normal,
+                                  rules: CapturePlan(), observations: [second, mirror], screens: multi(2).screens)
+        let reordered = try reordering.complete(changedOrder, isCancelled: { false }, enqueueOCR: unexpected) {
+            _, _ in .failure(.unavailable)
+        }
+        precondition(reordered.issues == ["Display 1 · Skipped · Target no longer available",
+                                          "Display 2 · Skipped · Mirrored display",
+                                          "Display 3 · Save failed · Storage unavailable"])
+        print("PASS private target explanations preserve original ordinals across reorder and disappearance")
         print("PASS grouped snapshot receipts distinguish confirmed saves, skips and write failures")
         print("PASS single-use snapshot attempts enforce ordered scans, scope, identity and pause")
         print("PASS saved display, app, audio-only and block rules narrow snapshot eligibility")

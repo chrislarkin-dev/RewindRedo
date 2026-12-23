@@ -403,3 +403,9 @@ No background scheduler or durable job store was enabled. The full beta suite an
 Nine standalone Swift fixture groups passed. Receipts preserve saved, skipped and failed counts while distinguishing queue acceptance, pending submissions, active retries and retry exhaustion. Tests verified partial acceptance, singular and plural counts, and omission of queue status when nothing was saved.
 
 Queue acceptance does not confirm searchable text. Native UI integration and full regression remain pending.
+
+### Snapshot issue explanations · offline fixtures
+
+Ten standalone Swift fixture groups passed. Per-target explanations preserve the original selection order through display removal, reordering and partial saves. Tests verified separate wording for skips and failed writes with no app names, titles, identifiers or paths in the messages.
+
+This covers receipt formatting only. No live capture, installed changes or full regression.

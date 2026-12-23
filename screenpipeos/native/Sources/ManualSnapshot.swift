@@ -38,6 +38,7 @@ enum ManualSnapshot {
     struct Moment {
         fileprivate let command: Command
         fileprivate let focus: Focus?
+        fileprivate var order: [Target] = []
         fileprivate var generations: [Target: UUID] = [:]
         fileprivate(set) var selected: [Target] = []
         fileprivate(set) var skipped: [Target: Reason] = [:]
@@ -94,6 +95,7 @@ enum ManualSnapshot {
             case .display(let value), .window(_, let value): id = value
             }
             guard id != 0, seen.insert(id).inserted else { return .failure(.ambiguousTarget) }
+            moment.order.append(candidate.target)
             switch candidate.eligibility {
             case .success:
                 guard let generation = candidate.generation else { return .failure(.changedIdentity) }
@@ -302,6 +304,7 @@ extension ManualSnapshot {
     }
 
     struct Receipt {
+        fileprivate let order: [Target]
         let retries: OCRRetries
         var pendingOCR: [OCRJob] { retries.pending }
         let group: UUID
@@ -351,7 +354,57 @@ extension ManualSnapshot.Attempt {
         // Submit work only after writes finish. Queue refusal must not erase a save.
         let pending = saved.map { ManualSnapshot.OCRJob(group: group, target: $0) }
             .filter { !enqueueOCR($0) }
-        return ManualSnapshot.Receipt(retries: .init(pending), group: group, command: final.command, saved: saved,
+        return ManualSnapshot.Receipt(order: final.order, retries: .init(pending), group: group, command: final.command, saved: saved,
                                       failed: failed, skipped: skipped)
+    }
+}
+
+extension ManualSnapshot.Reason {
+    var explanation: String {
+        switch self {
+        case .cancelled: return "Snapshot cancelled"
+        case .expiredAttempt: return "Snapshot request expired"
+        case .incompleteInventory: return "Could not verify the latest screen layout"
+        case .changedIdentity: return "Could not confirm the same target"
+        case .denied: return "Capture permission missing"
+        case .paused: return "Capture paused"
+        case .outsideSchedule: return "Outside scheduled hours"
+        case .setupRequired: return "Enable one-time snapshots first"
+        case .retryFocus: return "Focus changed or was unclear. Try again."
+        case .ambiguousTarget: return "Could not identify a unique target"
+        case .excluded: return "Capture rules blocked this target"
+        case .protectedContent: return "Protected content"
+        case .covered: return "Window covered"
+        case .minimized: return "Window minimized"
+        case .otherSpace: return "Window on another desktop"
+        case .outsideScope: return "Outside the selected capture scope"
+        case .mirrored: return "Mirrored display"
+        case .disconnected: return "Target no longer available"
+        }
+    }
+}
+
+extension ManualSnapshot.Receipt {
+    // Ordinals follow the original request, including successful writes. Never
+    // interpolate app names, window titles, process IDs or storage paths.
+    var issues: [String] {
+        order.enumerated().compactMap { offset, target in
+            let label: String
+            switch target {
+            case .display: label = "Display \(offset + 1)"
+            case .window: label = "Window \(offset + 1)"
+            }
+            if let reason = skipped[target] {
+                return "\(label) · Skipped · \(reason.explanation)"
+            }
+            guard let failure = failed[target] else { return nil }
+            let message: String
+            switch failure {
+            case .unavailable: message = "Storage unavailable"
+            case .insufficientSpace: message = "Insufficient storage space"
+            case .writeFailed: message = "Could not write the image"
+            }
+            return "\(label) · Save failed · \(message)"
+        }
     }
 }

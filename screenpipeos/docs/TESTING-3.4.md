@@ -445,3 +445,9 @@ The full app build, rendered panel and integrated engine baseline remain unverif
 The comparison step now borrows the current image for histogram and SSIM calculations. This removes one temporary pixel copy on the non-hash comparison path while preserving the previous-frame history. All 13 standalone comparison tests passed with cached dependencies, including subtle changes, ultrawide frames, hash behavior and reset.
 
 The integrated workspace engine built offline with one job and passed the recording hold test. This verifies compilation of the process footprint and frame accounting changes. Process memory savings, browse-only baseline, native bundle and live acceptance remain unverified.
+
+### Disposable engine footprint baseline
+
+Two runs of verify-browse-memory.py used separate empty stores and confirmed disabled screen and audio sources. The engine measured 26.8 MiB in one run and 26.6 MiB in the other. Within each run the starting, final and lifetime peak readings matched to one decimal after 20 empty history searches. Both processes exited cleanly.
+
+This short baseline excludes the native UI, populated history, recording, transcription and OCR. It cannot establish long-term stability, capture memory cost or savings from avoiding frame copies.

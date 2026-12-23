@@ -48,13 +48,29 @@ import Foundation
         var held = Set<S.Shortcut>()
         var registrations = 0
         var blockedKey: S.Shortcut?
+        var duringChange: () -> Void = {}
         let registry = S.ShortcutRegistry { key in
+            duringChange()
             if key == blockedKey { throw S.ControlError.reserved }
             precondition(held.insert(key).inserted)
             registrations += 1
-            return { precondition(held.remove(key) != nil) }
+            return {
+                duringChange()
+                precondition(held.remove(key) != nil)
+            }
+        }
+        duringChange = { [weak registry] in
+            guard let registry else { fatalError("Missing registry") }
+            precondition(registry.press(firstKey, repeating: false) == nil)
+            do {
+                try registry.apply(S.Controls())
+                fatalError("Nested registration accepted")
+            } catch is S.ShortcutRegistry.RegistryError {
+            } catch { fatalError("Unexpected registration error") }
         }
         try registry.apply(savedControls)
+        precondition(registry.press(firstKey, repeating: true) == nil)
+        let prior = registry.press(firstKey, repeating: false)!
         let replacementKey = try S.Shortcut("p", [.control, .option])
         var candidate = savedControls
         try candidate.assign(replacementKey, to: .allScreens)
@@ -64,16 +80,32 @@ import Foundation
         do { try registry.apply(candidate); fatalError("Failed registration committed") }
         catch S.ControlError.reserved {}
         precondition(registry.controls == savedControls && held == Set(savedControls.shortcuts.values))
-        precondition(registry.command(for: firstKey) == .allScreens && registry.command(for: replacementKey) == nil)
+        precondition(registry.consume(registry.press(firstKey, repeating: false)!) == .allScreens && registry.press(replacementKey, repeating: false) == nil)
+        precondition(registry.consume(prior) == nil)
+        let beforeSwap = registry.press(firstKey, repeating: false)!
         var swapped = savedControls
         try swapped.assign(nil, to: .allScreens)
         try swapped.assign(firstKey, to: .activeApp)
         try swapped.assign(secondKey, to: .allScreens)
         let previousRegistrations = registrations
         try registry.apply(swapped)
-        precondition(registry.command(for: firstKey) == .activeApp && registrations == previousRegistrations)
+        precondition(registry.consume(registry.press(firstKey, repeating: false)!) == .activeApp && registrations == previousRegistrations)
+        precondition(registry.consume(beforeSwap) == nil)
+        let valid = registry.press(firstKey, repeating: false)!
+        precondition(registry.consume(valid) == .activeApp)
+        precondition(registry.consume(valid) == nil)
         try registry.apply(S.Controls())
-        precondition(held.isEmpty && registry.command(for: firstKey) == nil)
+        precondition(held.isEmpty && registry.press(firstKey, repeating: false) == nil)
+        try registry.apply(savedControls)
+        let delayedPress = registry.press(firstKey, repeating: false)!
+        try registry.close()
+        try registry.close()
+        precondition(registry.consume(delayedPress) == nil && held.isEmpty)
+        do {
+            try registry.apply(savedControls)
+            fatalError("Closed registry revived")
+        } catch S.ShortcutRegistry.RegistryError.closed {}
+        print("PASS shortcut dispatch rejects repeats, replay, stale presses, reentry and teardown events")
         print("PASS simulated shortcut rollback, binding swap and release")
         let focus = S.Focus(owner: 7, window: 20)
         let normal = S.Policy(permitted: true, paused: false, scheduled: true, recording: true, oneShotEnabled: false)

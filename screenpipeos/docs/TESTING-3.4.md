@@ -469,3 +469,9 @@ No shortcuts were registered, settings written to the installed app or capture c
 Two isolated runs each completed 20 empty searches and 20 populated searches covering 1,000 distinct synthetic text records across three display labels. Engine process peaks were 27.0 and 26.8 MiB. Both engines exited cleanly with capture disabled. These short runs do not measure a media library, live recording or OCR.
 
 Twelve standalone Swift fixture groups passed, including failed registration rollback, routing after swapping keys and release on clearing controls. No global keys were registered.
+
+### Shortcut dispatch and teardown · offline fixtures
+
+Thirteen standalone Swift fixture groups passed. A simulated shortcut press resolves once and expires across reconfiguration, including failed registration. Tests covered key repeat, replay, swaps, nested updates during registration and release, repeated close, and delayed delivery after teardown.
+
+No global shortcuts were registered or capture commands activated. Focus metadata integration and live acceptance remain pending.

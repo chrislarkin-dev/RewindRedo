@@ -101,17 +101,53 @@ extension ManualSnapshot {
         private var releases: [Shortcut: Release] = [:]
         private(set) var controls = Controls()
         private var updating = false
-        enum RegistryError: Error { case busy }
+        private var closed = false
+        private var generation = UUID()
+        enum RegistryError: Error { case busy, closed }
+
+        // Resolve a physical press before queuing it. A delayed event must
+        // never take on a different capture scope after reassignment.
+        @MainActor final class Press {
+            fileprivate let generation: UUID
+            fileprivate var command: Command?
+            fileprivate init(_ generation: UUID, _ command: Command) {
+                self.generation = generation
+                self.command = command
+            }
+        }
+
+        func press(_ key: Shortcut, repeating: Bool) -> Press? {
+            guard !repeating, let command = command(for: key) else { return nil }
+            return Press(generation, command)
+        }
+
+        func consume(_ press: Press) -> Command? {
+            guard !updating, !closed, press.generation == generation else { return nil }
+            defer { press.command = nil }
+            return press.command
+        }
+
+        func close() throws {
+            guard !closed else { return }
+            guard !updating else { throw RegistryError.busy }
+            closed = true
+            controls = Controls()
+            let pending = releases
+            releases.removeAll()
+            for release in pending.values { release() }
+        }
 
         init(register: @escaping Register) { self.register = register }
 
-        func command(for key: Shortcut) -> Command? {
-            guard !updating else { return nil }
+        private func command(for key: Shortcut) -> Command? {
+            guard !closed, !updating else { return nil }
             return controls.shortcuts.first { $0.value == key }?.key
         }
 
         func apply(_ next: Controls) throws {
+            guard !closed else { throw RegistryError.closed }
             guard !updating else { throw RegistryError.busy }
+            generation = UUID()
             updating = true
             defer { updating = false }
             var staged: [Shortcut: Release] = [:]

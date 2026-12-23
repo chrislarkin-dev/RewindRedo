@@ -6,11 +6,7 @@ import SwiftUI
 import AppKit
 import AVKit
 
-#if LOCAL_RECORDING
-let appBuildLabel = "v3.4.2 · Build 9BB37778.042"
-#else
-let appBuildLabel = "v3.4.2 · Build 9BB3077B.039"
-#endif
+let appBuildLabel = "v3.4.2 · Build 9BB37974.043"
 
 struct HistoryRecord: Codable, Identifiable, Hashable {
     let id: String

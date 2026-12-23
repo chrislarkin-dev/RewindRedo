@@ -1,6 +1,6 @@
 # Local diagnostics
 
-v3.4.2 · Build 9BB3077B.039
+v3.4.2 · Build 9BB37974.043
 
 **Keep recording off during the freeze investigation.** Training Mode and App + mic are on hold. The cause of the freeze is unknown. Existing rules stay on disk. Starting a session with a held mode fails before opening the audio source. The separate ScreenCaptureKit track option is suspended. A different app or a global audio mix is never substituted for that selection.
 

@@ -6,7 +6,7 @@ OUT="$ROOT/screenpipeos/dist"
 typeset -a recordingFlags
 recordingFlags=()
 if [[ "${REWINDREDO_LOCAL_DEV:-0}" == 1 ]]; then
-    OUT="$OUT/local42"
+    OUT="$OUT/local43"
     recordingFlags=(-D LOCAL_RECORDING)
 fi
 mkdir -p "$OUT"
@@ -22,7 +22,7 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$ROOT/screenpipeos/nat
 swiftc "${recordingFlags[@]}" -parse-as-library -O -target arm64-apple-macosx14.0 -module-cache-path "$ROOT/screenpipeos/native/.build/ModuleCache" "$ROOT/screenpipeos/native/Sources/"*.swift -o "$APP/Contents/MacOS/RewindRedo"
 cat > "$APP/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict>
-<key>CFBundleExecutable</key><string>RewindRedo</string><key>CFBundleIdentifier</key><string>com.13to5.RewindRedo</string><key>CFBundleName</key><string>RewindRedo</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleShortVersionString</key><string>3.4.2</string><key>CFBundleVersion</key><string>39</string>
+<key>CFBundleExecutable</key><string>RewindRedo</string><key>CFBundleIdentifier</key><string>com.13to5.RewindRedo</string><key>CFBundleName</key><string>RewindRedo</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleShortVersionString</key><string>3.4.2</string><key>CFBundleVersion</key><string>43</string>
 <key>CFBundleIconFile</key><string>RewindRedo.icns</string>
 <key>NSMicrophoneUsageDescription</key><string>RewindRedo records audio for local transcripts when you choose Start recording.</string>
 <key>NSAudioCaptureUsageDescription</key><string>Include system audio in your local history while recording.</string>
@@ -44,7 +44,6 @@ cp screenpipeos/scripts/control.mjs "$R/screenpipeos/scripts/"
 cp screenpipeos/web/{engine-control,storage,server,access,watchdog}.mjs "$R/screenpipeos/web/"
 cp screenpipeos/web/dist/{style.css,index.html,app.js,features.js} "$R/screenpipeos/web/dist/"
 if [[ "${REWINDREDO_LOCAL_DEV:-0}" == 1 ]]; then
-    plutil -replace CFBundleVersion -string 42 "$APP/Contents/Info.plist"
     controller="$R/screenpipeos/web/engine-control.mjs"
     grep -qx 'const recordingHold=true;' "$controller"
     sed -i '' 's/^const recordingHold=true;$/const recordingHold=false;/' "$controller"

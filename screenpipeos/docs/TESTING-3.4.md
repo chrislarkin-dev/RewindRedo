@@ -343,3 +343,9 @@ Run `node screenpipeos/web/tests/audio-loop.mjs --check-warning` with the held w
 The Health view now groups a warning symbol, heading and guidance in one accessibility element. The wording explains why audio may remain after expiry or deletion. The symbol is decorative and the warning does not rely on color alone.
 
 Swift verification decoded synthetic engine responses and rendered the production warning component offscreen at 320 and 620 points in light and dark modes. The narrower layout expanded vertically. Cleared, legacy and offline states left no warning space. The offline rules and privacy checks passed. This checks component layout and visibility, not actual VoiceOver output or full-window interaction. No installed changes.
+
+### Held workspace regression · v3.4.2 · Build 9BB37974.043
+
+Rebuilt the standard engine offline and verified refusal before capture worker startup. Built the workspace Mac bundle and ran verify-beta.sh successfully with 58 PASS lines. Added checks for the bundle version, bundled guide and web footer alongside engine status and event format checks. Disposable fixtures covered OCR, searchable media recovery, search highlights, playback, restore, overload and controller recovery.
+
+No installed software changed. Offline results do not establish live multi-display continuity, physical sleep recovery or independent Mac acceptance. General distribution remains on hold.

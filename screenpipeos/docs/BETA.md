@@ -2,7 +2,7 @@
 
 **v3.4.2 safety candidate.** Browse only. The managed build blocks live recording. Capture instructions below describe prior behavior or future acceptance work. Review the [staged recovery plan](ROADMAP.md) before any future hardware testing.
 
-v3.4.2 · Build 9BB3077B.039
+v3.4.2 · Build 9BB37974.043
 
 This source edition is for people building from source on Apple Silicon running macOS 14 or later. We publish source only. Keep compiled builds local. Personal use is intended to stay free. [MIT](../../LICENSE.md) permits commercial use of the covered code. Future paid business tools and support are separate plans.
 

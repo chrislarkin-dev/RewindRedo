@@ -451,3 +451,9 @@ The integrated workspace engine built offline with one job and passed the record
 Two runs of verify-browse-memory.py used separate empty stores and confirmed disabled screen and audio sources. The engine measured 26.8 MiB in one run and 26.6 MiB in the other. Within each run the starting, final and lifetime peak readings matched to one decimal after 20 empty history searches. Both processes exited cleanly.
 
 This short baseline excludes the native UI, populated history, recording, transcription and OCR. It cannot establish long-term stability, capture memory cost or savings from avoiding frame copies.
+
+### Changed-frame allocation regression
+
+Compared the same synthetic 1920 × 1080 RGBA change with d700e64c9 and the optimized implementation. On the comparison thread, allocations matching the reduced image size of 518,400 bytes fell from two to one. With downscaling disabled, allocations matching 8,294,400 bytes also fell from two to one. All 14 current tests passed using cached dependencies.
+
+The test allocator is isolated to the frame_allocations test binary. It measures allocation requests of a specific size on the calling thread, not total memory, resident savings or live capture performance.

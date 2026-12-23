@@ -331,3 +331,9 @@ The proxy fixture had expected a general retention endpoint that the local editi
 The history status response now exposes a boolean for blocked audio cleanup or recovery. Native Health and web history show a fixed warning that files can remain on disk after deletion or expiry. The new field carries no stored diagnostic text or paths.
 
 All 18 offline audio ring tests passed. A synthetic legacy row without file identity retained its media across expiry, merge, retry delay and explicit record deletion. The headless web workflow verified the notice. Native sources compiled and the Swift rules and privacy checks passed. Native visual acceptance and the installed app remain separate.
+
+### Cleanup warning through the held engine and web UI
+
+Built the held engine and confirmed recording refusal. The disposable browse-only test at 390 px used the real local proxy and normal status polling. A missing synthetic audio file produced one blocked journal and a visible warning. Restoring the fixture cleared both without reloading or enabling the audio buffer. The status response and warning omitted the fixture filename. The web status region now avoids rewriting unchanged text on each poll.
+
+Run `node screenpipeos/web/tests/audio-loop.mjs --check-warning` with the held workspace engine and standalone headless shell. The policy restart checks, synthetic replay workflow and web security tests also passed. Native visual and assistive technology verification remain open. No installed changes.

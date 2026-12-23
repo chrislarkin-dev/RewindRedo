@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createEngineControl} from '../engine-control.mjs';
 import {fileURLToPath} from 'node:url';
 import {execFileSync,spawn} from 'node:child_process';
-import {mkdtemp,mkdir,access,writeFile} from 'node:fs/promises';
+import {mkdtemp,mkdir,access,writeFile,copyFile,rename} from 'node:fs/promises';
 const repo=fileURLToPath(new URL('../../../',import.meta.url));
 await mkdir(repo+'.screenpipeos-test',{recursive:true});
 const dataDir=await mkdtemp(repo+'.screenpipeos-test/audio-loop-');
@@ -42,6 +42,46 @@ c.commit();print(json.dumps(ids))`,dataDir],{encoding:'utf8'}));
  const all=await (await fetch(base+'/api/history?limit=100')).json();assert.equal(all.items.length,43);
  await control.action('stop');await control.action('start');await ready('http://127.0.0.1:3047/health');assert.equal((await get()).enabled,true);
  assert.equal((await change({enabled:false})).status,200);
+ if(process.argv.includes('--check-warning')){
+  // Use the real browse-only engine, proxy and unmodified status polling.
+  const {chromium}=await import('playwright');
+  const executablePath=execFileSync('chrome-headless',['--path'],{encoding:'utf8'}).trim();
+  const browser=await chromium.launch({headless:true,executablePath});
+  try{
+   const page=await browser.newPage({viewport:{width:390,height:844}});
+   await page.route('**/*',route=>new URL(route.request().url()).origin===base?route.continue():route.abort());
+   const blocked=async()=>{
+    const response=await fetch(base+'/api/history/status');
+    assert.equal(response.status,200);
+    const state=await response.json();
+    assert.equal(typeof state.audio_cleanup_blocked,'boolean');
+    assert(!JSON.stringify(state).includes('private-fixture-name'));
+    return state.audio_cleanup_blocked;
+   };
+   assert.equal(await blocked(),false);
+   await page.goto(base+'/');
+   const warning=page.locator('#permissions').filter({hasText:'Some files may remain on disk'});
+   const directory=dataDir+'/data/audio-write-intents';
+   const file=dataDir+'/data/private-fixture-name.wav';
+   await mkdir(directory,{recursive:true,mode:0o700});
+   const journal=directory+'/91-1.json';
+   await writeFile(journal+'.tmp',JSON.stringify({id:'91-1',instance:'fixture',file_path:file,
+    timestamp:new Date().toISOString(),duration_secs:2,ready:true}),{flag:'wx',mode:0o600});
+   await rename(journal+'.tmp',journal);
+   await until(blocked);
+   await warning.waitFor({state:'visible',timeout:18000});
+   assert.equal((await get()).blocked_journals,1);
+   assert(!(await page.locator('#permissions').innerText()).includes('private-fixture-name'));
+   await copyFile(dataDir+'/data/fixtures/tone.wav',file+'.tmp');
+   await rename(file+'.tmp',file);
+   await until(async()=>!(await blocked()));
+   await warning.waitFor({state:'detached',timeout:18000});
+   assert.equal((await get()).blocked_journals,0);
+   await assert.rejects(access(journal),{code:'ENOENT'});
+   assert.equal((await get()).enabled,false);
+   console.log('PASS browse-only warning appeared and cleared after synthetic media recovery');
+  }finally{await browser.close();}
+ }
  // The local edition deliberately excludes /retention/configure. Seed
  // the disposable store while stopped to exercise the reverse conflict.
  await control.action('stop');

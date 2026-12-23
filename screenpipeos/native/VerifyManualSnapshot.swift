@@ -135,6 +135,41 @@ import Foundation
         check(0, .excluded, nil)
         rules.displays = ["B"]
         check(3, .outsideScope)
+        func scan(_ sequence: UInt64, _ policy: S.Policy, _ observations: [S.Inventory.Observation]?,
+                  _ plan: CapturePlan = CapturePlan(), omitScreen: Bool = false) -> S.Scan {
+            let screen = S.ScreenInventory(id: 20, key: "A", bounds: frame, windows: [sample, other])
+            return S.Scan(sequence: sequence, time: Date(timeIntervalSince1970: 0), focus: focus,
+                policy: policy, rules: plan, observations: observations,
+                screens: omitScreen ? [:] : [display.target: screen, row.target: screen])
+        }
+        let start = scan(10, normal, [row, display])
+        let end = scan(11, normal, [display, row])
+        for command: S.Command in [.focusedWindow, .activeApp, .allScreens] {
+            let attempt = try S.Attempt(command, beforeClick: focus, first: start)
+            let saved = try attempt.finish(end)
+            precondition(saved.selected == [command == .allScreens ? display.target : row.target])
+            do { _ = try attempt.finish(end); fatalError("Repeated finish accepted") }
+            catch S.Reason.expiredAttempt {}
+        }
+        func reject(_ latest: S.Scan, _ reason: S.Reason) throws {
+            let attempt = try S.Attempt(.focusedWindow, beforeClick: focus, first: start)
+            do { _ = try attempt.finish(latest); fatalError("Invalid scan accepted") }
+            catch let error as S.Reason { precondition(error == reason) }
+            do { _ = try attempt.finish(end); fatalError("Failed attempt revived") }
+            catch S.Reason.expiredAttempt {}
+        }
+        try reject(start, .incompleteInventory)
+        try reject(scan(12, normal, [row]), .incompleteInventory)
+        try reject(scan(11, normal, nil), .incompleteInventory)
+        try reject(scan(11, normal, [row], omitScreen: true), .incompleteInventory)
+        try reject(scan(11, paused, [row]), .paused)
+        let scoped = try S.Attempt(.focusedWindow, beforeClick: focus, first: start)
+        let restricted = try scoped.finish(scan(11, normal, [row], rules))
+        precondition(restricted.selected.isEmpty && restricted.skipped[row.target] == .outsideScope)
+        let swap = try S.Attempt(.focusedWindow, beforeClick: focus, first: start)
+        let replacement = try swap.finish(scan(11, normal, [changedRow]))
+        precondition(replacement.selected.isEmpty && replacement.skipped[row.target] == .changedIdentity)
+        print("PASS single-use snapshot attempts enforce ordered scans, scope, identity and pause")
         print("PASS saved display, app, audio-only and block rules narrow snapshot eligibility")
         print("PASS snapshot revalidation rejects reused IDs, new targets, lost focus and revoked eligibility")
         print("PASS manual snapshot metadata routing, skip reasons, focus and policy gates")

@@ -373,3 +373,9 @@ This adapter accepts synthetic metadata. It does not establish live inventory co
 Four Swift fixture groups passed and the native probe passed type checking. Reordering retained target continuity. Disappearance, conflicting window owners, replacement under a reused ID and incomplete scans invalidated prior selections. Missing lifetime evidence prevented selection.
 
 The fixtures supply independent lifetime evidence. Live identity detection remains unverified. No installed app changes, hardware tests or full suite rerun.
+
+### Single-use snapshot commands · offline fixtures
+
+Five Swift fixture groups and native probe type checking passed. Each command now checks two consecutive synthetic inventories against current policy and saved scope. Tests rejected replay, skipped scans, missing display metadata, pause, replacement identities and attempts to reuse a failed command.
+
+Only metadata decisions were tested. No pixels were saved, no hardware was accessed and the full beta suite was not repeated.

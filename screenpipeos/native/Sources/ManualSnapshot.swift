@@ -8,7 +8,7 @@ import Foundation
 enum ManualSnapshot {
     enum Command { case allScreens, activeApp, focusedWindow }
     enum Reason: Equatable {
-        case incompleteInventory, changedIdentity, denied, paused, outsideSchedule, setupRequired, retryFocus, ambiguousTarget
+        case expiredAttempt, incompleteInventory, changedIdentity, denied, paused, outsideSchedule, setupRequired, retryFocus, ambiguousTarget
         case excluded, protectedContent, covered, minimized, otherSpace, outsideScope, mirrored, disconnected
     }
     enum Target: Hashable {
@@ -184,6 +184,57 @@ extension ManualSnapshot {
             }
             previous = next
             return result
+        }
+    }
+}
+
+extension ManualSnapshot {
+    struct Scan {
+        let sequence: UInt64
+        let time: Date
+        let focus: Focus?
+        let policy: Policy
+        let rules: CapturePlan
+        let observations: [Inventory.Observation]?
+        let screens: [Target: ScreenInventory]
+
+        fileprivate func scoped(using inventory: Inventory) throws -> [Candidate] {
+            if let refusal = policy.refusal { throw refusal }
+            return try inventory.refresh(observations).map { candidate in
+                guard let screen = screens[candidate.target] else {
+                    throw Reason.incompleteInventory
+                }
+                return screen.applying(rules, to: candidate, at: time)
+            }
+        }
+    }
+
+    // A command owns its own inventory. Consume the attempt even on failure so
+    // a later retry cannot save using an earlier press or stale focus.
+    final class Attempt {
+        private let inventory = Inventory()
+        private let lock = NSLock()
+        private let sequence: UInt64
+        private var pending: Moment?
+
+        init(_ command: Command, beforeClick: Focus?, first: Scan) throws {
+            sequence = first.sequence
+            let candidates = try first.scoped(using: inventory)
+            pending = try ManualSnapshot.plan(command, policy: first.policy,
+                beforeClick: beforeClick, current: first.focus, candidates: candidates).get()
+        }
+
+        func finish(_ latest: Scan) throws -> Moment {
+            lock.lock()
+            defer { lock.unlock() }
+            guard let initial = pending else { throw Reason.expiredAttempt }
+            pending = nil
+            guard sequence < UInt64.max, latest.sequence == sequence + 1 else {
+                throw Reason.incompleteInventory
+            }
+            let candidates = try latest.scoped(using: inventory)
+            return try ManualSnapshot.revalidate(initial, policy: latest.policy,
+                current: latest.focus, candidates: candidates).get()
         }
     }
 }

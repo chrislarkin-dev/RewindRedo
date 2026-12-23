@@ -149,6 +149,7 @@ async function refreshStatus(){
     if(status.missing_playback>0)messages.push(status.missing_playback+" recent playback clips have no searchable text. Review them in the Mac app under Browse only → Capture settings → Health.");
     if(status.health.verbose_instructions)messages.push(status.health.verbose_instructions);
     if(status.health.ui_recorder?.configured&&!status.health.ui_recorder.running)messages.push('Accessibility capture unavailable. Check System Settings → Privacy & Security → Accessibility, then restart the engine.');
+    if(status.audio_cleanup_blocked===true)messages.push('Audio cleanup or recovery is blocked. Some files may remain on disk after deletion or expiry. Check the history drive and keep the original files intact.');
     if(status.retention?.last_error)messages.push(status.retention.last_error);
     $('permissions').textContent=messages.join(' ');$('permissions').hidden=!messages.length;
   }catch{$('transcription-state').textContent='Transcription unavailable while the engine is offline.';$('status-label').textContent='Engine offline';$('status-dot').classList.remove('good');$('health-message').textContent='Start the engine, check its port, and reconnect the capture drive. Retained history stays on disk.';}

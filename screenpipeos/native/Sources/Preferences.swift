@@ -341,6 +341,9 @@ struct CapturePreferences: View {
             LabeledContent("History drive",value:free)
             if plan.source.appScoped { LabeledContent("Selected audio app",value:plan.audioBundleID ?? "Choose an app") }
             LabeledContent("Screen capture",value:model.status?.health.frame_status ?? "Offline")
+            if model.status?.audio_cleanup_blocked == true {
+                Text("Audio cleanup or recovery is blocked. Some files may remain on disk after deletion or expiry. Check the history drive and keep the original files intact.").foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+            }
             LabeledContent("Audio pipeline",value:model.status?.health.audio_status ?? "Offline")
             if let sources=model.status?.sources {
                 ForEach(["mic","playback"],id:\.self) { key in

@@ -93,6 +93,7 @@ pub async fn status(State(state): State<Arc<AppState>>) -> Json<Value> {
         .ok()
         .map(|v| v.0);
     use screenpipe_audio::core::device::{source_allowed, DeviceType};
+    let audio_cleanup_blocked = crate::audio_ring::cleanup_blocked(&state.db).await;
     let audio_app: Option<&str> = None;
     let active = state.audio_manager.current_devices();
     let mut sources = serde_json::Map::new();
@@ -119,7 +120,7 @@ pub async fn status(State(state): State<Arc<AppState>>) -> Json<Value> {
     let available = crate::storage::validate_capture_directory(&state.screenpipe_dir).is_ok();
     Json(
         json!({"version":"3.4.2", "build":"9BB3077B.039", "data_dir":state.screenpipe_dir,
-        "missing_playback":missing_playback,"audio_app":audio_app,"sources":sources,"storage_available": available, "health": health, "retention":retention}),
+        "audio_cleanup_blocked":audio_cleanup_blocked, "missing_playback":missing_playback,"audio_app":audio_app,"sources":sources,"storage_available": available, "health": health, "retention":retention}),
     )
 }
 

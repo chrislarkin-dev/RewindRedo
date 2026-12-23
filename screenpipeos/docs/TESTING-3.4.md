@@ -325,3 +325,9 @@ The disposable restore suite passed with an identical copy, a same-size content 
 An expiry or merge could use the current file at a reused path to authorize its own removal. Existing files now require the recorded identity to match. All 17 offline audio ring cases passed. Synthetic copies with stale identities survived expiry, merge and explicit deletion cleanup. After a simulated verified identity update, expiry removed the copy and preserved the original and transcript.
 
 The proxy fixture had expected a general retention endpoint that the local edition excludes. The revised check confirms HTTP 404 and exercises conflicting saved settings through a disposable stopped store. The buffer now refuses a conflicting saved policy even when its cleanup task is inactive. No general deletion route was enabled. The held engine build, startup refusal, web access-control suite and disposable engine/proxy checks passed. Installed Dev unchanged.
+
+### Legacy audio cleanup warning
+
+The history status response now exposes a boolean for blocked audio cleanup or recovery. Native Health and web history show a fixed warning that files can remain on disk after deletion or expiry. The new field carries no stored diagnostic text or paths.
+
+All 18 offline audio ring tests passed. A synthetic legacy row without file identity retained its media across expiry, merge, retry delay and explicit record deletion. The headless web workflow verified the notice. Native sources compiled and the Swift rules and privacy checks passed. Native visual acceptance and the installed app remain separate.

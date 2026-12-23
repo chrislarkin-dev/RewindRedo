@@ -89,6 +89,14 @@ pub async fn status(State(state): State<Arc<AppState>>) -> Result<Json<Value>, A
     value["text_retention"] = json!(text);
     Ok(Json(value))
 }
+// Status clients need a warning, never the stored diagnostic string.
+pub(crate) async fn cleanup_blocked(db: &DatabaseManager) -> Option<bool> {
+    sqlx::query_scalar("SELECT last_error IS NOT NULL FROM audio_ring_policy WHERE id=1")
+        .fetch_one(&db.pool)
+        .await
+        .ok()
+}
+
 pub async fn status_for_db(db: &DatabaseManager) -> anyhow::Result<Value> {
     let policy =
         sqlx::query("SELECT enabled,last_run,last_error FROM audio_ring_policy WHERE id=1")
@@ -477,6 +485,31 @@ mod tests {
         assert_eq!(page.items[0].text, "exact retained evidence");
         assert_eq!(run_once(&db, &root, now()).await.unwrap().deleted, 0);
     }
+    #[tokio::test]
+    async fn missing_legacy_identity_blocks_cleanup_across_retry_delay() {
+        let (_temp, root, db) = setup().await;
+        enable(&db).await;
+        assert_eq!(cleanup_blocked(&db).await, Some(false));
+        let (id, intent) = audio(&db, &root, "legacy.wav", 4000, true).await;
+        transcript(&db, id, "legacy fixture").await;
+        let before = texts(&db).await;
+        sqlx::query("UPDATE audio_chunks SET audio_file_fingerprint=NULL WHERE id=?")
+            .bind(id).execute(&db.pool).await.unwrap();
+        let report = run_once(&db, &root, now()).await.unwrap();
+        assert_eq!((report.expired, report.deleted, report.errors), (0, 0, 1));
+        assert!(db.retire_merged_audio(&[id]).await.is_err());
+        run_once(&db, &root, now() + chrono::Duration::seconds(10)).await.unwrap();
+        assert_eq!(cleanup_blocked(&db).await, Some(true));
+        assert_eq!(status_for_db(&db).await.unwrap()["protected_chunks"], 1);
+        assert_eq!(texts(&db).await, before);
+        assert!(Path::new(&intent.file_path).exists());
+        db.delete_audio_chunk(id).await.unwrap();
+        let report = run_once(&db, &root, now()).await.unwrap();
+        assert_eq!((report.deleted, report.errors), (0, 1));
+        assert_eq!(cleanup_blocked(&db).await, Some(true));
+        assert!(Path::new(&intent.file_path).exists());
+    }
+
     #[tokio::test]
     async fn restored_audio_requires_verified_identity_before_expiry_or_merge() {
         let (temp, root, db) = setup().await;

@@ -107,7 +107,7 @@ struct SourceHealth: Decodable {
         return state + " · Last transcript " + date.formatted(date:.abbreviated,time:.shortened)
     }
 }
-struct EngineStatus: Decodable { var audio_app: String? = nil; var missing_playback: Int? = nil; let sources: [String:SourceHealth]?; let data_dir: String; let storage_available: Bool; let health: Health; let retention: Retention? }
+struct EngineStatus: Decodable { var audio_cleanup_blocked: Bool? = nil; var audio_app: String? = nil; var missing_playback: Int? = nil; let sources: [String:SourceHealth]?; let data_dir: String; let storage_available: Bool; let health: Health; let retention: Retention? }
 
 struct ClientError: LocalizedError {
     let message: String

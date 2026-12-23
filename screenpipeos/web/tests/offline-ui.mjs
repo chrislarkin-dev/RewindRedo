@@ -1,7 +1,7 @@
 // UI-only fixtures. These never stand in for a passing shared-engine integration test.
 import { readFile } from 'node:fs/promises';
 import { securityHeaders } from '../access.mjs';
-export async function offlineUI(page) {
+export async function offlineUI(page, {cleanupBlocked=false}={}) {
   const root=new URL('../public/',import.meta.url);
   const image=await readFile(new URL('../../film/native/cover.png',import.meta.url));
   const tone=Buffer.alloc(44+64000);
@@ -23,7 +23,7 @@ export async function offlineUI(page) {
     if(url.pathname==='/control/storage')return route.fulfill({json:{free_bytes:100*1024**3,total_bytes:1000*1024**3,checked_at:new Date().toISOString()}});
     if(url.pathname==='/api/history/bounds')return route.fulfill({json:{earliest:rows[0],latest:rows[rows.length-1]}});
     if(url.pathname==='/control/status')return route.fulfill({json:{running:true,managed:true,enabled:true}});
-    if(url.pathname==='/api/history/status')return route.fulfill({json:{data_dir:'Disposable UI fixture (offline test)',storage_available:true,health:{last_frame_timestamp:'2026-12-02T17:00:00Z',last_audio_timestamp:'2026-12-02T17:00:00Z',status:'healthy',frame_status:'disabled',audio_status:'disabled',message:'Synthetic UI test response.'},retention:{enabled:false}}});
+    if(url.pathname==='/api/history/status')return route.fulfill({json:{audio_cleanup_blocked:cleanupBlocked,data_dir:'Disposable UI fixture (offline test)',storage_available:true,health:{last_frame_timestamp:'2026-12-02T17:00:00Z',last_audio_timestamp:'2026-12-02T17:00:00Z',status:'healthy',frame_status:'disabled',audio_status:'disabled',message:'Synthetic UI test response.'},retention:{enabled:false}}});
     if(/^\/api\/history\/speakers\/\d+\/label$/.test(url.pathname)&&route.request().method()==='POST'){
       const id=Number(url.pathname.split('/')[4]);const body=route.request().postDataJSON();for(const row of rows)if(row.speaker_id===id)row.speaker_name=body.name;
       return route.fulfill({json:{speaker_id:id,name:body.name}});

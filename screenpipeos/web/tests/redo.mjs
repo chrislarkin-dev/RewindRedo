@@ -10,9 +10,10 @@ try {
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   await page.addInitScript(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.copied=text;}}}));
-  const {rows}=await offlineUI(page);
+  const {rows}=await offlineUI(page,{cleanupBlocked:true});
   const button=name=>page.getByRole('button',{name,exact:true});
   await page.goto('http://127.0.0.1:3035/');
+  await page.locator('#permissions').filter({hasText:'Some files may remain on disk'}).waitFor({state:'visible',timeout:5000});
   for(const [key,count] of [['mic',11],['playback',10]]){
     await page.locator('#media-type').selectOption(key);
     await page.waitForFunction(n=>document.querySelectorAll('.record').length===n,count);

@@ -110,6 +110,13 @@ enum ManualSnapshot {
 extension ManualSnapshot.Reason: Error {}
 
 extension ManualSnapshot {
+    struct FilterEvidence {
+        let sequence: UInt64
+        let display: UInt32
+        let revision: UUID
+        let excluded: Set<UInt32>
+    }
+
     struct ScreenInventory {
         let id: UInt32
         let key: String
@@ -117,7 +124,9 @@ extension ManualSnapshot {
         let windows: [WindowSample]?
         // nil means the inventory provider could not verify control visibility.
         let controlWindowIDs: Set<UInt32>?
-        let excludedByFilter: Set<UInt32>
+        let sequence: UInt64
+        let filterRevision: UUID
+        let evidence: FilterEvidence?
 
         // Intersect existing eligibility with the saved plan. Never promote a skip.
         func applying(_ plan: CapturePlan, to candidate: Candidate, at now: Date) -> Candidate {
@@ -136,7 +145,9 @@ extension ManualSnapshot {
             }
             switch candidate.target {
             case .display(let display):
-                guard controls.isSubset(of: excludedByFilter) else { return skip(.controlsVisible) }
+                guard let evidence, evidence.sequence == sequence,
+                      evidence.display == id, evidence.revision == filterRevision,
+                      controls.isSubset(of: evidence.excluded) else { return skip(.controlsVisible) }
                 // An allowed window never authorizes its surrounding desktop.
                 guard display == id, !plan.isolated else { return skip(.outsideScope) }
             case .window(let owner, let windowID):
@@ -211,7 +222,7 @@ extension ManualSnapshot {
         fileprivate func scoped(using inventory: Inventory) throws -> [Candidate] {
             if let refusal = policy.refusal { throw refusal }
             return try inventory.refresh(observations).map { candidate in
-                guard let screen = screens[candidate.target] else {
+                guard let screen = screens[candidate.target], screen.sequence == sequence else {
                     throw Reason.incompleteInventory
                 }
                 return screen.applying(rules, to: candidate, at: time)

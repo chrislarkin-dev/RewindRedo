@@ -501,3 +501,9 @@ Fifteen Swift fixture groups passed. Button dispatch used pre-click inventory, r
 All 16 standalone snapshot fixture groups passed. Synthetic inventory checks refused unknown control visibility, invalid IDs, incomplete display exclusions and direct control-window selection. An explicitly verified complete filter allowed the display.
 
 The recording-disabled workspace Mac bundle rebuilt successfully. The full offline beta suite exited successfully with 75 PASS lines, including the native memory health and snapshot fixtures. The tests do not prove actual OS-level pixel exclusion. Live capture, physical recovery, independent Mac acceptance and general distribution remain separate. No installed app changed.
+
+### Filter evidence freshness · offline snapshot checks
+
+Seventeen standalone Swift fixture groups and native probe type checking passed. Missing evidence, a different display, a previous scan and a changed filter revision all prevented the synthetic writer and OCR callback from running. The focused window path also refused stale inventory.
+
+The filter evidence is synthetic. Hardware exclusion behavior and changes between individual writes still require verification. No installed changes.

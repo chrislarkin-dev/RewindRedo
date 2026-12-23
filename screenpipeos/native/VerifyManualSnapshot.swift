@@ -141,9 +141,14 @@ import Foundation
         let frame = CGRect(x: 0, y: 0, width: 800, height: 600)
         let sample = WindowSample(owner: "Editor", bounds: frame, top: true, id: 20, pid: 7, bundle: "test.editor")
         let other = WindowSample(owner: "Other", bounds: frame, top: false, id: 23, pid: 7, bundle: "test.other")
+        let revision = UUID()
+        func proof(_ sequence: UInt64, _ displayID: UInt32, _ excluded: Set<UInt32> = []) -> S.FilterEvidence {
+            .init(sequence: sequence, display: displayID, revision: revision, excluded: excluded)
+        }
         var rules = CapturePlan()
         func check(_ index: Int, _ expected: S.Reason?, _ rows: [WindowSample]? = [sample, other]) {
-            let screen = S.ScreenInventory(id: 1, key: "A", bounds: frame, windows: rows, controlWindowIDs: [], excludedByFilter: [])
+            let screen = S.ScreenInventory(id: 1, key: "A", bounds: frame, windows: rows, controlWindowIDs: [],
+                                           sequence: 1, filterRevision: revision, evidence: proof(1, 1))
             let value = screen.applying(rules, to: fixtures[index], at: Date(timeIntervalSince1970: 0))
             precondition(value.generation == fixtures[index].generation && value.target == fixtures[index].target)
             switch value.eligibility {
@@ -175,9 +180,11 @@ import Foundation
         check(3, .outsideScope)
         func scan(_ sequence: UInt64, _ policy: S.Policy, _ observations: [S.Inventory.Observation]?,
                   _ plan: CapturePlan = CapturePlan(), omitScreen: Bool = false,
-                  controls: Set<UInt32>? = [], excluded: Set<UInt32> = []) -> S.Scan {
+                  controls: Set<UInt32>? = [], excluded: Set<UInt32> = [],
+                  evidenceOverride: S.FilterEvidence? = nil, missingEvidence: Bool = false) -> S.Scan {
             let screen = S.ScreenInventory(id: 20, key: "A", bounds: frame, windows: [sample, other],
-                                           controlWindowIDs: controls, excludedByFilter: excluded)
+                                           controlWindowIDs: controls, sequence: sequence, filterRevision: revision,
+                                           evidence: missingEvidence ? nil : evidenceOverride ?? proof(sequence, 20, excluded))
             return S.Scan(sequence: sequence, time: Date(timeIntervalSince1970: 0), focus: focus,
                 policy: policy, rules: plan, observations: observations,
                 screens: omitScreen ? [:] : [display.target: screen, row.target: screen])
@@ -195,6 +202,23 @@ import Foundation
         try checkControls([0], [0], allowed: false)
         try checkControls([91, 92], [91], allowed: false)
         try checkControls([91, 92], [91, 92], allowed: true)
+        for evidence in [nil, proof(10, 20, [91]), proof(11, 21, [91]),
+                         S.FilterEvidence(sequence: 11, display: 20, revision: UUID(), excluded: [91])] {
+            let attempt = try S.Attempt(.allScreens, beforeClick: nil, first: start)
+            let latest = scan(11, normal, [display], controls: [91],
+                              evidenceOverride: evidence, missingEvidence: evidence == nil)
+            let receipt = try attempt.complete(latest, isCancelled: { false },
+                                               enqueueOCR: { _ in fatalError("Stale OCR") }) { _, _ in
+                fatalError("Stale exclusion evidence reached writer")
+            }
+            precondition(receipt.skipped[display.target] == .controlsVisible)
+        }
+        let stale = S.Scan(sequence: 11, time: end.time, focus: focus, policy: normal,
+                           rules: end.rules, observations: end.observations, screens: start.screens)
+        let staleAttempt = try S.Attempt(.focusedWindow, beforeClick: focus, first: start)
+        do { _ = try staleAttempt.finish(stale); fatalError("Old inventory reused") }
+        catch S.Reason.incompleteInventory {}
+        print("PASS control exclusions require current scan, display and filter revision")
         let controlTarget = try S.Attempt(.focusedWindow, beforeClick: focus, first: start)
         let blockedControl = try controlTarget.finish(scan(11, normal, [row], controls: [20], excluded: [20]))
         precondition(blockedControl.selected.isEmpty && blockedControl.skipped[row.target] == .controlsVisible)
@@ -335,9 +359,12 @@ import Foundation
         func multi(_ sequence: UInt64) -> S.Scan {
             S.Scan(sequence: sequence, time: start.time, focus: nil, policy: normal, rules: CapturePlan(),
                    observations: [display, mirror, second], screens: [
-                    display.target: .init(id: 20, key: "A", bounds: frame, windows: [], controlWindowIDs: [], excludedByFilter: []),
-                    second.target: .init(id: 21, key: "B", bounds: frame, windows: [], controlWindowIDs: [], excludedByFilter: []),
-                    mirror.target: .init(id: 22, key: "C", bounds: frame, windows: [], controlWindowIDs: [], excludedByFilter: [])])
+                    display.target: .init(id: 20, key: "A", bounds: frame, windows: [], controlWindowIDs: [],
+                                         sequence: sequence, filterRevision: revision, evidence: proof(sequence, 20)),
+                    second.target: .init(id: 21, key: "B", bounds: frame, windows: [], controlWindowIDs: [],
+                                         sequence: sequence, filterRevision: revision, evidence: proof(sequence, 21)),
+                    mirror.target: .init(id: 22, key: "C", bounds: frame, windows: [], controlWindowIDs: [],
+                                         sequence: sequence, filterRevision: revision, evidence: proof(sequence, 22))])
         }
         let groupAttempt = try S.Attempt(.allScreens, beforeClick: nil, first: multi(1))
         var writes: [UUID] = []

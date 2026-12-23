@@ -6,7 +6,8 @@ import {execFileSync,spawn} from 'node:child_process';
 import {setTimeout as wait} from 'node:timers/promises';
 import assert from 'node:assert/strict';
 
-export async function prepare(root){
+export async function prepare(root,source='mic'){
+  if(!['mic','screen','playback'].includes(source))throw Error('Invalid source');
   const info=await lstat(root);
   assert(/^\/private\/tmp\/rr-live-[a-zA-Z0-9]{6}$/.test(root)&&info.isDirectory()&&
     info.uid===process.getuid()&&(info.mode&0o077)===0);
@@ -24,7 +25,7 @@ export async function prepare(root){
   // Bind the disposable controller to this single private test root.
   await writeFile(controller,src.replace(hold,
     'const recordingHold=process.env.HOME!=='+JSON.stringify(root)+
-    '||process.env.REWIND_INTEGRATED_WAKE!=="1"||process.env.REWIND_LAB_SOURCE!=="mic";'));
+    '||process.env.REWIND_INTEGRATED_WAKE!=="1"||process.env.REWIND_LAB_SOURCE!=='+JSON.stringify(source)+';'));
   run('/usr/bin/plutil',['-replace','CFBundleIdentifier','-string','local.RewindRedo.WakeTrial',contents+'/Info.plist']);
   for(const target of [binary,app])run('/usr/bin/codesign',['--force','--sign','-',target]);
   run('/usr/bin/codesign',['--verify','--deep','--strict',app]);

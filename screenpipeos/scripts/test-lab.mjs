@@ -12,6 +12,7 @@ const mode=process.argv[2]??'reject';
 assert(['hold','reject','screen','mic','playback'].includes(mode));
 const offline=['reject','hold'].includes(mode);
 if(!offline)assert.equal(process.argv[3],'--live','Live capture requires --live');
+const awakeTrial=!offline&&process.argv[4]==='--awake';
 const quarter=!offline&&process.argv[4]==='--quarter';
 const extended=quarter||(!offline&&process.argv[4]==='--extended');
 const wake=quarter&&mode==='mic'&&process.argv[5]==='--simulate-wake';
@@ -19,7 +20,7 @@ const route=quarter&&mode==='playback'&&process.argv[5]==='--route-tone';
 const integrated=extended&&!quarter&&mode==='mic'&&process.argv[5]==='--integrated-wake';
 const physical=integrated||(extended&&!quarter&&mode==='mic'&&process.argv[5]==='--manual-wake');
 const systemOutput=extended&&!quarter&&mode==='playback'&&process.argv[5]==='--system-output';
-const expected=offline?(process.argv[2]?3:2):(wake||route||physical||systemOutput)?6:extended?5:4;
+const expected=offline?(process.argv[2]?3:2):(wake||route||physical||systemOutput)?6:(extended||awakeTrial)?5:4;
 assert.equal(process.argv.length,expected,'Unexpected test arguments');
 process.umask(0o077);
 const root=await mkdtemp('/private/tmp/rr-live-');
@@ -77,7 +78,7 @@ try{
   if(extended)env.REWIND_LAB_DURATION=quarter?'quarter':'extended';
   const log=root+'/Library/Application Support/RewindRedo/Safety/'+port+'.log';
   const events=async file=>(await readFile(file,'utf8').catch(()=>'' )).trim().split('\n').map(l=>l.split(' ').at(-1)).filter(s=>/^[A-Za-z]+$/.test(s));
-  const launch=integrated?await (await import('./integrated-lab.mjs')).prepare(root):null;
+  const launch=(integrated||awakeTrial)?await (await import('./integrated-lab.mjs')).prepare(root,mode):null;
   if(!offline)assert.equal(pressure(),'1','Memory pressure changed during setup');
   safe=false;
   const native=launch?await launch(env,port):null;
@@ -180,6 +181,7 @@ try{
     console.log({stopToExitMs:exitAt-sentAt,afterStoppedMs:stoppedAt===null?null:exitAt-stoppedAt});
   }
   if(native){
+    if(awakeTrial)assert(!journal.some(e=>['MacSleep','MacWake'].includes(e)));
     assert(!awake.stale,'Native uptime stopped advancing');
     assert.equal(await Promise.race([native.exited,wait(3000).then(()=>-1)]),0);
     assert(journal.includes('ObserverReady')&&!journal.includes('ObserverExited'));

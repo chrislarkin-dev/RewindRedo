@@ -429,7 +429,7 @@ pub fn start_sleep_monitor() {
     #[cfg(feature = "rewind-lab")]
     let observed = std::env::var("REWIND_LAB_SOURCE").as_deref() == Ok("monitor")
         || (std::env::var("REWIND_INTEGRATED_WAKE").as_deref() == Ok("1")
-            && std::env::var("REWIND_LAB_SOURCE").as_deref() == Ok("mic"));
+            && matches!(std::env::var("REWIND_LAB_SOURCE").as_deref(), Ok("mic" | "screen" | "playback")));
 
     // Thread 3: NSWorkspace notification observers for system sleep/wake.
     // These are still useful for the RECENTLY_WOKE flag and telemetry.

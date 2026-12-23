@@ -231,3 +231,7 @@ The integrated runner now samples CLOCK_UPTIME_RAW from the resident native cont
 ### Corrected clock, short notification cycle
 
 The integrated controller verified the same engine at shutdown. Two microphone chunks were present before sleep, three at resumed writes and four at exit. Both database readers agreed on four chunks and zero frames. The process exited in 647 ms. The power log showed simultaneous trackpad activity and display reactivation, with no sustained sleep interval. This is a callback recovery pass only. The integrated runner now requires at least 90 seconds of estimated suspension based on wall time minus fresh native awake-time samples. Cross-check with the power log before accepting a physical test. The clock regression includes a simulated two-minute suspension.
+
+### Awake recording checks · v3.4.2 · Build 9BB3598C.041
+
+Added `--live --awake` to the isolated native runner for screen, mic and playback, one source per run. The signed test copy binds its controller to one temporary home and source. Reject sleep events. Keep production on hold. First display run reached DisplayStopped and Stopped, then required watchdog termination 5,009 ms after the stop request. This is a shutdown failure. It does not establish the cause of a Mac freeze.

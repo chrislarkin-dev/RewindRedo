@@ -12,7 +12,7 @@ import Foundation
             guard root.deletingLastPathComponent().path == "/private/tmp",
                   root.lastPathComponent.hasPrefix("rr-live-"),
                   env["HOME"] == root.path, env["REWIND_INTEGRATED_WAKE"] == "1",
-                  env["REWIND_LAB_SOURCE"] == "mic",
+                  ["mic", "screen", "playback"].contains(env["REWIND_LAB_SOURCE"] ?? ""),
                   try HistoryStorage.current().path == root.appendingPathComponent("RewindHistory").path
             else { exit(2) }
             let clock = root.appendingPathComponent("awake-ms")

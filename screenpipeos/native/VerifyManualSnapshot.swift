@@ -9,14 +9,15 @@ import Foundation
     static func main() throws {
         let focus = S.Focus(owner: 7, window: 20)
         let normal = S.Policy(permitted: true, paused: false, scheduled: true, recording: true, oneShotEnabled: false)
+        let original = UUID()
         let fixtures: [S.Candidate] = [
-            .init(target: .display(1), generation: 1, eligibility: .success(())),
-            .init(target: .display(2), generation: 1, eligibility: .failure(.mirrored)),
-            .init(target: .display(3), generation: 1, eligibility: .success(())),
-            .init(target: .window(owner: 7, id: 20), generation: 1, eligibility: .success(())),
-            .init(target: .window(owner: 7, id: 21), generation: 1, eligibility: .failure(.covered)),
-            .init(target: .window(owner: 8, id: 22), generation: 1, eligibility: .success(())),
-            .init(target: .window(owner: 7, id: 23), generation: 1, eligibility: .success(()))
+            .init(target: .display(1), generation: original, eligibility: .success(())),
+            .init(target: .display(2), generation: original, eligibility: .failure(.mirrored)),
+            .init(target: .display(3), generation: original, eligibility: .success(())),
+            .init(target: .window(owner: 7, id: 20), generation: original, eligibility: .success(())),
+            .init(target: .window(owner: 7, id: 21), generation: original, eligibility: .failure(.covered)),
+            .init(target: .window(owner: 8, id: 22), generation: original, eligibility: .success(())),
+            .init(target: .window(owner: 7, id: 23), generation: original, eligibility: .success(()))
         ]
         func run(_ command: S.Command, _ current: S.Focus?, _ policy: S.Policy,
                  _ inventory: [S.Candidate]) -> Result<S.Moment, S.Reason> {
@@ -38,7 +39,7 @@ import Foundation
         refused(run(.allScreens, nil, normal, fixtures + fixtures), .ambiguousTarget)
         for reason: S.Reason in [.excluded, .protectedContent, .covered, .minimized, .otherSpace, .outsideScope, .disconnected] {
             let target = fixtures[3].target
-            let blocked = try run(.focusedWindow, focus, normal, [.init(target: target, generation: 1, eligibility: .failure(reason))]).get()
+            let blocked = try run(.focusedWindow, focus, normal, [.init(target: target, generation: original, eligibility: .failure(reason))]).get()
             precondition(blocked.selected.isEmpty && blocked.skipped == [target: reason])
         }
         for command: S.Command in [.allScreens, .activeApp, .focusedWindow] {
@@ -50,15 +51,15 @@ import Foundation
             precondition(!once.selected.isEmpty)
         }
         let revised: [S.Candidate] = [
-            .init(target: .display(4), generation: 1, eligibility: .success(())),
-            .init(target: .display(2), generation: 1, eligibility: .success(())),
+            .init(target: .display(4), generation: original, eligibility: .success(())),
+            .init(target: .display(2), generation: original, eligibility: .success(())),
             fixtures[0]
         ]
         let reduced = try S.revalidate(screens, policy: normal, current: nil, candidates: revised).get()
         precondition(reduced.selected == [.display(1)] && reduced.skipped == [.display(2): .mirrored, .display(3): .disconnected])
         let changed: [S.Candidate] = [
-            .init(target: fixtures[3].target, generation: 2, eligibility: .success(())),
-            .init(target: fixtures[6].target, generation: 1, eligibility: .failure(.protectedContent))
+            .init(target: fixtures[3].target, generation: UUID(), eligibility: .success(())),
+            .init(target: fixtures[6].target, generation: original, eligibility: .failure(.protectedContent))
         ]
         let narrowed = try S.revalidate(app, policy: normal, current: focus, candidates: changed).get()
         precondition(narrowed.selected.isEmpty && narrowed.skipped[fixtures[3].target] == .changedIdentity)
@@ -70,8 +71,35 @@ import Foundation
         let paused = S.Policy(permitted: true, paused: true, scheduled: true, recording: true, oneShotEnabled: true)
         refused(S.revalidate(app, policy: paused, current: focus, candidates: fixtures), .paused)
         refused(S.revalidate(window, policy: normal, current: focus, candidates: [
-            .init(target: fixtures[3].target, generation: 0, eligibility: .success(()))
+            .init(target: fixtures[3].target, generation: nil, eligibility: .success(()))
         ]), .changedIdentity)
+        let inventory = S.Inventory()
+        let row = S.Inventory.Observation(target: fixtures[3].target, lifetime: UUID(), eligibility: .success(()))
+        let display = S.Inventory.Observation(target: .display(20), lifetime: UUID(), eligibility: .success(()))
+        let first = try inventory.refresh([row, display])
+        let initial = try run(.focusedWindow, focus, normal, first).get()
+        let ordered = try inventory.refresh([display, row])
+        precondition(ordered[1].generation == first[0].generation && ordered[0].generation == first[1].generation)
+        let changedRow = S.Inventory.Observation(target: row.target, lifetime: UUID(), eligibility: .success(()))
+        let reused = try inventory.refresh([changedRow, display])
+        let checked = try S.revalidate(initial, policy: normal, current: focus, candidates: reused).get()
+        precondition(checked.selected.isEmpty && checked.skipped[row.target] == .changedIdentity)
+        _ = try inventory.refresh([display])
+        let returned = try inventory.refresh([changedRow, display])
+        precondition(returned[0].generation != reused[0].generation && returned[1].generation == first[1].generation)
+        do { _ = try inventory.refresh(nil); fatalError("Incomplete inventory accepted") }
+        catch S.Reason.incompleteInventory {}
+        let resumed = try inventory.refresh([display])
+        precondition(resumed[0].generation != returned[1].generation)
+        let conflict = S.Inventory.Observation(target: .window(owner: 8, id: 20), lifetime: UUID(), eligibility: .success(()))
+        do { _ = try inventory.refresh([display, row, conflict]); fatalError("Conflicting owners accepted") }
+        catch S.Reason.ambiguousTarget {}
+        let recovered = try inventory.refresh([display])
+        precondition(recovered[0].generation != resumed[0].generation)
+        let unknown = try inventory.refresh([.init(target: row.target, lifetime: nil, eligibility: .success(()))])
+        let missing = try run(.focusedWindow, focus, normal, unknown).get()
+        precondition(missing.selected.isEmpty && missing.skipped[row.target] == .changedIdentity)
+        print("PASS inventory continuity across reorder, absence, reuse, unknown identity and invalid scans")
         let frame = CGRect(x: 0, y: 0, width: 800, height: 600)
         let sample = WindowSample(owner: "Editor", bounds: frame, top: true, id: 20, pid: 7, bundle: "test.editor")
         let other = WindowSample(owner: "Other", bounds: frame, top: false, id: 23, pid: 7, bundle: "test.other")

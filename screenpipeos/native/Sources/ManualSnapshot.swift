@@ -8,7 +8,7 @@ import Foundation
 enum ManualSnapshot {
     enum Command { case allScreens, activeApp, focusedWindow }
     enum Reason: Equatable {
-        case changedIdentity, denied, paused, outsideSchedule, setupRequired, retryFocus, ambiguousTarget
+        case incompleteInventory, changedIdentity, denied, paused, outsideSchedule, setupRequired, retryFocus, ambiguousTarget
         case excluded, protectedContent, covered, minimized, otherSpace, outsideScope, mirrored, disconnected
     }
     enum Target: Hashable {
@@ -30,15 +30,15 @@ enum ManualSnapshot {
     }
     struct Candidate {
         let target: Target
-        // Nonzero lifetime token supplied by inventory, independent of reusable system IDs.
-        let generation: UInt64
+        // Lifetime token supplied by inventory, independent of reusable system IDs.
+        let generation: UUID?
         // Explicit policy result required even when no exclusion applies.
         let eligibility: Result<Void, Reason>
     }
     struct Moment {
         fileprivate let command: Command
         fileprivate let focus: Focus?
-        fileprivate var generations: [Target: UInt64] = [:]
+        fileprivate var generations: [Target: UUID] = [:]
         fileprivate(set) var selected: [Target] = []
         fileprivate(set) var skipped: [Target: Reason] = [:]
     }
@@ -96,8 +96,8 @@ enum ManualSnapshot {
             guard id != 0, seen.insert(id).inserted else { return .failure(.ambiguousTarget) }
             switch candidate.eligibility {
             case .success:
-                guard candidate.generation != 0 else { return .failure(.changedIdentity) }
-                moment.generations[candidate.target] = candidate.generation
+                guard let generation = candidate.generation else { return .failure(.changedIdentity) }
+                moment.generations[candidate.target] = generation
                 moment.selected.append(candidate.target)
             case .failure(let reason): moment.skipped[candidate.target] = reason
             }
@@ -140,6 +140,50 @@ extension ManualSnapshot {
                       !plan.isolated || plan.matches(sample) else { return skip(.outsideScope) }
             }
             return candidate
+        }
+    }
+}
+
+extension ManualSnapshot {
+    // Feed complete, ordered inventories before filtering for a command. A failed
+    // scan breaks continuity even if the same numeric IDs appear on the next scan.
+    final class Inventory {
+        struct Observation {
+            let target: Target
+            // Independent provider evidence, never a hash of the PID and window ID.
+            let lifetime: UUID?
+            let eligibility: Result<Void, Reason>
+        }
+        private var previous: [Target: (lifetime: UUID, generation: UUID)] = [:]
+
+        func refresh(_ scan: [Observation]?) throws -> [Candidate] {
+            let prior = previous
+            previous = [:]
+            guard let scan else { throw Reason.incompleteInventory }
+            var displays = Set<UInt32>()
+            var windows = Set<UInt32>()
+            var next: [Target: (lifetime: UUID, generation: UUID)] = [:]
+            let result = try scan.map { row -> Candidate in
+                switch row.target {
+                case .display(let id):
+                    guard id != 0, displays.insert(id).inserted else { throw Reason.ambiguousTarget }
+                case .window(let owner, let id):
+                    guard owner > 0, id != 0, windows.insert(id).inserted else { throw Reason.ambiguousTarget }
+                }
+                guard let lifetime = row.lifetime else {
+                    return Candidate(target: row.target, generation: nil, eligibility: .failure(.changedIdentity))
+                }
+                let generation: UUID
+                if let last = prior[row.target], last.lifetime == lifetime {
+                    generation = last.generation
+                } else {
+                    generation = UUID()
+                }
+                next[row.target] = (lifetime, generation)
+                return Candidate(target: row.target, generation: generation, eligibility: row.eligibility)
+            }
+            previous = next
+            return result
         }
     }
 }

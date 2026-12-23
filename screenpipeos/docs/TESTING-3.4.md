@@ -367,3 +367,9 @@ Lifetime tokens are simulated. The live inventory provider and save path remain 
 All three standalone Swift fixture groups passed with the existing CapturePlan rules. Tests exercised selected displays, application restrictions, blocked owners, spanning windows, missing and ambiguous window metadata, audio-only plans and preservation of previous skips. The native history probe passed type checking and the beta script passed shell syntax validation.
 
 This adapter accepts synthetic metadata. It does not establish live inventory continuity or enable snapshot capture. The full beta suite was not repeated.
+
+### Manual snapshot inventory continuity · offline fixtures
+
+Four Swift fixture groups passed and the native probe passed type checking. Reordering retained target continuity. Disappearance, conflicting window owners, replacement under a reused ID and incomplete scans invalidated prior selections. Missing lifetime evidence prevented selection.
+
+The fixtures supply independent lifetime evidence. Live identity detection remains unverified. No installed app changes, hardware tests or full suite rerun.

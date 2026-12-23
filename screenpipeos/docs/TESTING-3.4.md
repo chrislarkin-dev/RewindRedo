@@ -475,3 +475,9 @@ Twelve standalone Swift fixture groups passed, including failed registration rol
 Thirteen standalone Swift fixture groups passed. A simulated shortcut press resolves once and expires across reconfiguration, including failed registration. Tests covered key repeat, replay, swaps, nested updates during registration and release, repeated close, and delayed delivery after teardown.
 
 No global shortcuts were registered or capture commands activated. Focus metadata integration and live acceptance remain pending.
+
+### Queued snapshot focus · offline fixtures
+
+Fourteen standalone Swift fixture groups passed. Queued shortcuts now carry a single-use attempt built from the original inventory. Simulated dispatch refused a different focused window, skipped a reused identifier and rejected a press during pause. Reassigned keys selected only the intended targets.
+
+This exercised synthetic metadata only. No global keys, recording or installed controls changed.

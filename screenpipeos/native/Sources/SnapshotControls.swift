@@ -109,22 +109,25 @@ extension ManualSnapshot {
         // never take on a different capture scope after reassignment.
         @MainActor final class Press {
             fileprivate let generation: UUID
-            fileprivate var command: Command?
-            fileprivate init(_ generation: UUID, _ command: Command) {
+            fileprivate var attempt: Attempt?
+            fileprivate init(_ generation: UUID, _ attempt: Attempt) {
                 self.generation = generation
-                self.command = command
+                self.attempt = attempt
             }
         }
 
-        func press(_ key: Shortcut, repeating: Bool) -> Press? {
+        // Freeze the eligible targets at key-down. A later scan can remove
+        // targets, but cannot redirect this press to a newly focused window.
+        func press(_ key: Shortcut, repeating: Bool, first: Scan) throws -> Press? {
             guard !repeating, let command = command(for: key) else { return nil }
-            return Press(generation, command)
+            let attempt = try Attempt(command, beforeClick: first.focus, first: first)
+            return Press(generation, attempt)
         }
 
-        func consume(_ press: Press) -> Command? {
+        func consume(_ press: Press) -> Attempt? {
             guard !updating, !closed, press.generation == generation else { return nil }
-            defer { press.command = nil }
-            return press.command
+            defer { press.attempt = nil }
+            return press.attempt
         }
 
         func close() throws {

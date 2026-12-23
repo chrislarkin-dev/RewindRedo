@@ -255,3 +255,7 @@ The watchdog records ErrorExit for a nonzero return and SignalExit for terminati
 An explicitly enabled macOS Dev build accepts an all-display plan with both microphone and whole-Mac playback, the standard model and supervision. The standard distribution retains its hold. Compile the engine, package and install with the same REWINDREDO_LOCAL_DEV=1 opt-in for Dev only. Rebuild without it for the held edition. The installer checks signing continuity. The local session used a separately staged and signed app. Subsequent source changes tighten the build flag and model picker. Packaging scripts passed syntax checks, with full rebuild regression pending.
 
 Combined recording wrote searchable frames across multiple displays and separate input and output audio. Sustained system memory pressure triggered a protective stop. A shutdown timeout was also observed during pressure recovery. After pressure normalized, a manual restart produced new search matches and both audio directions. This confirms initial writes only. Long combined sessions, pressure teardown and physical suspension remain open. No incident attribution.
+
+### Offline pressure and shutdown notices
+
+The status reader now reports the earliest recognized fault in the latest session and a separate cleanup timeout when present. Synthetic pressure followed by shutdown timeout passed both within a file and across rotation. Duplicate timeout, session reset, privacy, watchdog and restart checks passed. This is a reporting change only. The installed Dev session was left alone.

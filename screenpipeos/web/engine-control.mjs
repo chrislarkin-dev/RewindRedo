@@ -80,23 +80,33 @@ const safetyReasons = new Map([
   ['ShutdownTimeout','Engine shutdown timed out'],
 ]);
 async function lastSafetyStop(dataDir) {
+  // Read backwards through one session. A later cleanup fault must not
+  // replace the original reason for stopping.
+  let first,timeout;
+  const notice=()=>{
+    if(!first)return;
+    const detail=timeout && timeout!==first ? ' '+safetyReasons.get(timeout)+'.' : '';
+    return safetyReasons.get(first)+'. Recording stopped.'+detail+' Review Health before a manual restart.';
+  };
   for (const name of ['rewind-health.log','rewind-health.previous.log']) {
     let file;
     try {
       file=await open(resolve(dataDir,name),constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK);
       const info=await file.stat();
-      if(!info.isFile() || info.nlink!==1 || info.uid!==process.getuid() || (info.mode&0o077) || info.size>65536) return;
+      if(!info.isFile() || info.nlink!==1 || info.uid!==process.getuid() || (info.mode&0o077) || info.size>65536) return notice();
       const bytes=Buffer.alloc(info.size);
       const read=await file.read(bytes,0,bytes.length,0);
-      if(read.bytesRead!==bytes.length) return;
+      if(read.bytesRead!==bytes.length) return notice();
       for(const line of bytes.toString('utf8').split('\n').reverse()){
         const event=/^\d{13} [A-F0-9]{8}\.\d{3,} ([A-Za-z]+)$/.exec(line)?.[1];
-        if(event==='CaptureStart'||event==='BrowseStart') return;
-        if(safetyReasons.has(event)) return safetyReasons.get(event)+'. Recording stopped. Review Health before a manual restart.';
+        if(event==='CaptureStart'||event==='BrowseStart') return notice();
+        if(safetyReasons.has(event))first=event;
+        if(event==='ShutdownTimeout'||event==='TeardownTimeout')timeout=event;
       }
-    } catch { return; }
+    } catch { return notice(); }
     finally { await file?.close(); }
   }
+  return notice();
 }
 export function createEngineControl({repo, dataDir, port, enabled=true, capture=true}) {
   const binary=resolve(repo,'target/debug/screenpipe');

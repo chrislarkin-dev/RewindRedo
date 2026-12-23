@@ -12,7 +12,7 @@ Short isolated microphone, playback and display trials wrote data. The offline b
 
 ## Release plan · 3.4.1 through 5.0
 
-**The standard distribution retains its hold.** The separately authorized local Dev build supports all displays with microphone and playback. Verify sustained operation under normal system memory pressure. The separate [test engine](TESTING-3.4.md) is for short, supervised experiments with a disposable history. Test one source at a time. Stop on an unexpected exit, missing output, cross-source data or a watchdog alert. No automatic resume, combined capture or per-app taps. Keep personal history and the installed app outside the experiment.
+**The standard distribution retains its hold.** The separately authorized local Dev build supports all displays with microphone and playback. Offline safety notices preserve the initial failure alongside a later shutdown timeout. Verify sustained operation under normal system memory pressure. The separate [test engine](TESTING-3.4.md) is for short, supervised experiments with a disposable history. Test one source at a time. Stop on an unexpected exit, missing output, cross-source data or a watchdog alert. No automatic resume, combined capture or per-app taps. Keep personal history and the installed app outside the experiment.
 
 3.4.2 is a workspace safety candidate. The installed Dev version is 3.4.2. Later versions are proposed planning targets. Existing partial features are identified below. The earlier schedule at the end of this document is historical.
 

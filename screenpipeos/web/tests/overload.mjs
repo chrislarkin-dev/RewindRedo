@@ -25,6 +25,19 @@ try {
     await writeFile(current,rows(start,'MemoryPressure SECRET','Stopped'));
     assert.equal((await engine.status()).safetyStop,undefined);
   }
+  const pressure=rows('CaptureStart','MemoryPressure','AudioStopping');
+  const timeout=rows('ShutdownTimeout','AudioReleased','Stopped');
+  for(const rotated of [false,true]){
+    await writeFile(previous,rotated?pressure:rows('CaptureStart','AudioFailed'));
+    await writeFile(current,rotated?timeout:pressure+timeout);
+    const notice=(await engine.status()).safetyStop;
+    assert.match(notice,/^Sustained memory pressure.*Engine shutdown timed out.*manual restart/);
+    assert(!notice.includes('Audio source failed'));
+  }
+  await writeFile(current,rows('CaptureStart','TeardownTimeout','TeardownTimeout'));
+  assert.equal((await engine.status()).safetyStop.match(/Audio shutdown timed out/g).length,1);
+  await writeFile(current,rows('CaptureStart','Stopped'));
+  assert.equal((await engine.status()).safetyStop,undefined);
   await writeFile(current,rows('MemoryPressure')+'x'.repeat(65536));
   assert.equal((await engine.status()).safetyStop,undefined);
   await writeFile(current,rows('MemoryPressure'));

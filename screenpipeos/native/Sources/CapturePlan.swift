@@ -115,7 +115,8 @@ struct CapturePlan: Codable, Equatable {
         case .playbackOnly: return "Whole-Mac playback only. No screen or microphone."
         case .training: return "Only this app’s audio will be recorded. Screens and microphone are off. Other tabs in this app may be included."
         case .meeting: return "Entire qualifying displays, this app’s audio and your microphone will be recorded. The mic can hear your speakers."
-        case .both, .playback: return "Entire qualifying displays and whole-Mac playback will be recorded."
+        case .both: return "All qualifying screens, microphone and Mac playback will be recorded. The microphone can also hear your speakers."
+        case .playback: return "Entire qualifying displays and whole-Mac playback will be recorded."
         default: return "Entire qualifying displays will be recorded."
         }
     }

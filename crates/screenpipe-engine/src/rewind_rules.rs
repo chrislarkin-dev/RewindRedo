@@ -15,7 +15,9 @@ struct Plan {
     apps: std::collections::HashSet<String>,
 }
 // The new audio-only flag also makes older engines reject these plans.
-pub const RECORDING_HOLD: bool = true;
+// Only a deliberately compiled local Mac build may accept a supervised Dev session.
+pub const RECORDING_HOLD: bool = !(cfg!(target_os = "macos")
+    && matches!(option_env!("REWINDREDO_LOCAL_DEV"), Some(v) if matches!(v.as_bytes(), b"1")));
 
 fn sources(flags: i32) -> anyhow::Result<(bool, bool, bool, bool)> {
     let turbo = flags & 8 != 0;
@@ -37,7 +39,7 @@ fn isolated_sources_reject_legacy_and_combined_plans() {
     }
     assert_eq!(sources(145).unwrap(), (true, false, false, true));
     assert_eq!(sources(148).unwrap(), (false, true, false, true));
-    assert!(RECORDING_HOLD);
+    assert_eq!(!RECORDING_HOLD, cfg!(target_os = "macos") && option_env!("REWINDREDO_LOCAL_DEV") == Some("1"));
 }
 static PLAN: OnceLock<Plan> = OnceLock::new();
 
@@ -65,7 +67,14 @@ pub fn load(dir: &std::path::Path) -> anyhow::Result<Option<(bool, bool, bool, b
         )
     };
     let flags = unsafe { decide(data.as_ptr(), data.len(), 0, 0) };
-    let selected = sources(flags)?;
+    let selected = if !RECORDING_HOLD && flags == 21 {
+        let rules: serde_json::Value = serde_json::from_slice(&data)?;
+        anyhow::ensure!(rules["audioSource"] == "Both" && rules["audio"] == false
+            && rules["scope"] == "all", "Select both audio sources explicitly");
+        (true, true, false, false)
+    } else {
+        sources(flags)?
+    };
     if let Ok(source) = std::env::var("REWIND_LAB_SOURCE") {
         validate_lab(&source, flags, &data)?;
     }

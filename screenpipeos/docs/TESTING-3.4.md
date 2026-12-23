@@ -249,3 +249,9 @@ Closed the same pipe used by the Stop button after 12.5 seconds of native uptime
 ### Offline shutdown acceptance hardening
 
 The watchdog records ErrorExit for a nonzero return and SignalExit for termination by signal, before the final Exited marker. Future live checks reject both even when Stopped was present. The disposable signed copy includes the updated watchdog. No signal names, numeric codes or payloads are logged. Synthetic normal, nonzero, interrupted and forced shutdown tests passed, as did overload and privacy checks. Both held and invalid-rule engines returned the expected error before permissions or workers started. This change improves detection. The intermittent delay still needs investigation.
+
+### Local combined Dev · v3.4.2 · Build 9BB37778.042
+
+An explicitly enabled macOS Dev build accepts an all-display plan with both microphone and whole-Mac playback, the standard model and supervision. The standard distribution retains its hold. Compile the engine, package and install with the same REWINDREDO_LOCAL_DEV=1 opt-in for Dev only. Rebuild without it for the held edition. The installer checks signing continuity. The local session used a separately staged and signed app. Subsequent source changes tighten the build flag and model picker. Packaging scripts passed syntax checks, with full rebuild regression pending.
+
+Combined recording wrote searchable frames across multiple displays and separate input and output audio. Sustained system memory pressure triggered a protective stop. A shutdown timeout was also observed during pressure recovery. After pressure normalized, a manual restart produced new search matches and both audio directions. This confirms initial writes only. Long combined sessions, pressure teardown and physical suspension remain open. No incident attribution.

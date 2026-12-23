@@ -3,6 +3,12 @@ set -euo pipefail
 ROOT=${0:A:h:h:h}
 cd "$ROOT"
 OUT="$ROOT/screenpipeos/dist"
+typeset -a recordingFlags
+recordingFlags=()
+if [[ "${REWINDREDO_LOCAL_DEV:-0}" == 1 ]]; then
+    OUT="$OUT/local42"
+    recordingFlags=(-D LOCAL_RECORDING)
+fi
 mkdir -p "$OUT"
 STAGE=$(mktemp -d "$OUT/build-XXXXXX")
 APP="$STAGE/RewindRedo.app"
@@ -13,7 +19,7 @@ SIGN=${REWINDREDO_SIGN_IDENTITY:--}
 node screenpipeos/web/build.mjs
 
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$ROOT/screenpipeos/native/.build/ModuleCache"
-swiftc -parse-as-library -O -target arm64-apple-macosx14.0 -module-cache-path "$ROOT/screenpipeos/native/.build/ModuleCache" "$ROOT/screenpipeos/native/Sources/"*.swift -o "$APP/Contents/MacOS/RewindRedo"
+swiftc "${recordingFlags[@]}" -parse-as-library -O -target arm64-apple-macosx14.0 -module-cache-path "$ROOT/screenpipeos/native/.build/ModuleCache" "$ROOT/screenpipeos/native/Sources/"*.swift -o "$APP/Contents/MacOS/RewindRedo"
 cat > "$APP/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict>
 <key>CFBundleExecutable</key><string>RewindRedo</string><key>CFBundleIdentifier</key><string>com.13to5.RewindRedo</string><key>CFBundleName</key><string>RewindRedo</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleShortVersionString</key><string>3.4.2</string><key>CFBundleVersion</key><string>39</string>
@@ -37,6 +43,12 @@ cp screenpipeos/docs/{Guide.html,example-playbook.json} "$APP/Contents/Resources
 cp screenpipeos/scripts/control.mjs "$R/screenpipeos/scripts/"
 cp screenpipeos/web/{engine-control,storage,server,access,watchdog}.mjs "$R/screenpipeos/web/"
 cp screenpipeos/web/dist/{style.css,index.html,app.js,features.js} "$R/screenpipeos/web/dist/"
+if [[ "${REWINDREDO_LOCAL_DEV:-0}" == 1 ]]; then
+    plutil -replace CFBundleVersion -string 42 "$APP/Contents/Info.plist"
+    controller="$R/screenpipeos/web/engine-control.mjs"
+    grep -qx 'const recordingHold=true;' "$controller"
+    sed -i '' 's/^const recordingHold=true;$/const recordingHold=false;/' "$controller"
+fi
 printf '[]\n' > "$R/screenpipeos/docs/features.json"
 cp target/debug/screenpipe "$D/"
 swiftc -parse-as-library -O -D RR_POLICY -emit-library -Xlinker -install_name -Xlinker @loader_path/libRewindRules.dylib -target arm64-apple-macosx14.0 -module-cache-path "$ROOT/screenpipeos/native/.build/ModuleCache" screenpipeos/native/Sources/CapturePlan.swift screenpipeos/native/Sources/WindowCapture.swift -o target/debug/libRewindRules.dylib

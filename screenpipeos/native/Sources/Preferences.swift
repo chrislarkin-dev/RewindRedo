@@ -255,22 +255,29 @@ struct CapturePreferences: View {
                 DatePicker("Until",selection:clock(\.end),displayedComponents:.hourAndMinute)
                 Spacer()
             }.disabled(!plan.hours)
-            Text("Local time. An end time earlier than the start rolls into the next day. Schedules remain inactive during the recording hold.").foregroundStyle(.secondary)
+            Text("Local time. An end time earlier than the start rolls into the next day.").foregroundStyle(.secondary)
             Divider()
+            #if LOCAL_RECORDING
+            Text("Both records all displays, microphone and Mac playback. Use the standard model for this mode.").font(.callout)
+            let combinedAvailable = true
+            #else
+            let combinedAvailable = false
             Text("Recording is on hold. Preview a single source for later validation. Off means screens only. Combined and experimental sources are suspended.").font(.callout)
+            #endif
             Picker("Audio source",selection:Binding(get:{plan.isolated ? plan.source : (plan.audioSource ?? plan.source)},set:{ choice in
                 plan.audioSource=choice;plan.audio=false
+                if choice == .both { plan.turbo=false }
                 if !choice.appScoped { plan.audioBundleID=nil }
             })) {
-                ForEach(CapturePlan.AudioSource.allCases.filter { $0 == .off || $0 == .micOnly || $0 == .playbackOnly || $0 == plan.source },id:\.self) { choice in
-                    Text(choice.rawValue).tag(choice).disabled(choice != .off && (plan.guarded || plan.scope != .all || (choice != .micOnly && choice != .playbackOnly)))
+                ForEach(CapturePlan.AudioSource.allCases.filter { $0 == .off || $0 == .micOnly || $0 == .playbackOnly || (combinedAvailable && $0 == .both) || $0 == plan.source },id:\.self) { choice in
+                    Text(choice.rawValue).tag(choice).disabled(choice != .off && (plan.guarded || plan.scope != .all || (choice != .micOnly && choice != .playbackOnly && !(combinedAvailable && choice == .both))))
                 }
             }
             if plan.audioOnly { Text(plan.recordingNotice) }
             Picker("Local speech model",selection:Binding(get:{plan.turbo ?? false},set:{plan.turbo=$0})) {
                 Text("Whisper Tiny · efficient").tag(false)
                 Text("Whisper Large v3 Turbo · quantized").tag(true)
-            }.disabled(!plan.sound)
+            }.disabled(!plan.sound || (combinedAvailable && plan.source == .both))
             Text(plan.isolated ? "Separate tracks are experimental. Keep audio off until hardware testing is complete." : plan.guarded ? "Schedules and blocked apps keep audio off." : (plan.source.appScoped ? "Only the selected app supplies playback. Use headphones with App + mic." : "Mac playback includes all apps regardless of display. Local transcription may need a model download.")).foregroundStyle(.secondary)
         }.disabled(locked)
     }

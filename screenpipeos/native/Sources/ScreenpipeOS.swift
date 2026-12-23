@@ -6,7 +6,11 @@ import SwiftUI
 import AppKit
 import AVKit
 
+#if LOCAL_RECORDING
+let appBuildLabel = "v3.4.2 · Build 9BB37778.042"
+#else
 let appBuildLabel = "v3.4.2 · Build 9BB3077B.039"
+#endif
 
 struct HistoryRecord: Codable, Identifiable, Hashable {
     let id: String
@@ -301,10 +305,12 @@ struct ScreenAccess {
 
     func update(_ action: EngineAction = .status) async {
         #if !GUEST_DEMO
+        #if !LOCAL_RECORDING
         if action == .start {
             actionError="Recording is on hold. Use Browse only."
             return
         }
+        #endif
         if checkingAccess && action != .stop { return }
         if (action == .start || action == .browse) && !planReady {
             actionError = accessMessage
@@ -747,7 +753,11 @@ struct HistoryWindow: View {
                     } else if !model.external {
                         Button("Browse only") { Task { await model.update(.browse) } }
                         #if !GUEST_DEMO
+                        #if LOCAL_RECORDING
+                        Button("Start recording") { confirmCapture = true }.disabled(!model.planReady)
+                        #else
                         Text("Recording on hold").foregroundStyle(.secondary)
+                        #endif
                         #endif
                     }
                 }

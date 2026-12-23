@@ -1,6 +1,6 @@
 # RewindRedo roadmap
 
-v3.4.2 · Build 9BB3077B.039
+v3.4.2 · Build 9BB37778.042
 
 **Development status** — The [source edition](BETA.md) includes an offline welcome demo, nested code checks and quit warnings. Local search, manual meeting links, movie drafts, playbook revisions, document previews, sound classification, rule backups, drive checks and a private support report are available in source. The first-run [community example](../../.github/CONTRIBUTING.md) uses fictional data. [Direct sync](SYNC.md) needs client registrations, implementation and consent. The hobbyist track publishes source only. Clean-machine acceptance remains open. Signing and binary distribution are deferred.
 
@@ -12,9 +12,9 @@ Short isolated microphone, playback and display trials wrote data. The offline b
 
 ## Release plan · 3.4.1 through 5.0
 
-**Production recording stays on hold.** The separate [test engine](TESTING-3.4.md) is for short, supervised experiments with a disposable history. Test one source at a time. Stop on an unexpected exit, missing output, cross-source data or a watchdog alert. No automatic resume, combined capture or per-app taps. Keep personal history and the installed app outside the experiment.
+**The standard distribution retains its hold.** The separately authorized local Dev build supports all displays with microphone and playback. Verify sustained operation under normal system memory pressure. The separate [test engine](TESTING-3.4.md) is for short, supervised experiments with a disposable history. Test one source at a time. Stop on an unexpected exit, missing output, cross-source data or a watchdog alert. No automatic resume, combined capture or per-app taps. Keep personal history and the installed app outside the experiment.
 
-3.4.2 is a workspace safety candidate. 3.4.1 remains the installed Dev version. Later versions are proposed planning targets. Existing partial features are identified below. The earlier schedule at the end of this document is historical.
+3.4.2 is a workspace safety candidate. The installed Dev version is 3.4.2. Later versions are proposed planning targets. Existing partial features are identified below. The earlier schedule at the end of this document is historical.
 
 ### 3.4.1 · Stability and incident investigation
 

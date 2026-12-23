@@ -514,7 +514,7 @@ async fn engine_main() -> anyhow::Result<()> {
                     std::process::exit(124);
                 });
             }
-            anyhow::ensure!((laboratory && cfg!(target_os = "macos")) || !screenpipe_engine::rewind_rules::RECORDING_HOLD, "Recording is on hold. Use Browse only");
+            anyhow::ensure!((laboratory && cfg!(target_os = "macos")) || (!screenpipe_engine::rewind_rules::RECORDING_HOLD && std::env::var("REWINDREDO_REQUIRE_RULES").as_deref() == Ok("1") && std::env::var("REWINDREDO_SUPERVISED").as_deref() == Ok("1")), "Recording is on hold. Use Browse only");
             #[cfg(target_os = "macos")]
             screenpipe_engine::rewind_overload::connect_supervisor()?;
         }

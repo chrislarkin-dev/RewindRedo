@@ -3,6 +3,9 @@
 set -euo pipefail
 ROOT=${0:A:h:h:h}
 SRC="$ROOT/screenpipeos/dist/RewindRedo.app"
+if [[ "${REWINDREDO_LOCAL_DEV:-0}" == 1 ]]; then
+    SRC="$ROOT/screenpipeos/dist/local42/RewindRedo.app"
+fi
 # Refuse redirected HOME, root, system-wide or custom installation targets.
 [[ $EUID != 0 && $UID == $EUID && $# -le 1 ]] || exit 1
 case "${1:-}" in ""|--check-only|--destination) ;; *) echo "No custom destinations supported." >&2; exit 1 ;; esac

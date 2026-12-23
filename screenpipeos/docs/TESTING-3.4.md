@@ -433,3 +433,9 @@ The gauge excludes native surfaces, isolated windows, downstream copies and OCR 
 The health response now exposes optional current physical footprint and lifetime peak for the engine process on macOS. The sampler reads its own process only. Missing data is omitted. The system pressure watchdog remains independent.
 
 Two standalone Rust tests passed using cached dependencies. They checked missing and inconsistent values and sampled the disposable test process. The health route passed Rust syntax parsing. The integrated build and engine baseline remain pending. Process footprint overlaps with frame accounting and cannot be summed with it.
+
+### Native memory health · offline responses
+
+Native Health now shows engine footprint separately from logical screen image bytes. The standalone Swift fixture passed for older responses, audio-only operation, separate current and peak measurements, inconsistent peaks and exclusion of cumulative traffic. Added it to the offline beta script. Updated native sources passed syntax parsing.
+
+The full app build, rendered panel and integrated engine baseline remain unverified. No live recording or installed changes.

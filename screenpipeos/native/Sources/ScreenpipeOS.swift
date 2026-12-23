@@ -63,33 +63,6 @@ struct HistoryPage: Decodable {
     let question:QuestionDetails?
 }
 struct HistoryBounds: Decodable { let earliest: HistoryRecord?; let latest: HistoryRecord? }
-struct UIRecorder: Decodable { let configured: Bool; let running: Bool; let input_tap_running: Bool }
-struct AudioPipeline: Decodable {
-    let db_inserted: Int?
-    let segments_deferred: Int?
-    let chunks_received: Int?
-    let process_errors: Int?
-    let stream_timeouts: Int?
-    let vad_passed: Int?
-    let vad_rejected: Int?
-    let transcriptions_empty: Int?
-    let transcription_errors: Int?
-    var diagnostic:String? {
-        if (process_errors ?? 0)+(transcription_errors ?? 0)>0 { return "Processing errors detected. Check the local model and retry saved clips in Browse only." }
-        if (stream_timeouts ?? 0)>0 { return "An audio stream timed out. Check your devices." }
-        if (db_inserted ?? 0)>0 { return nil }
-        if (segments_deferred ?? 0)>0 {return "Audio queued for later indexing."}
-        if (vad_passed ?? 0)>0 {return "Speech detected. Waiting for the first indexed transcript."}
-        if (vad_rejected ?? 0)>0 {return "Audio arrived but speech detection skipped it. Check your input level."}
-        return "Waiting for the first audio chunk."
-    }
-}
-struct Health: Decodable {
-    let audio_pipeline: AudioPipeline?
-    let status: String; let frame_status: String; let audio_status: String; let message: String
-    let verbose_instructions: String?
-    let ui_recorder: UIRecorder?
-}
 struct Retention: Decodable { let enabled: Bool; let retention_days: Int; let mode: String; let last_error: String? }
 struct SourceHealth: Decodable {
     let enabled: Bool

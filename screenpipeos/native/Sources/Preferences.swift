@@ -363,6 +363,14 @@ struct CapturePreferences: View {
             LabeledContent("History drive",value:free)
             if plan.source.appScoped { LabeledContent("Selected audio app",value:plan.audioBundleID ?? "Choose an app") }
             LabeledContent("Screen capture",value:model.status?.health.frame_status ?? "Offline")
+            if let health = model.status?.health, let engine = health.engineMemory {
+                LabeledContent("Engine memory", value: engine)
+                if let images = health.imageMemory {
+                    LabeledContent("Screen images in use", value: images)
+                    Text("Screen images count toward engine memory. Peaks cover this engine run and may occur at different times.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
             AudioCleanupNotice(status: model.status)
             LabeledContent("Audio pipeline",value:model.status?.health.audio_status ?? "Offline")
             if let sources=model.status?.sources {

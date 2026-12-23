@@ -279,3 +279,7 @@ All 13 audio manager tests, both private journal tests and the offline watchdog 
 Audio intent publication now creates an exclusive temporary file, retries occupied slots within a fixed limit and refuses records above the reader's size limit. The writer and recovery scan reject linked data or journal directories. A blocked scan records an error while allowing independent expiry work to proceed.
 
 Three isolated Rust fixtures passed using the journal helper and intent serialization code with cached dependencies. They cover abandoned partial files, previous record preservation, writer lease release, oversized updates and linked paths. The integration modules passed syntax checks. Elevated system memory pressure deferred the full engine build and database recovery suite. No installed changes.
+
+### Engine and recovery follow-up
+
+After system pressure normalized, the offline engine library passed all ten audio ring tests, including active leases, abandoned writes, deletion conflicts, restart recovery and expiry. The held workspace engine compiled and its isolated refusal test exited before any capture markers. No live capture, installation or device changes.

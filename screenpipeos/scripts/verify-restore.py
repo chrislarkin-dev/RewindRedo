@@ -144,12 +144,33 @@ with tempfile.TemporaryDirectory(prefix="RewindRestore-") as folder:
                             (str(old/media),"record_deleted","fixture",stamp))
     repair("--apply",expected=False)
     assert not list(new.glob("db.before-relocation-*.sqlite"))
+    def fingerprint(path):
+        f = path.stat()
+        return f"{f.st_dev}:{f.st_ino}:{f.st_size}:{f.st_mtime_ns}"
     with contextlib.closing(sqlite3.connect(new/"db.sqlite")) as fixture:
         with fixture:
             fixture.execute("DELETE FROM audio_media_delete_jobs WHERE file_fingerprint='fixture'")
-            fixture.execute("UPDATE audio_chunks SET original_audio_path=file_path WHERE id=1")
+            fixture.execute("UPDATE audio_chunks SET original_audio_path=file_path,audio_file_fingerprint=? WHERE id=1",(fingerprint(old/media),))
             fixture.execute("INSERT INTO audio_chunks(file_path,timestamp,original_audio_path,evicted_at) VALUES('',?,?,?)",
                             (stamp,str(old/"data/expired.wav"),stamp))
+    original_bytes = (old/media).read_bytes()
+    (new/media).write_bytes(original_bytes[:-1]+b"x")
+    unchanged = digest(new)
+    repair(expected=False)
+    repair("--apply",expected=False)
+    assert unchanged == digest(new)
+    (new/media).write_bytes(original_bytes)
+    preserved = old/"data/unchanged.wav"
+    (old/media).rename(preserved)
+    try:
+        (old/media).write_bytes(original_bytes)
+        repair("--apply",expected=False)
+        assert unchanged == digest(new)
+        assert not list(new.glob("db.before-relocation-*.sqlite"))
+    finally:
+        preserved.replace(old/media)
+    offline = root/"Offline copy"
+    shutil.copytree(new,offline)
     repair("--apply")
     assert digest(old)==before
     assert len(list(new.glob("db.before-relocation-*.sqlite")))==1
@@ -159,7 +180,13 @@ with tempfile.TemporaryDirectory(prefix="RewindRestore-") as folder:
         for table,column in (("frames","snapshot_path"),("video_chunks","file_path"),("audio_chunks","file_path")):
             path = Path(reader.execute(f"SELECT {column} FROM {table} WHERE id=1").fetchone()[0])
             assert path.parent == new/"data" and path.is_file()
+        assert reader.execute("SELECT audio_file_fingerprint FROM audio_chunks WHERE id=1").fetchone()==(fingerprint(new/media),)
+    prior = fingerprint(old/media)
     old.rename(root/"Original offline")
+    sp.run([sys.executable,helper,old,offline,"--apply"],check=True,capture_output=True,timeout=30)
+    with contextlib.closing(sqlite3.connect(offline/"db.sqlite")) as reader:
+        assert reader.execute("SELECT file_path,audio_file_fingerprint FROM audio_chunks WHERE id=1").fetchone()==(str(offline/media),prior)
+    print("PASS copied audio identity, replaced original, same-size mismatch and unavailable original")
     with browse(new) as get:
         assert get("/history/audio/1")== (new/media).read_bytes()
         for frame,channel in ((1,2),(2,0)):

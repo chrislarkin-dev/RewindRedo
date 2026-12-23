@@ -10,6 +10,7 @@ import contextlib
 import os
 from pathlib import Path
 import sqlite3
+import stat
 import subprocess
 import time
 
@@ -50,7 +51,73 @@ def check_audio_work(conn, new):
             raise SystemExit("Pending audio deletion. Finish cleanup before relocation.")
 
 
-def preview(conn, old, new):
+def identity(info):
+    # Match the Unix metadata used by audio_media::file_fingerprint.
+    return f"{info.st_dev}:{info.st_ino}:{info.st_size}:{max(info.st_mtime_ns, 0)}"
+
+
+def verified_identity(original, copy, expected):
+    if original.resolve() != original or copy.resolve() != copy:
+        raise SystemExit("Redirected audio path. No identities changed.")
+    try:
+        source = original.lstat()
+    except FileNotFoundError:
+        return None
+    dest = copy.lstat()
+    if (not stat.S_ISREG(source.st_mode) or not stat.S_ISREG(dest.st_mode)
+            or dest.st_nlink != 1 or source.st_size != dest.st_size or not dest.st_size
+            or identity(source) != expected or os.path.samestat(source, dest)):
+        raise SystemExit("Audio identity mismatch. Check the original and copy.")
+
+    def direct(path, flags):
+        return os.open(path, flags | os.O_NOFOLLOW | os.O_NONBLOCK)
+
+    with open(original, "rb", opener=direct) as left, open(copy, "rb", opener=direct) as right:
+        def stable():
+            for path, stream, before in ((original, left, source), (copy, right, dest)):
+                current = os.fstat(stream.fileno())
+                if (identity(current) != identity(before) or current.st_ctime_ns != before.st_ctime_ns
+                        or not os.path.samestat(current, path.lstat())):
+                    raise SystemExit("Audio changed during verification. Retry with a stopped copy.")
+        stable()
+        while True:
+            chunk = left.read(1024 * 1024)
+            if chunk != right.read(1024 * 1024):
+                raise SystemExit("Audio bytes differ. Restore a fresh copy.")
+            if not chunk:
+                break
+        stable()
+    return identity(dest)
+
+
+def audio_identities(conn, old, new, update):
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(audio_chunks)")}
+    if "audio_file_fingerprint" not in columns:
+        return (0, 0)
+    prefix = str(old) + "/"
+    rows = conn.execute(
+        "SELECT id,file_path,audio_file_fingerprint FROM audio_chunks "
+        "WHERE substr(file_path,1,?)=? AND audio_file_fingerprint IS NOT NULL "
+        "AND audio_file_fingerprint NOT IN ('','absent','unverified') ORDER BY id",
+        (len(prefix), prefix))
+    verified = offline = 0
+    for key, path, expected in rows:
+        copied = verified_identity(Path(path), new / path[len(prefix):], expected)
+        if copied is None:
+            offline += 1
+            continue
+        verified += 1
+        if update:
+            changed = conn.execute("UPDATE audio_chunks SET audio_file_fingerprint=? "
+                                   "WHERE id=? AND audio_file_fingerprint=?",
+                                   (copied, key, expected)).rowcount
+            if changed != 1:
+                raise SystemExit("Audio record changed. Rolled back.")
+    print("Audio identities verified", verified, "originals unavailable", offline)
+    return verified, offline
+
+
+def preview(conn, old, new, update=False):
     check_audio_work(conn, new)
     source = str(old) + "/"
     total = invalid = 0
@@ -71,7 +138,7 @@ def preview(conn, old, new):
         raise SystemExit("Incomplete or redirected copy. No paths changed.")
     if not total:
         raise SystemExit("No matching paths. Check the original folder or whether the copy is already updated.")
-    return total
+    return total, audio_identities(conn, old, new, update)
 
 
 def media_integrity(conn):
@@ -100,7 +167,7 @@ def relocate(old, new, apply):
     with contextlib.closing(sqlite3.connect(db.as_uri()+"?mode=rw",uri=True,timeout=1)) as writer:
         with writer:
             writer.execute("BEGIN IMMEDIATE")
-            if preview(writer,old,new) != expected:
+            if preview(writer,old,new,update=True) != expected:
                 raise SystemExit("The media list changed. Try a fresh copy.")
             changed = 0
             for table,column in targets:
@@ -116,7 +183,7 @@ def relocate(old, new, apply):
                     "WHERE substr(original_audio_path,1,?)=?",
                     (str(new)+"/",len(source)+1,len(source),source))
             check_audio_work(writer, new)
-            if changed != expected or not media_integrity(writer):
+            if changed != expected[0] or not media_integrity(writer):
                 raise SystemExit("Unexpected database change. Rolled back.")
     print("Updated media references in copied history",changed)
 

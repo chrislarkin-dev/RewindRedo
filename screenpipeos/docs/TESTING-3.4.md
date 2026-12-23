@@ -313,3 +313,9 @@ All 15 offline audio ring tests passed. Cases covered a same-size replacement, r
 The relocation helper now refuses a copied history with unfinished journal entries, redirected journal folders, pending deletion jobs or hard-linked media. It updates original audio lookup paths during the same transaction as media paths, preserving the empty live paths of expired rows. File identity metadata is left unchanged.
 
 The disposable restore suite passed using the workspace browse-only bundle. It covered legacy databases without journal tables, missing and redirected files, blocked recovery work, unchanged originals, backup creation, search and decoded frames with the original offline. No installed changes or live capture. Verified identity updates for independent copies remain open.
+
+### Verified identities for relocated audio
+
+Relocation now checks the available original against the recorded Unix file metadata, compares bytes in bounded blocks and rechecks open files and paths before updating the copy in the database transaction. Missing originals keep their old identity so an offline restore can proceed without granting fresh deletion authority. Legacy rows without recorded identities remain unchanged.
+
+The disposable restore suite passed with an identical copy, a same-size content mismatch, an identical replacement of the original, and an unavailable original. It also verified expired paths, backup creation, search and media retrieval with the source offline. Both mismatch cases stopped before modifying the database. No personal history or installed software was changed.

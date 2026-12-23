@@ -506,6 +506,50 @@ mod tests {
             b"different user content at the same path"
         );
     }
+    #[cfg(target_os = "macos")]
+    #[tokio::test]
+    #[ignore = "requires the workspace RewindMedia helper"]
+    async fn encoded_pair_survives_interrupted_registration() {
+        use screenpipe_audio::utils::ffmpeg::{read_audio_from_file, write_audio_to_file};
+        let (_temp, root, db) = setup().await;
+        let data = root.join("data");
+        let mut pair = Vec::new();
+        for (name, hz) in [("input", 440.0_f32), ("output", 880.0)] {
+            let path = data.join(format!("{name}.mp4"));
+            let mut intent = AudioWriteIntent::new(path.to_string_lossy().into_owned(), now(), 1.0);
+            let lease = intent.writer_lease();
+            write_intent(&data, &intent).unwrap();
+            let samples: Vec<f32> = (0..16000)
+                .map(|i| 0.25 * (std::f32::consts::TAU * hz * i as f32 / 16000.0).sin())
+                .collect();
+            write_audio_to_file(&samples, 16000, &path, false).unwrap();
+            intent.ready = true;
+            let journal = write_intent(&data, &intent).unwrap();
+            pair.push((intent, journal, lease, hz));
+        }
+        assert_eq!(run_once(&db, &root, now()).await.unwrap().recovered, 0);
+        // Simulate cancellation after both encodes but before either SQL insert.
+        let finished: Vec<_> = pair.into_iter().map(|(i, j, _, hz)| (i, j, hz)).collect();
+        let report = run_once(&db, &root, now()).await.unwrap();
+        assert_eq!((report.recovered, report.errors), (2, 0));
+        assert_eq!(run_once(&db, &root, now()).await.unwrap().recovered, 0);
+        for (intent, journal, hz) in finished {
+            assert!(!journal.exists());
+            let paths: Vec<String> = sqlx::query_scalar(
+                "SELECT file_path FROM audio_chunks WHERE audio_write_id=? AND transcription_status='pending'"
+            ).bind(&intent.id).fetch_all(&db.pool).await.unwrap();
+            assert_eq!(paths, vec![intent.file_path]);
+            let (pcm, rate) = read_audio_from_file(Path::new(&paths[0])).unwrap();
+            assert_eq!(rate, 16000);
+            assert!((14400..=19200).contains(&pcm.len()));
+            assert!(pcm.iter().all(|v| v.is_finite()));
+            // Measure the middle half second to exclude codec padding.
+            let middle = &pcm[4000..12000];
+            let cycles = middle.windows(2).filter(|w| w[0] <= 0.0 && w[1] > 0.0).count();
+            assert!((cycles as f32 * 2.0 - hz).abs() < 8.0);
+        }
+    }
+
     #[tokio::test]
     async fn journal_recovers_once_and_deliberate_deletion_wins() {
         let (_temp, root, db) = setup().await;

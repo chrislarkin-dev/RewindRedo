@@ -289,3 +289,9 @@ After system pressure normalized, the offline engine library passed all ten audi
 Managed shutdown now evaluates queue state, in-flight writes and prior failures under the same accounting lock. The drain loop and tests use the same polling decision. Two synthetic inputs produced distinct SQLite registrations in a disposable store. Replaying either intent preserved its ID. Simulated deadline expiry with queued, in-flight or cancelled work never reported a clean finish.
 
 All 15 audio manager tests passed along with the offline watchdog and safety notice checks. The fixture uses placeholder bytes and simulated elapsed time. It does not exercise an encoder, real devices or physical suspension. The installed app was unchanged.
+
+### Native AAC recovery after interrupted registration
+
+All 11 audio ring fixtures passed on macOS. The new case also passed twice independently. The native helper encoded generated 440 Hz and 880 Hz signals. Recovery skipped both while writer leases were held, then registered each once after simulated cancellation before SQLite insertion. A second pass recovered nothing. Decoding the registered files confirmed duration bounds, finite samples and the correct tone for each source. No audio hardware, playback or installed app changes were involved.
+
+With the workspace RewindMedia helper built, run `cargo +1.93.1 test --offline --locked -j 1 -p screenpipe-engine --lib audio_ring::tests::encoded_pair_survives_interrupted_registration --no-default-features --features metal,redact-onnx-cpu,rewind-lab -- --ignored --exact`.

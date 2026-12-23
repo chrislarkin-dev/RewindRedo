@@ -93,8 +93,10 @@ actor LocalEngine {
         task.currentDirectoryURL = repo
         task.arguments = arguments
         var settings = env
+        #if !INTEGRATED_WAKE_TEST
         settings["HOME"] = FileManager.default.homeDirectoryForCurrentUser.path
         settings["TMPDIR"] = FileManager.default.temporaryDirectory.path
+        #endif
         settings["PATH"] = runtimePath
         settings["SCREENPIPE_DATA_DIR"] = env["SCREENPIPEOS_DATA_DIR"] ?? repo.appendingPathComponent(".screenpipeos-data").path
         settings["SCREENPIPE_NO_REMINDERS"] = "1"

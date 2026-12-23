@@ -16,7 +16,8 @@ const quarter=!offline&&process.argv[4]==='--quarter';
 const extended=quarter||(!offline&&process.argv[4]==='--extended');
 const wake=quarter&&mode==='mic'&&process.argv[5]==='--simulate-wake';
 const route=quarter&&mode==='playback'&&process.argv[5]==='--route-tone';
-const physical=extended&&!quarter&&mode==='mic'&&process.argv[5]==='--manual-wake';
+const integrated=extended&&!quarter&&mode==='mic'&&process.argv[5]==='--integrated-wake';
+const physical=integrated||(extended&&!quarter&&mode==='mic'&&process.argv[5]==='--manual-wake');
 const systemOutput=extended&&!quarter&&mode==='playback'&&process.argv[5]==='--system-output';
 const expected=offline?(process.argv[2]?3:2):(wake||route||physical||systemOutput)?6:extended?5:4;
 assert.equal(process.argv.length,expected,'Unexpected test arguments');
@@ -75,9 +76,11 @@ try{
   if(extended)env.REWIND_LAB_DURATION=quarter?'quarter':'extended';
   const log=root+'/Library/Application Support/RewindRedo/Safety/'+port+'.log';
   const events=async file=>(await readFile(file,'utf8').catch(()=>'' )).trim().split('\n').map(l=>l.split(' ').at(-1)).filter(s=>/^[A-Za-z]+$/.test(s));
+  const launch=integrated?await (await import('./integrated-lab.mjs')).prepare(root):null;
   if(!offline)assert.equal(pressure(),'1','Memory pressure changed during setup');
   safe=false;
-  const pid=await startSupervised(args,env);
+  const native=launch?await launch(env,port):null;
+  const pid=native?.pid??await startSupervised(args,env);
   const start=performance.now(),limit=offline?8000:quarter?900000:extended?180000:screen?18000:52000;
   let played=false,attempted=false;
   let halfway=null,nextReport=60000,routeTried=false,routed=false,afterRecovery=null;
@@ -111,7 +114,13 @@ try{
         halfway=Number(query('SELECT count(*) FROM '+table,dir+'/db.sqlite'));
       }catch(error){console.error(error.message);halfway=-1;}
       console.log({halfway});
-      if(physical&&halfway>0)console.log('Ready for manual sleep and wake');
+      if(physical&&halfway>0){
+        const stages=await events(dir+'/rewind-health.log');
+        if(stages.includes('AudioReady')&&stages.includes('ObserverReady')&&!stages.includes('ObserverExited')){
+          console.log('Ready for manual sleep and wake');
+          await writeFile(root+'/ready','ready');
+        }
+      }
     }
     if(systemOutput&&!routeTried&&elapsed>=95000&&halfway>0&&
        (await events(dir+'/rewind-health.log')).includes('AudioReady')){
@@ -141,7 +150,13 @@ try{
         played=true;
       }catch{console.error('Playback signal unavailable');}
     }
-    if(!sent&&elapsed>=limit){sent=true;await emergency(port).catch(()=>{});}
+    if(!sent&&elapsed>=limit){
+      sent=true;
+      if(native)await writeFile(root+'/finish','stop');
+      else await emergency(port).catch(()=>{});
+    }
+    if(native&&elapsed>limit+3000&&!marks.includes('EmergencyStop'))await emergency(port).catch(()=>{});
+
     if(elapsed>(extended?limit+18000:70000))throw Error('Exit unverified');
     await wait(200);
   }
@@ -157,6 +172,10 @@ try{
     const stoppedAt=await timestamp(dir+'/rewind-health.log','Stopped');
     const exitAt=await timestamp(log,'Exited');
     console.log({stopToExitMs:exitAt-sentAt,afterStoppedMs:stoppedAt===null?null:exitAt-stoppedAt});
+  }
+  if(native){
+    assert.equal(await Promise.race([native.exited,wait(3000).then(()=>-1)]),0);
+    assert(journal.includes('ObserverReady')&&!journal.includes('ObserverExited'));
   }
   assert(!marks.includes('ForcedExit'));
   if(mode==='hold'){

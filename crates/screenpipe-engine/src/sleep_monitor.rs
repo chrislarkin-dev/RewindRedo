@@ -426,6 +426,11 @@ pub fn start_sleep_monitor() {
         }
     });
 
+    #[cfg(feature = "rewind-lab")]
+    let observed = std::env::var("REWIND_LAB_SOURCE").as_deref() == Ok("monitor")
+        || (std::env::var("REWIND_INTEGRATED_WAKE").as_deref() == Ok("1")
+            && std::env::var("REWIND_LAB_SOURCE").as_deref() == Ok("mic"));
+
     // Thread 3: NSWorkspace notification observers for system sleep/wake.
     // These are still useful for the RECENTLY_WOKE flag and telemetry.
     std::thread::spawn(move || {
@@ -467,10 +472,10 @@ pub fn start_sleep_monitor() {
                 },
             );
 
-            // Limit the experimental lifetime change to the dedicated probe.
+            // Only the probe and integrated lab service the main event queue.
             // Its main thread services Cocoa events, unlike the CLI runtime.
             #[cfg(feature = "rewind-lab")]
-            if std::env::var("REWIND_LAB_SOURCE").as_deref() == Ok("monitor") {
+            if observed {
                 // Notification observers alone do not keep a worker run loop alive.
                 // An idle source keeps the observer guards in scope without polling.
                 use cidre::cf;
@@ -487,7 +492,7 @@ pub fn start_sleep_monitor() {
             }
             debug!("Sleep/wake notification observers registered successfully");
             #[cfg(feature = "rewind-lab")]
-            if std::env::var("REWIND_LAB_SOURCE").as_deref() == Ok("monitor") {
+            if observed {
                 crate::rewind_diagnostics::record(crate::rewind_diagnostics::Event::ObserverReady);
             }
 
@@ -495,7 +500,7 @@ pub fn start_sleep_monitor() {
             // This will block forever, which is fine since we're in a dedicated thread
             ns::RunLoop::current().run();
             #[cfg(feature = "rewind-lab")]
-            if std::env::var("REWIND_LAB_SOURCE").as_deref() == Ok("monitor") {
+            if observed {
                 crate::rewind_diagnostics::record(crate::rewind_diagnostics::Event::ObserverExited);
             }
         }));

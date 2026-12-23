@@ -215,3 +215,9 @@ This was the non-recording observer. No media or production history was accessed
 Built a disposable macOS bundle for attended microphone-only testing. The native LocalEngine controller uses its bundled Node controller, watchdog, signed media helper, rules library and lab engine. A test entry point substitutes for the interactive window. The main thread services macOS events while the engine works on a separate thread. The installed app, its recording hold and production history are untouched.
 
 The normal engine hold, lab source rejection, 16 SQLite fixture checks and disposable bundle signature verification passed. Memory pressure blocked the first live launch before device access.
+
+### First integrated trial
+
+The disposable app started a single managed microphone session. Its native controller checked the same engine PID before stopping it via the bundled watchdog. Two chunks before sleep, three at the first resumed-write check and four at exit. No frames. Both independent database readers agreed, and shutdown completed in 291 ms with all audio markers in order. MacSleep to MacWake was about 2.5 seconds. This was a short notification cycle, not an extended sleep result.
+
+For attended testing, build the lab as above. Compile the native probe from the workspace root with `swiftc -parse-as-library -D HISTORY_PROBE -D INTEGRATED_WAKE_TEST -target arm64-apple-macosx14.0 -module-cache-path screenpipeos/native/.build/ModuleCache screenpipeos/native/Sources/*.swift screenpipeos/native/VerifyIntegratedWake.swift -o screenpipeos/native/.build/VerifyIntegratedWake`. With the matching workspace app available run `node screenpipeos/scripts/test-lab.mjs mic --live --extended --integrated-wake`. Wait for readiness before initiating physical sleep. This is a test-only native entry point in a temporary signed bundle. It does not drive the interactive window or alter installed recording controls.

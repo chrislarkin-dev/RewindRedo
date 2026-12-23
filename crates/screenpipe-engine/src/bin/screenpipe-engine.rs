@@ -294,9 +294,28 @@ fn setup_logging(
     Ok(guard)
 }
 
+fn main() -> anyhow::Result<()> {
+    #[cfg(all(target_os = "macos", feature = "rewind-lab"))]
+    if env!("CARGO_BIN_NAME") == "rewind-lab"
+        && std::env::var("REWIND_INTEGRATED_WAKE").as_deref() == Ok("1")
+    {
+        use cidre::{cf, dispatch};
+        let (tx, rx) = std::sync::mpsc::channel();
+        dispatch::Queue::main().async_once(move || { let _ = tx.send(()); });
+        cf::RunLoop::run_in_mode(cf::RunLoopMode::default(), 0.15, false);
+        rx.try_recv().map_err(|_| anyhow::anyhow!("Main queue unavailable"))?;
+        let worker = std::thread::spawn(engine_main);
+        while !worker.is_finished() {
+            cf::RunLoop::run_in_mode(cf::RunLoopMode::default(), 0.1, false);
+        }
+        return worker.join().map_err(|_| anyhow::anyhow!("Lab worker failed"))?;
+    }
+    engine_main()
+}
+
 #[tokio::main]
 #[tracing::instrument]
-async fn main() -> anyhow::Result<()> {
+async fn engine_main() -> anyhow::Result<()> {
     // dhat heap profiler — must be the first thing in main.
     // Writes dhat-heap.json on drop (Ctrl+C / graceful exit).
     #[cfg(feature = "heap-prof")]

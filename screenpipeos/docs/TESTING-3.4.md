@@ -463,3 +463,9 @@ The test allocator is isolated to the frame_allocations test binary. It measures
 Eleven standalone Swift fixture groups passed. All three commands support independent shortcut assignments and button visibility in the settings model. Tests covered disabled defaults, case normalization, conflicting bindings, preservation of prior assignments, removal and validation when decoding saved preferences.
 
 No shortcuts were registered, settings written to the installed app or capture commands activated. Global conflict detection and the live UI remain pending.
+
+### Populated browse memory and simulated shortcut registration
+
+Two isolated runs each completed 20 empty searches and 20 populated searches covering 1,000 distinct synthetic text records across three display labels. Engine process peaks were 27.0 and 26.8 MiB. Both engines exited cleanly with capture disabled. These short runs do not measure a media library, live recording or OCR.
+
+Twelve standalone Swift fixture groups passed, including failed registration rollback, routing after swapping keys and release on clearing controls. No global keys were registered.

@@ -90,3 +90,46 @@ extension ManualSnapshot {
         }
     }
 }
+
+extension ManualSnapshot {
+    // Register keys independently of commands. Routing switches only once all
+    // new keys are available, so swapping two bindings needs no re-registration.
+    @MainActor final class ShortcutRegistry {
+        typealias Release = () -> Void
+        typealias Register = (Shortcut) throws -> Release
+        private let register: Register
+        private var releases: [Shortcut: Release] = [:]
+        private(set) var controls = Controls()
+        private var updating = false
+        enum RegistryError: Error { case busy }
+
+        init(register: @escaping Register) { self.register = register }
+
+        func command(for key: Shortcut) -> Command? {
+            guard !updating else { return nil }
+            return controls.shortcuts.first { $0.value == key }?.key
+        }
+
+        func apply(_ next: Controls) throws {
+            guard !updating else { throw RegistryError.busy }
+            updating = true
+            defer { updating = false }
+            var staged: [Shortcut: Release] = [:]
+            do {
+                for command in Command.allCases {
+                    guard let key = next.shortcuts[command], releases[key] == nil else { continue }
+                    staged[key] = try register(key)
+                }
+            } catch {
+                for release in staged.values { release() }
+                throw error
+            }
+            let needed = Set(next.shortcuts.values)
+            for key in Set(releases.keys).subtracting(needed) {
+                releases.removeValue(forKey: key)?()
+            }
+            releases.merge(staged) { current, _ in current }
+            controls = next
+        }
+    }
+}

@@ -7,6 +7,8 @@ import json
 from pathlib import Path
 import signal
 import socket
+import sqlite3
+from contextlib import closing
 import subprocess as sp
 import tempfile
 import time
@@ -68,6 +70,29 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="rr-memory-") as roo
         final, peak = sample()
         print("PASS isolated browse-only engine, 20 empty searches, capture disabled")
         print("Engine MiB before, after, process peak", *(round(v/1048576, 1) for v in (baseline, final, peak)))
+        # The store was created by this test and verified by sample(). No
+        # media, titles or history are imported from the installed app.
+        with closing(sqlite3.connect(store / "db.sqlite")) as db:
+            with db:
+                db.executemany(
+                    "INSERT INTO frames(timestamp,full_text,app_name,window_name,device_name)"
+                    " VALUES(?,?,?,?,?)",
+                    ((f"2026-12-16T16:{i // 60:02d}:{i % 60:02d}Z",
+                      f"FixtureGroup{i % 20:02d} row {i} " + "synthetic text " * 50,
+                      "Fixture", "Test window", f"Display {i % 3}") for i in range(1000)))
+        seeded, _ = sample()
+        observed = set()
+        for i in range(20):
+            key = f"FixtureGroup{i:02d}"
+            rows = get(f"/history?q={key}&limit=50")["items"]
+            assert len(rows) == 50
+            assert all(row["kind"] == "screen" and key in row["text"] for row in rows)
+            observed.update(row["record_id"] for row in rows)
+        assert len(observed) == 1000
+        populated, peak = sample()
+        print("PASS 20 populated searches matched 1000 distinct synthetic screen records")
+        print("Engine MiB seeded, after, process peak",
+              *(round(v/1048576, 1) for v in (seeded, populated, peak)))
     finally:
         if process.poll() is None:
             process.send_signal(signal.SIGINT)

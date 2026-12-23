@@ -6,7 +6,7 @@ import Foundation
 
 @main struct VerifyManualSnapshot {
     typealias S = ManualSnapshot
-    static func main() throws {
+    @MainActor static func main() throws {
         var controls = S.Controls()
         precondition(controls.buttons.isEmpty && controls.shortcuts.isEmpty)
         let firstKey = try S.Shortcut("A", [.command, .control])
@@ -45,6 +45,36 @@ import Foundation
             } catch is S.ControlError {}
         }
         print("PASS independent snapshot buttons and shortcuts, collision checks and settings round trip")
+        var held = Set<S.Shortcut>()
+        var registrations = 0
+        var blockedKey: S.Shortcut?
+        let registry = S.ShortcutRegistry { key in
+            if key == blockedKey { throw S.ControlError.reserved }
+            precondition(held.insert(key).inserted)
+            registrations += 1
+            return { precondition(held.remove(key) != nil) }
+        }
+        try registry.apply(savedControls)
+        let replacementKey = try S.Shortcut("p", [.control, .option])
+        var candidate = savedControls
+        try candidate.assign(replacementKey, to: .allScreens)
+        blockedKey = try S.Shortcut("z", [.command, .control])
+        try candidate.assign(blockedKey, to: .activeApp)
+        candidate.show(true, for: .focusedWindow)
+        do { try registry.apply(candidate); fatalError("Failed registration committed") }
+        catch S.ControlError.reserved {}
+        precondition(registry.controls == savedControls && held == Set(savedControls.shortcuts.values))
+        precondition(registry.command(for: firstKey) == .allScreens && registry.command(for: replacementKey) == nil)
+        var swapped = savedControls
+        try swapped.assign(nil, to: .allScreens)
+        try swapped.assign(firstKey, to: .activeApp)
+        try swapped.assign(secondKey, to: .allScreens)
+        let previousRegistrations = registrations
+        try registry.apply(swapped)
+        precondition(registry.command(for: firstKey) == .activeApp && registrations == previousRegistrations)
+        try registry.apply(S.Controls())
+        precondition(held.isEmpty && registry.command(for: firstKey) == nil)
+        print("PASS simulated shortcut rollback, binding swap and release")
         let focus = S.Focus(owner: 7, window: 20)
         let normal = S.Policy(permitted: true, paused: false, scheduled: true, recording: true, oneShotEnabled: false)
         let original = UUID()

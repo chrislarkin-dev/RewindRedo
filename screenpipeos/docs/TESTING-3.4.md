@@ -555,3 +555,9 @@ The optional writer probe uses the actual SnapshotWriter on already fitted synth
 Three full Rust matrices each returned a failing exit status with 236 of 240 line matches. The original, quality 92 and quality 80 each matched 48 of 48. Quality 85 missed size 18 on muted dark. Quality 60 missed size 14 on dark, muted light and muted dark. All misses occurred at the fitted 8K scale. Unrelated-word controls stayed clear. ImageIO separately passed 144 of 144.
 
 These are native search highlight checks on synthetic crops, not live indexing results. Quality numbers are not interchangeable across encoders. No installed settings or recording behavior changed.
+
+### Bounded search highlight retry · partial recovery
+
+The native highlighter now tries one additional accurate Vision pass for small images up to 262,144 pixels and 1,024 pixels per side. It enlarges a grayscale copy twofold, retains original matches and adds nonoverlapping matches. Language correction remains off. Larger images retain the original path.
+
+Two runs of the selected approach matched 239 of 240 synthetic Rust writer lines, up from 236. The probe still fails for muted dark size 14 at fitted 8K scale and quality 60. The ImageIO check passed all 144 lines and unrelated-word controls remained clear. The limit covers the retry raster, not Vision working memory. These tests do not demonstrate improved whole-screen indexing. No installed changes.

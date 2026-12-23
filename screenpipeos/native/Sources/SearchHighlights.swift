@@ -35,6 +35,28 @@ struct SearchHighlights {
     // Vision returns normalized coordinates from the bottom left.
     func boxes(in image: CGImage) throws -> [CGRect] {
         guard pattern != nil else { return [] }
+        let first = try recognize(image)
+        // Small JPEG crops can lose individual words. Give Vision one additional
+        // pass, capped at one megapixel. Keep original normalized coordinates.
+        guard !Task.isCancelled, image.width <= 1024, image.height <= 1024,
+              image.width * image.height <= 262144,
+              let context = CGContext(data: nil, width: image.width * 2, height: image.height * 2,
+                                      bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: CGColorSpaceCreateDeviceGray(),
+                                      bitmapInfo: CGImageAlphaInfo.none.rawValue)
+        else { return first }
+        context.interpolationQuality = .medium
+        context.draw(image, in: CGRect(x: 0, y: 0, width: context.width, height: context.height))
+        guard let enlarged = context.makeImage(), !Task.isCancelled,
+              let retry = try? recognize(enlarged) else { return first }
+        var result = first
+        for box in retry where !result.contains(where: { $0.intersects(box) }) {
+            result.append(box)
+        }
+        return result
+    }
+
+    private func recognize(_ image: CGImage) throws -> [CGRect] {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.usesLanguageCorrection = false

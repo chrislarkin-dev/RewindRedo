@@ -89,7 +89,27 @@ impl Writes {
         state.active != 0 || !empty()
     }
 
-    pub(super) fn failed(&self) -> bool {
+    pub(super) fn poll_delay(
+        &self,
+        empty: impl FnOnce() -> bool,
+        shutdown_elapsed: Option<Duration>,
+        drain_elapsed: Duration,
+    ) -> Option<Duration> {
+        if !self.pending(empty) {
+            return None;
+        }
+        next_poll(shutdown_elapsed, drain_elapsed)
+    }
+
+    // A finished poll loop can mean either completion or expiry.
+    // Read all three conditions together after the consumer has been stopped.
+    pub(super) fn complete(&self, empty: impl FnOnce() -> bool) -> bool {
+        let state = self.state.lock().unwrap();
+        !state.failed && state.active == 0 && empty()
+    }
+
+    #[cfg(test)]
+    fn failed(&self) -> bool {
         self.state.lock().unwrap().failed
     }
 }
@@ -135,5 +155,78 @@ mod write_tests {
         second.persisted();
         assert!(!writes.pending(|| true));
         assert!(writes.failed());
+    }
+}
+
+#[cfg(test)]
+mod combined_shutdown {
+    use super::*;
+    use screenpipe_db::{
+        audio_media::{write_intent, AudioWriteIntent},
+        DatabaseManager,
+    };
+
+    #[tokio::test]
+    async fn last_two_sources_register_before_clean_shutdown() {
+        let root = tempfile::tempdir().unwrap();
+        let db = DatabaseManager::new(
+            root.path().join("db.sqlite").to_str().unwrap(),
+            Default::default(),
+        )
+        .await
+        .unwrap();
+        let writes = Writes::default();
+        let (tx, rx) = crossbeam::channel::bounded(2);
+        tx.send("mic").unwrap();
+        tx.send("playback").unwrap();
+        let empty = || rx.is_empty();
+        let deadline = |elapsed| {
+            writes.poll_delay(empty, Some(Duration::from_millis(elapsed)), Duration::ZERO)
+        };
+        let mut ids = Vec::new();
+        for _ in 0..2 {
+            let (source, guard) = writes.take(|| rx.try_recv()).unwrap();
+            let path = root.path().join(format!("{source}.wav"));
+            let mut intent =
+                AudioWriteIntent::new(path.to_string_lossy().into_owned(), chrono::Utc::now(), 1.0);
+            let lease = intent.writer_lease();
+            write_intent(root.path(), &intent).unwrap();
+            std::fs::write(path, b"synthetic fixture").unwrap();
+            intent.ready = true;
+            let journal = write_intent(root.path(), &intent).unwrap();
+            assert!(!writes.complete(empty));
+            assert_eq!(deadline(3490), Some(Duration::from_millis(10)));
+            let id = db.register_audio_write(&intent).await.unwrap();
+            assert_eq!(id, db.register_audio_write(&intent).await.unwrap());
+            ids.push(id);
+            std::fs::remove_file(journal).unwrap();
+            drop(lease);
+            guard.persisted();
+            assert_eq!(writes.complete(empty), empty());
+        }
+        assert_ne!(ids[0], ids[1]);
+        assert_eq!(deadline(3499), None);
+        assert!(writes.complete(empty));
+    }
+
+    #[test]
+    fn deadline_never_reports_pending_or_cancelled_chunks_as_saved() {
+        let writes = Writes::default();
+        let (tx, rx) = crossbeam::channel::bounded(2);
+        tx.send(1).unwrap();
+        tx.send(2).unwrap();
+        let empty = || rx.is_empty();
+        let expired =
+            || writes.poll_delay(empty, Some(Duration::from_millis(3500)), Duration::ZERO);
+        assert_eq!(expired(), None);
+        assert!(!writes.complete(empty));
+        let (_, first) = writes.take(|| rx.try_recv()).unwrap();
+        let (_, second) = writes.take(|| rx.try_recv()).unwrap();
+        first.persisted();
+        assert!(empty());
+        assert_eq!(expired(), None);
+        assert!(!writes.complete(empty));
+        drop(second);
+        assert!(!writes.complete(empty));
     }
 }

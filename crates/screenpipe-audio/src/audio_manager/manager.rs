@@ -464,11 +464,11 @@ impl AudioManager {
         self.device_manager.stop_all_devices().await?;
 
         let drain_start = std::time::Instant::now();
-        while self.writes.pending(|| self.recording_receiver.is_empty()) {
-            let Some(delay) = drain_budget::next_poll(
-                shutdown.map(|start| start.elapsed()),
-                drain_start.elapsed(),
-            ) else { break };
+        while let Some(delay) = self.writes.poll_delay(
+            || self.recording_receiver.is_empty(),
+            shutdown.map(|start| start.elapsed()),
+            drain_start.elapsed(),
+        ) {
             tokio::time::sleep(delay).await;
         }
 
@@ -1140,7 +1140,7 @@ impl AudioManager {
         abort_recordings(&rec).await;
 
         let _ = stop_device_monitor().await;
-        if managed && (self.writes.pending(|| self.recording_receiver.is_empty()) || self.writes.failed()) {
+        if managed && !self.writes.complete(|| self.recording_receiver.is_empty()) {
             return Err(anyhow!("Audio persistence incomplete at shutdown"));
         }
 

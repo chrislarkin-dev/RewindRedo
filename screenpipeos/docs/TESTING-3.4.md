@@ -197,3 +197,7 @@ The playback trial initially stopped before recording when the cached audio mode
 ### Live default-output switch passed
 
 Playback-only recording ran for 180 seconds. Two audio chunks were present at 90 seconds. The helper verified the macOS default output switched to HDMI for five seconds and restored the original built-in output with the input unchanged. At exit both SQLite readers agreed on five chunks and zero frames, with integrity checks OK. All cleanup markers were in order. Exit took 100 ms, including 78 ms after Stopped. Sampled peak CPU 81.1%, RSS 248256 KiB. This establishes continued chunk creation after the transition. It does not measure sample-level gaps or signal fidelity.
+
+### Physical sleep confirmed on second attempt
+
+The system power log recorded one second in sleep followed by HID-triggered wake. The revised non-recording monitor confirmed registration, MacSleep, MacWake, resumed writes, unlocked state and both stream reset requests. The earlier monitor acknowledgement timeout did not recur. The timed wait alone could not distinguish suspension, so the duration comes from the power log. This is a short physical cycle in the standalone probe. Sustained sleep, capture continuity after real suspension and packaged app behavior remain open. No production deployment.

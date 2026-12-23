@@ -21,6 +21,8 @@ The product test for 2.0 is a single request. “Find the meeting where we appro
 
 ### 3.4.2 · Return to single-source capture in stages
 
+**Latest acceptance status.** The [attended trials](TESTING-3.4.md) confirmed live playback continued across a temporary macOS default-output change. The separate non-recording observer handled a physical one-second sleep and wake. Sustained sleep, recording continuity after real suspension and verification in the packaged app remain open. Keep production on hold. The next offline task is to validate how the engine services macOS events before extending the test monitor change to the app.
+
 The v3.2.0 Hybrid library is the comparison point. Its checks covered retrieval and media, without live capture acceptance. The v3.3.0 experiment selected one app through a Core Audio process tap. The first freeze followed that test. The v3.4.0 window and separate app track implementation came later. Causation remains open. Preserve newer history, private logging and shutdown safeguards.
 
 | Safety improvement | Workspace behavior and offline check |

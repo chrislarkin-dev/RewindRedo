@@ -241,3 +241,7 @@ Added `--live --awake` to the isolated native runner for screen, mic and playbac
 The 52-second microphone and playback runs each wrote one audio chunk and zero frames. Exit took 166 ms and 110 ms respectively. Playback used a generated spoken phrase. These are write checks, not content or transcription accuracy checks. The 18-second screen retry wrote one frame and no audio and exited in 618 ms. Both database readers agreed on all three successful runs. Display shutdown remains intermittent.
 
 After building the workspace beta and the lab engine above, run `screenpipeos/scripts/build-recording-lab.sh <build-id>`. Leave Recording Lab in the workspace dist directory. Choose one source and press Start recording. Stop closes the control pipe. Early stops may produce incomplete results. The runner removes the private history after verified exit. No continuous recording, installation, or sleep test.
+
+### Awake manual stop and offline beta
+
+Closed the same pipe used by the Stop button after 12.5 seconds of native uptime. Both status signals arrived. Exit took 581 ms. One frame, no audio, both readers agreed. Closing the pipe before setup also cancelled before capture. The launcher was compiled and signature-checked, without foreground UI automation. The full workspace verify-beta.sh suite passed including synthetic speech, search, restore, watchdog and overload checks, offscreen native Hybrid and headless replay. The awake checks do not qualify suspended recording or simultaneous sources.

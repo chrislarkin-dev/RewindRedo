@@ -6,6 +6,10 @@ v3.4.2 · Build 9BB3077B.039
 
 The product test for 2.0 is a single request. “Find the meeting where we approved the blue cover, show the evidence, and draft the process for doing it again.” After the local source build, the fictional walkthrough runs without connecting an account.
 
+## Awake recording lab · v3.4.2 · Build 9BB3598C.041
+
+Short isolated microphone, playback and display trials wrote data. The offline beta passed. One of three display runs required forced termination after the display worker stopped. Before production, isolate the intermittent exit delay, repeat clean shutdown checks and separately verify sustained physical sleep recovery with permission. See [test results](TESTING-3.4.md).
+
 ## Release plan · 3.4.1 through 5.0
 
 **Production recording stays on hold.** The separate [test engine](TESTING-3.4.md) is for short, supervised experiments with a disposable history. Test one source at a time. Stop on an unexpected exit, missing output, cross-source data or a watchdog alert. No automatic resume, combined capture or per-app taps. Keep personal history and the installed app outside the experiment.

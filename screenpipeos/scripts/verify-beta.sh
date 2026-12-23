@@ -8,7 +8,7 @@ APP="$PWD/screenpipeos/dist/RewindRedo.app"
 command -v chrome-headless >/dev/null
 TEMP_ROOT=$(mktemp -d "${TMPDIR:-/tmp}/RewindRedoRules-XXXXXXXX")
 trap 'rm -rf "$TEMP_ROOT"' EXIT
-swiftc -parse-as-library -module-cache-path "$PWD/screenpipeos/native/.build/ModuleCache" screenpipeos/native/Sources/ManualSnapshot.swift screenpipeos/native/VerifyManualSnapshot.swift -o "$TEMP_ROOT/manual"
+swiftc -parse-as-library -module-cache-path "$PWD/screenpipeos/native/.build/ModuleCache" screenpipeos/native/Sources/CapturePlan.swift screenpipeos/native/Sources/ManualSnapshot.swift screenpipeos/native/VerifyManualSnapshot.swift -o "$TEMP_ROOT/manual"
 "$TEMP_ROOT/manual"
 python3 screenpipeos/scripts/verify-destination.py
 python3 screenpipeos/scripts/verify-audit.py "$APP"

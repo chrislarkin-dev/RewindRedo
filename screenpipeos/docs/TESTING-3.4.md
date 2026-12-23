@@ -361,3 +361,9 @@ The planner accepts preclassified metadata only. No command is exposed and no pi
 Both Swift fixture groups and the full native probe type check passed. The planner now rechecks policy and focus and rejects unknown or changed target lifetimes. Newly connected displays and newly eligible windows cannot expand an existing selection. Fixtures covered unplugging, protection changes, duplicate focus matches, pause and repeated checks.
 
 Lifetime tokens are simulated. The live inventory provider and save path remain pending. No hardware tests, installed changes or distribution changes.
+
+### Manual snapshot scope · offline metadata
+
+All three standalone Swift fixture groups passed with the existing CapturePlan rules. Tests exercised selected displays, application restrictions, blocked owners, spanning windows, missing and ambiguous window metadata, audio-only plans and preservation of previous skips. The native history probe passed type checking and the beta script passed shell syntax validation.
+
+This adapter accepts synthetic metadata. It does not establish live inventory continuity or enable snapshot capture. The full beta suite was not repeated.

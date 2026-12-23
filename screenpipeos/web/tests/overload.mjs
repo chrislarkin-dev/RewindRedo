@@ -25,6 +25,10 @@ try {
     await writeFile(current,rows(start,'MemoryPressure SECRET','Stopped'));
     assert.equal((await engine.status()).safetyStop,undefined);
   }
+  await writeFile(current,rows('CaptureStart','MemoryPressure','AudioShutdownFailed','AudioReleased'));
+  const failed=(await engine.status()).safetyStop;
+  assert.match(failed,/memory pressure.*Audio cleanup failed.*may be missing/);
+  assert(!failed.includes('timed out'));
   const pressure=rows('CaptureStart','MemoryPressure','AudioStopping');
   const timeout=rows('ShutdownTimeout','AudioReleased','Stopped');
   for(const rotated of [false,true]){

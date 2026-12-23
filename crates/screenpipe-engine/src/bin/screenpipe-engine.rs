@@ -2420,9 +2420,14 @@ async fn engine_main() -> anyhow::Result<()> {
     if managed_audio { diagnostics::record(HealthEvent::AudioStopping); }
     // Leave one second for process teardown before the independent watchdog.
     let budget = Duration::from_secs(if managed_audio { 4 } else { 5 });
-    let audio_clean = matches!(tokio::time::timeout(budget, audio_manager.shutdown()).await, Ok(Ok(())));
+    let shutdown = tokio::time::timeout(budget, audio_manager.shutdown()).await;
+    let audio_clean = matches!(shutdown, Ok(Ok(())));
     if !audio_clean {
-        diagnostics::record(HealthEvent::ShutdownTimeout);
+        diagnostics::record(if shutdown.is_err() {
+            HealthEvent::ShutdownTimeout
+        } else {
+            HealthEvent::AudioShutdownFailed
+        });
     } else if managed_audio {
         diagnostics::record(HealthEvent::AudioStopped);
     }

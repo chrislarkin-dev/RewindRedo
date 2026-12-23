@@ -267,3 +267,9 @@ Three offline watchdog runs passed. A synthetic child exited normally after a si
 ### Offline managed audio shutdown budget
 
 The queue drain could wait five seconds after device cleanup, beyond the four-second managed shutdown limit. Managed draining now counts device cleanup against a 3.5-second deadline, reserving up to half a second for remaining cleanup. Pending chunks after cleanup return an error. Ordinary restart retains its five-second drain window. All 11 audio manager tests passed, including three synthetic deadline cases. Watchdog and safety notice tests passed. This identifies a timeout risk. It does not establish the cause of a specific stop or guarantee persistence of the final in-flight chunk. Device teardown and final media checks require attended validation. Installed app unchanged.
+
+### Offline final audio write accounting
+
+A consumer could dequeue the last chunk before the shutdown check and still be writing it. The managed consumer now tracks that interval until file and database registration complete. It yields while idle, and shutdown checks both queued and active writes within its existing budget. A cancelled or unsuccessful write prevents a clean result. The status reader distinguishes cleanup errors from actual timeouts.
+
+All 13 audio manager tests, both private journal tests and the offline watchdog and notice suites passed. The engine entry point was syntax checked. Full engine integration, media recovery and attended device release remain unverified. No installed changes.

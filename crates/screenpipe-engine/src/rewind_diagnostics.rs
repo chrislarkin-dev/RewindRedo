@@ -51,6 +51,7 @@ pub enum Event {
     LabWritesResumed,
     StopRequested,
     ShutdownTimeout,
+    AudioShutdownFailed,
     ServerExited,
     Stopped,
     Panic,

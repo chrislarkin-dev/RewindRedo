@@ -125,6 +125,7 @@ pub struct AudioManager {
     vad_engine: Arc<Mutex<Box<dyn VadEngine + Send>>>,
     recording_handles: Arc<RecordingHandlesMap>,
     recording_sender: Arc<crossbeam::channel::Sender<AudioInput>>,
+    writes: Arc<drain_budget::Writes>,
     recording_receiver: Arc<crossbeam::channel::Receiver<AudioInput>>,
     transcription_receiver: Arc<crossbeam::channel::Receiver<TranscriptionResult>>,
     transcription_sender: Arc<crossbeam::channel::Sender<TranscriptionResult>>,
@@ -217,6 +218,7 @@ impl AudioManager {
             vad_engine,
             recording_sender: Arc::new(recording_sender),
             recording_receiver: Arc::new(recording_receiver),
+            writes: Default::default(),
             transcription_receiver: Arc::new(transcription_receiver),
             transcription_sender: Arc::new(transcription_sender),
             recording_handles: Arc::new(recording_handles),
@@ -462,7 +464,7 @@ impl AudioManager {
         self.device_manager.stop_all_devices().await?;
 
         let drain_start = std::time::Instant::now();
-        while !self.recording_receiver.is_empty() {
+        while self.writes.pending(|| self.recording_receiver.is_empty()) {
             let Some(delay) = drain_budget::next_poll(
                 shutdown.map(|start| start.elapsed()),
                 drain_start.elapsed(),
@@ -747,6 +749,8 @@ impl AudioManager {
         let filter_music = options.filter_music;
         let vad_engine = self.vad_engine.clone();
         let whisper_receiver = self.recording_receiver.clone();
+        let writes = self.writes.clone();
+        let managed = crate::core::device::managed_session();
         let metrics = self.metrics.clone();
         let meeting_detector = self.meeting_detector().await;
         let meeting_audio_tap = self.meeting_audio_tap.clone();
@@ -793,7 +797,20 @@ impl AudioManager {
             };
             let mut deferral_started: Option<std::time::Instant> = None;
 
-            while let Ok(audio) = whisper_receiver.recv() {
+            loop {
+                let (audio, write) = if managed {
+                    match writes.take(|| whisper_receiver.try_recv()) {
+                        Ok((audio, write)) => (audio, Some(write)),
+                        Err(crossbeam::channel::TryRecvError::Empty) => {
+                            tokio::time::sleep(Duration::from_millis(50)).await;
+                            continue;
+                        }
+                        Err(crossbeam::channel::TryRecvError::Disconnected) => break,
+                    }
+                } else {
+                    let Ok(audio) = whisper_receiver.recv() else { break };
+                    (audio, None)
+                };
                 metrics.record_chunk_received();
                 debug!("received audio from device: {:?}", audio.device.name);
 
@@ -923,6 +940,12 @@ impl AudioManager {
                 } else {
                     None
                 };
+
+                if let Some(write) = write {
+                    if persisted_file_path.is_some() {
+                        write.persisted();
+                    }
+                }
 
                 // Meeting live transcription has its own provider/session path.
                 // While a live session is active, do not also run the same
@@ -1117,8 +1140,8 @@ impl AudioManager {
         abort_recordings(&rec).await;
 
         let _ = stop_device_monitor().await;
-        if managed && !self.recording_receiver.is_empty() {
-            return Err(anyhow!("Audio queue did not drain before shutdown"));
+        if managed && (self.writes.pending(|| self.recording_receiver.is_empty()) || self.writes.failed()) {
+            return Err(anyhow!("Audio persistence incomplete at shutdown"));
         }
 
         Ok(())

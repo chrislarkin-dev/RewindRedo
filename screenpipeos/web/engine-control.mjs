@@ -78,6 +78,7 @@ const safetyReasons = new Map([
   ['RetryLimit','Too many audio restarts'],
   ['TeardownTimeout','Audio shutdown timed out'],
   ['ShutdownTimeout','Engine shutdown timed out'],
+  ['AudioShutdownFailed','Audio cleanup failed. Some audio may be missing'],
 ]);
 async function lastSafetyStop(dataDir) {
   // Read backwards through one session. A later cleanup fault must not
@@ -101,7 +102,7 @@ async function lastSafetyStop(dataDir) {
         const event=/^\d{13} [A-F0-9]{8}\.\d{3,} ([A-Za-z]+)$/.exec(line)?.[1];
         if(event==='CaptureStart'||event==='BrowseStart') return notice();
         if(safetyReasons.has(event))first=event;
-        if(event==='ShutdownTimeout'||event==='TeardownTimeout')timeout=event;
+        if(['ShutdownTimeout','TeardownTimeout','AudioShutdownFailed'].includes(event))timeout=event;
       }
     } catch { return notice(); }
     finally { await file?.close(); }

@@ -48,3 +48,92 @@ mod tests {
         assert_eq!(next_poll(None, ms(5000)), None);
     }
 }
+
+// Only the nonblocking dequeue and accounting share a lock. No media, file
+// work, sleeps or awaits are held under it.
+#[derive(Default)]
+pub(super) struct Writes {
+    state: std::sync::Mutex<WriteState>,
+}
+
+#[derive(Default)]
+struct WriteState {
+    active: usize,
+    failed: bool,
+}
+
+pub(super) struct InFlight<'a> {
+    owner: &'a Writes,
+    persisted: bool,
+}
+
+impl Writes {
+    pub(super) fn take<T, E>(
+        &self,
+        dequeue: impl FnOnce() -> Result<T, E>,
+    ) -> Result<(T, InFlight<'_>), E> {
+        let mut state = self.state.lock().unwrap();
+        let chunk = dequeue()?;
+        state.active += 1;
+        Ok((
+            chunk,
+            InFlight {
+                owner: self,
+                persisted: false,
+            },
+        ))
+    }
+
+    pub(super) fn pending(&self, empty: impl FnOnce() -> bool) -> bool {
+        let state = self.state.lock().unwrap();
+        state.active != 0 || !empty()
+    }
+
+    pub(super) fn failed(&self) -> bool {
+        self.state.lock().unwrap().failed
+    }
+}
+
+impl InFlight<'_> {
+    pub(super) fn persisted(mut self) {
+        self.persisted = true;
+    }
+}
+
+impl Drop for InFlight<'_> {
+    fn drop(&mut self) {
+        let mut state = self.owner.state.lock().unwrap();
+        state.active -= 1;
+        state.failed |= !self.persisted;
+    }
+}
+
+#[cfg(test)]
+mod write_tests {
+    use super::Writes;
+    #[test]
+    fn final_chunk_stays_pending_until_persisted() {
+        let writes = Writes::default();
+        let (tx, rx) = std::sync::mpsc::channel();
+        tx.send(1).unwrap();
+        assert!(writes.pending(|| false));
+        let (_, write) = writes.take(|| rx.try_recv()).unwrap();
+        assert!(writes.pending(|| true));
+        write.persisted();
+        assert!(writes.take(|| rx.try_recv()).is_err());
+        assert!(!writes.pending(|| true));
+        assert!(!writes.failed());
+    }
+
+    #[test]
+    fn cancelled_write_survives_a_later_success() {
+        let writes = Writes::default();
+        let (_, first) = writes.take(|| Ok::<_, ()>(())).unwrap();
+        let (_, second) = writes.take(|| Ok::<_, ()>(())).unwrap();
+        drop(first);
+        assert!(writes.pending(|| true));
+        second.persisted();
+        assert!(!writes.pending(|| true));
+        assert!(writes.failed());
+    }
+}

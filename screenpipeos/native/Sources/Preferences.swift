@@ -358,8 +358,16 @@ struct CapturePreferences: View {
             Toggle("Open RewindRedo when I log in",isOn:Binding(get:{login},set:{ enabled in
                 Task { @MainActor in
                     do {
-                        if enabled { try SMAppService.mainApp.register() }
-                        else {
+                        if enabled {
+                            #if LOCAL_RECORDING
+                            try HistoryStorage.prepare(HistoryStorage.support)
+                            try ResumeApproval.enableLogin(in: HistoryStorage.support) {
+                                if SMAppService.mainApp.status != .enabled { try SMAppService.mainApp.register() }
+                            }
+                            #else
+                            try SMAppService.mainApp.register()
+                            #endif
+                        } else {
                             #if LOCAL_RECORDING
                             try HistoryStorage.prepare(HistoryStorage.support)
                             try await ResumeApproval.disable(in: HistoryStorage.support, revoke: { try CommandControl.disarm() }) {
@@ -372,6 +380,9 @@ struct CapturePreferences: View {
                         }
                         login = SMAppService.mainApp.status == .enabled
                         loginNote = SMAppService.mainApp.status == .requiresApproval ? "Approve in System Settings → General → Login Items." : ""
+                    } catch CocoaError.fileWriteFileExists {
+                        login = SMAppService.mainApp.status == .enabled
+                        loginNote = "Another login change is in progress. Wait for it to finish and retry."
                     } catch {
                         login = SMAppService.mainApp.status == .enabled
                         loginNote = enabled ? error.localizedDescription : "Could not confirm login is off. Check Login Items and retry."

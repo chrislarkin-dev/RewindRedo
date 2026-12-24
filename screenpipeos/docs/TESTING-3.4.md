@@ -857,3 +857,9 @@ The standalone headless suite started at lesson seven, corrected one incorrect a
 Added Quick Help to folder choices, rules backup and review, login and emergency shutdown. Menu bar actions use system help and accessibility hints. Disabling login in local Dev now uses the same approval revocation and unregister lock as the CLI. Failure refreshes the displayed login state.
 
 Both native configurations passed type-checking. Offline login failure, contention, timeout, retry and restart fixtures passed. System menus, assistive speech and actual login registration remain untested. No installed settings changed.
+
+### Settings and CLI login ordering
+
+Local Dev Settings now acquires the same exclusive folder lock as CLI resume approval before registering login launch. A competing change reports a retry message. Settings registration does not write recording approval.
+
+Disposable folder fixtures rejected competing Settings registration during CLI validation and unregister, verified lock release after service failure and confirmed that a fresh login registration created no recording marker. Native recording and standard type-checks and controller restart fixtures passed. The tests used simulated services and did not change Login Items.

@@ -65,13 +65,30 @@ import Foundation
         precondition(!login && StopRecovery.markersAbsent(in: folder))
         print("PASS three-second login lock timeout, denied register and unregister, clean retry")
         login = true
+        func expectSettingsBusy() throws {
+            do {
+                try ResumeApproval.enableLogin(in: folder) { preconditionFailure() }
+                preconditionFailure()
+            } catch CocoaError.fileWriteFileExists {}
+        }
+        do {
+            try ResumeApproval.enableLogin(in: folder) { throw ServiceFailure.denied }
+            preconditionFailure()
+        } catch ServiceFailure.denied {}
+        try ResumeApproval.enableLogin(in: folder) {
+            try expectSettingsBusy()
+            login = true
+        }
+        precondition(login && StopRecovery.markersAbsent(in: folder))
         var off: Task<Void, Error>?
         do {
             try await ResumeApproval.publish(payload, in: folder, register: { preconditionFailure() }) {
+                try expectSettingsBusy()
                 off = Task { @MainActor in
                     try await ResumeApproval.disable(in: folder, revoke: {
                         if fm.fileExists(atPath: staged.path) { try fm.removeItem(at: staged) }
                     }) {
+                        try expectSettingsBusy()
                         login = false
                         do {
                             try await ResumeApproval.publish(payload, in: folder) { preconditionFailure() }
@@ -90,6 +107,9 @@ import Foundation
         } catch CocoaError.fileWriteUnknown {}
         try await off!.value
         precondition(!login && StopRecovery.markersAbsent(in: folder))
+        try ResumeApproval.enableLogin(in: folder) { login = true }
+        precondition(login && StopRecovery.markersAbsent(in: folder))
+        print("PASS Settings login exclusion during CLI validation and unregister, retry without approval")
         print("PASS interrupted staging cleanup, revocation before registration and exclusive unregister")
         do {
             try await ResumeApproval.publish(payload, in: folder) {

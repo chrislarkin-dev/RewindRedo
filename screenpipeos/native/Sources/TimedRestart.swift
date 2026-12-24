@@ -80,12 +80,29 @@ enum StopRecovery {
         try await unregister()
     }
 
-    static func publish(_ data: Data, in folder: URL, register: () throws -> Void = {},
-                        validate: () async throws -> Void) async throws {
+    private static func lockForEnable(_ folder: URL) throws -> Int32 {
         let fd = open(folder.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
         guard fd >= 0 else { throw CocoaError(.fileReadNoPermission) }
+        guard flock(fd, LOCK_EX | LOCK_NB) == 0 else {
+            let busy = errno == EWOULDBLOCK
+            close(fd)
+            throw CocoaError(busy ? .fileWriteFileExists : .fileWriteUnknown)
+        }
+        return fd
+    }
+
+    // Settings changes login launch only. Never issue a recording approval.
+    static func enableLogin(in folder: URL, register: () throws -> Void) throws {
+        let fd = try lockForEnable(folder)
         defer { close(fd) }
-        guard flock(fd, LOCK_EX | LOCK_NB) == 0 else { throw CocoaError(.fileWriteFileExists) }
+        try Task.checkCancellation()
+        try register()
+    }
+
+    static func publish(_ data: Data, in folder: URL, register: () throws -> Void = {},
+                        validate: () async throws -> Void) async throws {
+        let fd = try lockForEnable(folder)
+        defer { close(fd) }
         let pending = folder.appendingPathComponent(markers[0])
         let active = folder.appendingPathComponent(markers[1])
         try data.write(to: pending, options: .atomic)

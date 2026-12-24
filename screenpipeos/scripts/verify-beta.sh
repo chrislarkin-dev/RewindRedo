@@ -12,6 +12,8 @@ swiftc -parse-as-library -module-cache-path "$PWD/screenpipeos/native/.build/Mod
 "$TEMP_ROOT/manual"
 swiftc -parse-as-library -module-cache-path "$PWD/screenpipeos/native/.build/ModuleCache" screenpipeos/native/Sources/TimedRestart.swift screenpipeos/native/VerifyTimedRestart.swift -o "$TEMP_ROOT/timed-restart"
 "$TEMP_ROOT/timed-restart"
+swiftc -parse-as-library -module-cache-path "$PWD/screenpipeos/native/.build/ModuleCache" screenpipeos/native/Sources/SettingsRevision.swift screenpipeos/native/VerifySettingsRevision.swift -o "$TEMP_ROOT/settings-revision"
+"$TEMP_ROOT/settings-revision"
 swiftc -parse-as-library -target arm64-apple-macosx14.0 -module-cache-path "$PWD/screenpipeos/native/.build/ModuleCache" screenpipeos/native/Sources/{CapturePlan,ManualSnapshot,SearchHighlights}.swift screenpipeos/native/VerifySnapshotOCR.swift -o "$TEMP_ROOT/ocr"
 "$TEMP_ROOT/ocr"
 python3 screenpipeos/scripts/verify-snapshot-words.py

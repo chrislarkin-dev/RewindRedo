@@ -869,3 +869,9 @@ Disposable folder fixtures rejected competing Settings registration during CLI v
 Storage and login reads the registration state when shown, when the app becomes active and every five seconds while active. The toggle ignores duplicate edits during a pending change. Refreshing the same status retains an error. A changed status updates the note without reloading capture settings.
 
 Simulated pending approval, enabled, disabled and missing states passed alongside the existing controller and login coordination tests. Both native configurations passed type-checking. Live Login Items and window activation were not exercised.
+
+### Stale capture settings
+
+Settings and CLI configure compare saved destination and rules bytes under a shared folder lock before writing. Conflicts leave newer files intact. The UI disables Save when rules cannot be read. Test-folder overrides use their own folder lock.
+
+The disposable revision fixture rejected new, changed, removed and symlinked rules, a changed preference and a concurrent writer. A fresh retry succeeded. Both native configurations passed type-checking. The fixture was added to the beta suite. This protects cooperating writers, but the two file writes are still separate and partial failure needs testing.

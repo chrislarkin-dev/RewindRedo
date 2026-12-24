@@ -267,6 +267,7 @@ import ServiceManagement
         if verb == "settings" { try printJSON(HistoryStorage.readPlan(HistoryStorage.current())); return }
         if ["plan","configure","check"].contains(verb) {
             let opts = try options(rest)
+            let initial = try SettingsRevision(HistoryStorage.preference)
             let choice = try HistoryStorage.choice()
             let path = opts["--history"] ?? choice.path
             guard path.hasPrefix("/"), !path.contains("/../"), !path.contains("/./") else { throw error("Use an absolute history path.") }
@@ -275,11 +276,16 @@ import ServiceManagement
                   HistoryStorage.mounted(target) else { throw error("Select a mounted, dedicated history folder.") }
             let fallback = opts["--fallback"] ?? (choice.fallback == true ? "on" : "off")
             guard ["on","off"].contains(fallback) else { throw error("Use fallback on or off.") }
-            let plan = try apply(opts,to:HistoryStorage.readPlan(target),screens:displays())
+            let rules = try SettingsRevision(target.appendingPathComponent(CapturePlan.filename))
+            let saved = try rules.bytes.map { try JSONDecoder().decode(CapturePlan.self,from:$0) } ?? CapturePlan()
+            let plan = try apply(opts,to:saved,screens:displays())
             if verb == "configure" {
                 guard !opts.isEmpty, !(try await engine.control(.status)).running,
                       !FileManager.default.fileExists(atPath:marker.path) else { throw error("Stop recording and disable resume before configuring.") }
-                try HistoryStorage.save(plan,to:target,fallback:fallback == "on")
+                try HistoryStorage.prepare(HistoryStorage.support)
+                try SettingsRevision.commit(in:HistoryStorage.support, checking:[initial,rules]) {
+                    try HistoryStorage.save(plan,to:target,fallback:fallback == "on")
+                }
             }
             try printJSON(plan)
             print("History",target.path,"fallback",fallback)

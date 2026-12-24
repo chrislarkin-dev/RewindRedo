@@ -160,6 +160,8 @@ struct CapturePreferences: View {
     @State private var free = ""
     @State private var fallback = false
     @State private var keepPreferred = false
+    @State private var storageRevision: SettingsRevision?
+    @State private var rulesRevision: SettingsRevision?
     private var locked: Bool { model.process?.running == true || model.busy || model.resumeAt != nil || model.external }
     private var names: [String] { Array(Set((sample ?? []).map(\.owner))).sorted() }
     private func preview() {
@@ -173,9 +175,12 @@ struct CapturePreferences: View {
         folder = url
         free = HistoryStorage.capacity(folder)
         error = ""
+        rulesRevision = nil
         do {
-            if FileManager.default.fileExists(atPath:url.appendingPathComponent(CapturePlan.filename).path) { plan = try HistoryStorage.readPlan(url) }
-        } catch { self.error = "Could not read this folder’s saved rules. Saving replaces the unreadable rules." }
+            let revision = try SettingsRevision(url.appendingPathComponent(CapturePlan.filename))
+            if let data = revision.bytes { plan = try JSONDecoder().decode(CapturePlan.self, from:data) }
+            rulesRevision = revision
+        } catch { self.error = "Could not read the saved rules. Check the folder or choose another one." }
     }
     private func clock(_ path: WritableKeyPath<CapturePlan,Int>) -> Binding<Date> {
         Binding(get:{
@@ -489,22 +494,30 @@ struct CapturePreferences: View {
                     Button("Save settings") {
                         do {
                             if plan.guarded && !plan.tracks { plan.audio=false;plan.audioSource = .off;plan.audioBundleID=nil }
-                            try HistoryStorage.save(plan,to:folder,fallback:keepPreferred ? nil : fallback)
+                            guard let storageRevision, let rulesRevision else { throw SettingsRevision.Conflict() }
+                            let lockFolder = HistoryStorage.overridden ? folder : HistoryStorage.support
+                            try HistoryStorage.prepare(lockFolder)
+                            let revisions = HistoryStorage.overridden ? [rulesRevision] : [storageRevision, rulesRevision]
+                            try SettingsRevision.commit(in:lockFolder, checking:revisions) {
+                                try HistoryStorage.save(plan,to:folder,fallback:keepPreferred ? nil : fallback)
+                            }
                             model.plan=plan;model.planReady=true;model.actionError=nil
                             model.disconnect()
                             Task { await model.update() }
                             dismiss()
                         } catch { self.error=error.localizedDescription }
-                    }.keyboardShortcut(.defaultAction).disabled(plan.invalid != nil).quickHelp("Save this plan for the next recording. Saving does not start capture.")
+                    }.keyboardShortcut(.defaultAction).disabled(plan.invalid != nil || rulesRevision == nil || storageRevision == nil).quickHelp("Save this plan for the next recording. Saving does not start capture.")
                 }
             }
         }.padding(22).frame(width:690,height:590).helpLayer()
         .onAppear {
             screens = DisplayChoice.connected()
             do {
+                let initial = try HistoryStorage.overridden ? nil : SettingsRevision(HistoryStorage.preference)
                 choose(try HistoryStorage.current())
                 fallback = try HistoryStorage.choice().fallback == true
                 keepPreferred = HistoryStorage.usingFallback
+                storageRevision = HistoryStorage.overridden ? rulesRevision : initial
             } catch { self.error=error.localizedDescription }
         }
         .onReceive(NotificationCenter.default.publisher(for:NSApplication.didChangeScreenParametersNotification)) { _ in

@@ -20,3 +20,22 @@
         if stopRequested { await stop() }
     }
 }
+
+// Only a fresh Stop reply can resolve an earlier ambiguous stop. Cached status
+// and unrelated connection errors must not hide the user's retry action.
+enum StopRecovery {
+    case ready, unconfirmed, resumeArmed
+
+    static func result(running: Bool?, disarmed: Bool) -> Self {
+        guard running == false else { return .unconfirmed }
+        return disarmed ? .ready : .resumeArmed
+    }
+
+    var warning: String? {
+        switch self {
+        case .ready: return nil
+        case .unconfirmed: return "Stop unconfirmed. Recording may still be active."
+        case .resumeArmed: return "Engine stopped. Automatic resume may still be enabled."
+        }
+    }
+}

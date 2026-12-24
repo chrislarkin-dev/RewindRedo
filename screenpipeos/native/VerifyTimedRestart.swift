@@ -4,6 +4,17 @@
 
 @main struct VerifyTimedRestart {
     @MainActor static func main() async {
+        for disarmed in [true, false] {
+            for running in [nil, true] as [Bool?] {
+                let failed = StopRecovery.result(running: running, disarmed: disarmed)
+                precondition(failed == .unconfirmed && failed.warning != nil)
+            }
+        }
+        let partial = StopRecovery.result(running: false, disarmed: false)
+        precondition(partial == .resumeArmed && partial.warning != nil)
+        let retry = StopRecovery.result(running: false, disarmed: true)
+        precondition(retry == .ready && retry.warning == nil)
+        print("PASS ambiguous Stop, still running, failed disarm and confirmed retry")
         let restart = TimedRestart()
         for reply in ["accepted", "unknown"] {
             var events = [String]()

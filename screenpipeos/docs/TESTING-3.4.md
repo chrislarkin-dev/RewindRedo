@@ -737,3 +737,9 @@ A disposable home and browse-only child controller with no engine executable rej
 A Swift fixture suspends the production restart coordinator after simulated approval. Repeated cancellation requests produced exactly one Stop after a delayed success or ambiguous response. A concurrent timer was ignored and the next independent restart had no stale cancellation. The fixture now runs in the offline beta suite.
 
 The recording configuration passed type-checking and the isolated controller restart tests passed. This checks the order of requests. Successful live device teardown and failed Stop recovery remain unverified.
+
+### Retry after Stop failure
+
+The native session keeps Retry stop available after a missing reply, a running result or a failure to clear automatic resume. While unresolved, the main controls withhold new recording and browsing. A successful Stop with a confirmed idle response and successful disarm clears the warning.
+
+Six simulated outcomes, delayed startup cancellation, controller lock and revocation checks and the recording configuration type-check passed. UI interaction, persistence across process exit and live device teardown remain unverified.

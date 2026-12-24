@@ -186,6 +186,7 @@ struct ScreenAccess {
     @Published var process: ProcessStatus?
     @Published var busy = false
     @Published private(set) var resuming = false
+    @Published private(set) var stopRecovery = StopRecovery.ready
     private let timedRestart = TimedRestart()
     @Published var actionError: String?
     @Published var kind = ""
@@ -311,6 +312,7 @@ struct ScreenAccess {
     var external: Bool { engine.direct || (ProcessInfo.processInfo.environment["SCREENPIPEOS_API_KEY"] != nil && process?.running != true && ProcessInfo.processInfo.environment["SCREENPIPEOS_API_URL"] != nil) }
     var modeTitle: String {
         if busy { return "Updating engine…" }
+        if let warning = stopRecovery.warning { return warning }
         #if !GUEST_DEMO
         if checkingAccess { return "Checking history access…" }
         if process?.mode == "record", let id = status?.audio_app {
@@ -332,6 +334,7 @@ struct ScreenAccess {
             return
         }
         #endif
+        if stopRecovery != .ready && (action == .start || action == .browse || forPause) { return }
         if checkingAccess && action != .stop { return }
         if (action == .start || action == .browse) && !planReady {
             actionError = accessMessage
@@ -353,6 +356,7 @@ struct ScreenAccess {
         let current = controlGeneration
         checking = true
         if action != .status { busy = true; actionError = nil }
+        var disarmed = true
         resuming = pauseToken != nil
         defer {
             if current == controlGeneration {
@@ -376,6 +380,7 @@ struct ScreenAccess {
                         try CommandControl.disarm()
                     }
                 } catch {
+                    disarmed = false
                     actionError = "Automatic resume settings could not be updated. Check Application Support permissions."
                 }
             }
@@ -399,6 +404,9 @@ struct ScreenAccess {
                 let result = try await engine.control(action, pauseToken: pauseToken)
                 guard current == controlGeneration else { return }
                 process = result
+                if action == .stop {
+                    stopRecovery = .result(running: result.running, disarmed: disarmed)
+                }
                 if resuming && timedRestart.stopRequested { return }
                 #if !GUEST_DEMO
                 if (result.running || result.safetyStop != nil) && resumeAt != nil { cancelTimer() }
@@ -428,6 +436,7 @@ struct ScreenAccess {
             }
         } catch {
             guard current == controlGeneration else { return }
+            if action == .stop { stopRecovery = .result(running: nil, disarmed: disarmed) }
             if action == .status { statusError = error.localizedDescription }
             else { actionError = error.localizedDescription }
         }
@@ -819,7 +828,10 @@ struct HistoryWindow: View {
                 }
                 #endif
                 if !model.engine.direct && !model.resuming {
-                    if model.process?.managed == true {
+                    if model.stopRecovery != .ready {
+                        Button("Retry stop") { Task { await model.update(.stop) } }
+                            .quickHelp("Send Stop again and disable automatic resume. Saved history stays intact.")
+                    } else if model.process?.managed == true {
                         #if GUEST_DEMO
                         Button("Explore Apple.com") { exploring = true }.disabled(model.status == nil)
                         #endif

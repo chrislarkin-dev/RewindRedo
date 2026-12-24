@@ -627,3 +627,9 @@ The native recording configuration passed type-checking. The 24-request burst, s
 Compile with swiftc -O -parse-as-library screenpipeos/native/Sources/SearchHighlights.swift screenpipeos/native/VerifyThumbnailMemory.swift -o rr-thumbnail-probe in a private build environment. Run baseline and bounded separately as arguments to the executable. Each process generates one deterministic 1280 by 720 JPEG, copies its bytes independently for 24 requests with a simulated 10 ms delay, and retains the 200-pixel results. Both modes use the same decoder. Compare median process peak RSS and elapsed time across alternating launches. Peak RSS includes fixture creation and runtime startup.
 
 Both modes passed the four-request 320 by 180 smoke check with RR_THUMB_SMOKE=1. The full comparison remains pending. The smoke check does not establish live memory savings.
+
+### Pressure-aware thumbnail benchmark
+
+Run `python3 screenpipeos/scripts/benchmark-thumbnails.py` for three alternating pairs of standalone processes. The runner checks system pressure before compilation and around each measurement. It rejects inconsistent fixture sizes and reports medians only after all six samples finish. Use `--smoke` to validate the small fixture without reporting performance numbers.
+
+Six smoke processes passed. Known synthetic samples verified median aggregation. The full comparison deferred at elevated pressure.

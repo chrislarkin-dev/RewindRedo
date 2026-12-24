@@ -54,6 +54,30 @@ try {
    await page.setViewportSize({width,height:520});
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  }
+ await page.setViewportSize({width:375,height:640});
+ await page.reload();
+ await page.mouse.move(1,1);
+ const key=key=>page.keyboard.press(key);
+ const focused=selector=>page.evaluate(s=>document.activeElement.matches(s),selector);
+ await key('Tab');await key('Tab');await key('Enter');
+ for(const [index,answer] of [1,2,0,1,2,1,1].entries()){
+   assert(await focused('h1'));
+   for(let n=0;n<=answer;n++)await key('Tab');
+   assert(await focused('.choices button'));
+   if(index===6){
+     await page.waitForSelector('#hint',{timeout:1500});
+     const box=await page.locator('#hint').boundingBox();
+     assert(box.x>=8 && box.x+box.width<=367 && box.y>=8 && box.y+box.height<=632);
+     await snap('narrow-help');
+     await key('Escape');assert(!await page.isVisible('#hint'));
+   }
+   await key('Enter');assert(await focused('#next'));
+   await key('Enter');
+ }
+ assert.equal(await page.textContent('#score'),'7 / 7');
+ assert(await focused('h1'));
+ await key('Tab');await key('Enter');
+ assert.match(await page.textContent('h1'),/both sides/);
  assert.deepEqual(errors,[]);
  console.log('PASS seven practice lessons, hints, dismissal, retry, completion, reset and responsive widths');
 }finally{await browser.close()}

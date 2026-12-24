@@ -815,3 +815,9 @@ The viewer now offers Retry preview on screenshot timeout with a Help explanatio
 The seventh walkthrough simulates a timed-out screenshot. Retry preview restores the fictional result at the same timestamp. Progress and completion now follow the lesson count.
 
 Standalone headless tests passed all seven lessons, incorrect choices, retries, review, reset, hover, focus, dismissal and responsive width checks. Every practice button had a Help description. Native Help passed type-checking. No live history or capture was used.
+
+### Keyboard practice and compact Help
+
+Lesson changes move focus to the heading. Correct answers focus Continue, and reviewing completed lessons now advances past lesson one. Keyboard Help is repositioned after automatic scrolling and clamped to the viewport.
+
+Standalone headless tests completed all seven lessons with Tab and Enter at 375 × 640, checked the recovery hint against the viewport, dismissed it with Escape and advanced into the second lesson on review. Existing mouse, retry, reset and width tests passed. A floating hint may still cover adjacent choices.

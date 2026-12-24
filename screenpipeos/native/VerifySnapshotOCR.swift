@@ -14,7 +14,7 @@ private final class FrameFixture: URLProtocol, @unchecked Sendable {
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     static let stalled = OSAllocatedUnfairLock(initialState: false)
     override func stopLoading() {
-        if request.url?.path == "/stall" { Self.stalled.withLock { $0 = false } }
+        if request.url?.path == "/stall" && request.url?.query == nil { Self.stalled.withLock { $0 = false } }
     }
     override func startLoading() {
         let url = request.url!
@@ -22,9 +22,9 @@ private final class FrameFixture: URLProtocol, @unchecked Sendable {
             let response = HTTPURLResponse(url:url, statusCode:200, httpVersion:nil, headerFields:[:])!
             precondition(response.expectedContentLength == -1)
             client?.urlProtocol(self, didReceive:response, cacheStoragePolicy:.notAllowed)
-            client?.urlProtocol(self, didLoad:Data([1,2]))
+            client?.urlProtocol(self, didLoad:url.query == nil ? Data([1,2]) : Data(repeating:1,count:65536))
             if url.path == "/stall" {
-                Self.stalled.withLock { $0 = true }
+                if url.query == nil { Self.stalled.withLock { $0 = true } }
                 return
             }
             client?.urlProtocol(self, didLoad:Data([3,4]))
@@ -422,6 +422,29 @@ private final class FrameFixture: URLProtocol, @unchecked Sendable {
         defer { session.invalidateAndCancel() }
         let req = URLRequest(url:URL(string:"https://fixture.invalid/frame")!)
         let chunks = URLRequest(url:URL(string:"https://fixture.invalid/chunks")!)
+        // Scaled byte ceilings keep the fixture lightweight. Two stalled tiles
+        // fill their pool, while the selected frame can still complete.
+        let timeline = FrameBudget(limit: 131072), selected = FrameBudget(limit: 4)
+        let tiles = (0..<2).map { index in Task {
+            let url = URL(string:"https://fixture.invalid/stall?tile=\(index)")!
+            return try await FrameTransfer.fetch(URLRequest(url:url), session:session, budget:timeline)
+        } }
+        try await until { timeline.usage.current == 131072 }
+        do {
+            _ = try await FrameTransfer.fetch(chunks, session:session, budget:timeline)
+            preconditionFailure()
+        } catch URLError.dataLengthExceedsMaximum {}
+        let (foreground, _) = try await FrameTransfer.fetch(chunks, session:session, budget:selected)
+        precondition(foreground.count == 4 && timeline.usage.current == 131072)
+        precondition(timeline.usage.peak + selected.usage.peak == 131076)
+        for tile in tiles {
+            tile.cancel()
+            do { _ = try await tile.value; preconditionFailure() } catch URLError.cancelled {}
+        }
+        try await until { timeline.usage.current == 0 && selected.usage.current == 0 }
+        let (retry, _) = try await FrameTransfer.fetch(chunks, session:session, budget:timeline)
+        precondition(retry.count == 4)
+        print("PASS concurrent body peaks", timeline.usage.peak, selected.usage.peak, "bytes, overflow isolation and reuse")
         let (exact, _) = try await FrameTransfer.fetch(chunks, session:session, maximum:4)
         precondition(exact == Data([1,2,3,4]))
         do {

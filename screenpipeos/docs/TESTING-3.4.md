@@ -785,3 +785,9 @@ On one synthetic JPEG reduced from 4096 × 1024 to 3072 × 768, Vision aligned t
 A temporary in-memory protocol sent two two-byte chunks without Content-Length. The native loader accepted the exact four-byte test limit and rejected the same response with a three-byte test limit. Test overrides cannot increase the 32 MiB production maximum. Overflow drops the partial buffer immediately and completion releases the delegate’s reference.
 
 A stalled request was cancelled after the first chunk. The protocol confirmed shutdown, a pre-cancelled task exited before creating a request and a subsequent request preserved its frame identity. The native recording type-check, 144 OCR targets and 18 negative crops passed. Aggregate memory across requests remains unmeasured.
+
+### Combined frame transfer limits
+
+All incoming timeline bodies share a 32 MiB allowance. Selected frames share a separate 32 MiB allowance. This limits accumulated response bytes while receiving data, excluding completed bodies, decoded images, allocator overhead and URLSession internal storage. A thumbnail that exceeds available capacity retains its placeholder.
+
+In a scaled in-memory test, two stalled 64 KiB transfers filled the timeline allowance. Another transfer was rejected while the independent four-byte selection succeeded. Canceling both released all reservations and a fresh request succeeded. Native recording type-check, transfer regressions and 144 OCR targets passed. Total app memory was not measured.

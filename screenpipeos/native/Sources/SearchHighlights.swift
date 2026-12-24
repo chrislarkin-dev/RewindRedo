@@ -82,12 +82,36 @@ actor TimelineThumbnails {
     }
 }
 
+// Separate pools prevent background timeline traffic from consuming the
+// selected preview's allowance. Account only for bodies still being received.
+final class FrameBudget: @unchecked Sendable {
+    static let timeline = FrameBudget(limit: FrameTransfer.limit)
+    static let selected = FrameBudget(limit: FrameTransfer.limit)
+    private let lock = NSLock()
+    private let limit: Int
+    private var used = 0
+    private var peak = 0
+    init(limit: Int) { self.limit = limit }
+    var usage: (current: Int, peak: Int) { lock.withLock { (used, peak) } }
+    func reserve(_ bytes: Int) -> Bool {
+        lock.withLock {
+            guard FrameTransfer.fits(used, adding:bytes, limit:limit) else { return false }
+            used += bytes
+            peak = max(peak, used)
+            return true
+        }
+    }
+    func release(_ bytes: Int) { lock.withLock { used -= bytes } }
+}
+
 // Each frame task has its own delegate. URLSession delivers its callbacks
 // serially. Enforce the limit on actual chunks even without Content-Length.
 final class FrameTransfer: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     static let limit = 32 * 1024 * 1024
     private let maximum: Int
-    private init(maximum: Int) {
+    private let budget: FrameBudget
+    private init(maximum: Int, budget: FrameBudget) {
+        self.budget = budget
         self.maximum = min(Self.limit, max(0, maximum))
         super.init()
     }
@@ -100,10 +124,10 @@ final class FrameTransfer: NSObject, URLSessionDataDelegate, @unchecked Sendable
         count >= 0 && count <= limit && adding >= 0 && adding <= limit - count
     }
 
-    static func fetch(_ request: URLRequest, session: URLSession, maximum: Int = FrameTransfer.limit) async throws -> (Data, URLResponse) {
+    static func fetch(_ request: URLRequest, session: URLSession, maximum: Int = FrameTransfer.limit, budget: FrameBudget = .selected) async throws -> (Data, URLResponse) {
         try Task.checkCancellation()
         let task = session.dataTask(with: request)
-        let receiver = FrameTransfer(maximum: maximum)
+        let receiver = FrameTransfer(maximum: maximum, budget: budget)
         task.delegate = receiver
         let gate = NSLock()
 
@@ -129,10 +153,17 @@ final class FrameTransfer: NSObject, URLSessionDataDelegate, @unchecked Sendable
         completionHandler(exceeded ? .cancel : .allow)
     }
 
+    private func discard() {
+        let count = buffer.count
+        buffer = Data()
+        budget.release(count)
+    }
+
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
-        guard !exceeded, Self.fits(buffer.count, adding:data.count, limit:maximum) else {
+        guard !exceeded, Self.fits(buffer.count, adding:data.count, limit:maximum),
+              budget.reserve(data.count) else {
             exceeded = true
-            buffer = Data()
+            discard()
             dataTask.cancel()
             return
         }
@@ -140,7 +171,7 @@ final class FrameTransfer: NSObject, URLSessionDataDelegate, @unchecked Sendable
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-        defer { completion = nil; buffer = Data() }
+        defer { completion = nil; discard() }
         if exceeded { completion?.resume(throwing: URLError(.dataLengthExceedsMaximum)) }
         else if let error { completion?.resume(throwing: error) }
         else if let response = task.response { completion?.resume(returning: (buffer, response)) }

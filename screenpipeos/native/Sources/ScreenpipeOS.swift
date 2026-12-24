@@ -118,12 +118,12 @@ final class EngineAPI: @unchecked Sendable {
         return request
     }
     func bytes(_ path: String, query: [URLQueryItem] = []) async throws -> Data {
-        try await responseBytes(path, query: query).0
+        try await responseBytes(path, query: query, budget: .timeline).0
     }
-    func responseBytes(_ path: String, query: [URLQueryItem]) async throws -> (Data, HTTPURLResponse) {
+    func responseBytes(_ path: String, query: [URLQueryItem], budget: FrameBudget = .selected) async throws -> (Data, HTTPURLResponse) {
         let req = try request(path, query: query)
         let (data, response) = try await (path.hasPrefix("/frames/")
-            ? FrameTransfer.fetch(req, session: session)
+            ? FrameTransfer.fetch(req, session: session, budget: budget)
             : session.data(for: req))
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
             let code = (response as? HTTPURLResponse)?.statusCode ?? 0

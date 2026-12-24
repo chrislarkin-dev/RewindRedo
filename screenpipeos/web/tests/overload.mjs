@@ -29,6 +29,28 @@ try {
   const failed=(await engine.status()).safetyStop;
   assert.match(failed,/memory pressure.*Audio cleanup failed.*may be missing/);
   assert(!failed.includes('timed out'));
+  const markers=['AudioWriteQueued','AudioWriteActive','AudioWriteUnconfirmed'];
+  const explanations=[/remained queued/g,/still active/g,/was unconfirmed/g];
+  for(let mask=0;mask<8;mask++){
+    const selected=markers.filter((_,i)=>mask & (1<<i));
+    for(const split of [false,true]){
+      const head=rows('CaptureStart','MemoryPressure','AudioStopping',...selected);
+      const tail=rows(...selected,'AudioWriteActive SECRET','AudioShutdownFailed','Stopped');
+      await writeFile(previous,split?head:rows('CaptureStart',...markers));
+      await writeFile(current,split?tail:head+tail);
+      const notice=(await engine.status()).safetyStop;
+      assert.match(notice,/^Sustained memory pressure.*Audio cleanup failed.*manual restart/);
+      assert(!notice.includes('SECRET'));
+      explanations.forEach((re,i)=>assert.equal((notice.match(re)??[]).length,(mask>>i)&1));
+    }
+  }
+  for(const marker of markers){
+    await writeFile(current,rows('CaptureStart',marker));
+    assert.match((await engine.status()).safetyStop,/Audio cleanup failed.*manual restart/);
+    await writeFile(current,rows('CaptureStart',marker,'BrowseStart','Stopped'));
+    assert.equal((await engine.status()).safetyStop,undefined);
+  }
+  console.log('PASS eight audio write combinations, rotation, duplicate suppression and interrupted shutdown');
   const pressure=rows('CaptureStart','MemoryPressure','AudioStopping');
   const timeout=rows('ShutdownTimeout','AudioReleased','Stopped');
   for(const rotated of [false,true]){

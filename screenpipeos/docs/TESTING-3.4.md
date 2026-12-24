@@ -659,3 +659,7 @@ Selected display policy passed selection and capture eligibility checks. A super
 ### Incomplete audio writes at shutdown
 
 The source now preserves a snapshot of pending queue entries, active writes and previously unconfirmed writes when the final managed persistence check fails. It emits only fixed event names alongside the existing shutdown warning. Six isolated tests passed, including all eight combinations of the three conditions. The local engine binary target passed offline cargo check. There was no change to stop thresholds, the installed build or recording state. These markers cannot retroactively classify earlier failures.
+
+### Audio shutdown notices
+
+Synthetic journals passed all eight write-state combinations in both single-file and rotated sessions. The status reader keeps the primary pressure warning, reports each pending condition once and excludes unrecognized text. An interrupted session containing only a write marker now blocks automatic resume. A later session starts without stale details. Synthetic watchdog process tests passed including checkpoints and forced exit. Installed builds have not been updated with these changes.

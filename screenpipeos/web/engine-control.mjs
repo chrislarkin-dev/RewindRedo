@@ -80,14 +80,23 @@ const safetyReasons = new Map([
   ['ShutdownTimeout','Engine shutdown timed out'],
   ['AudioShutdownFailed','Audio cleanup failed. Some audio may be missing'],
 ]);
+const audioWriteReasons = new Map([
+  ['AudioWriteQueued','Audio remained queued.'],
+  ['AudioWriteActive','An audio write was still active.'],
+  ['AudioWriteUnconfirmed','An earlier audio write was unconfirmed.'],
+]);
 async function lastSafetyStop(dataDir) {
   // Read backwards through one session. A later cleanup fault must not
   // replace the original reason for stopping.
   let first,timeout;
+  const writes=new Set();
   const notice=()=>{
+    // A process can exit after a write marker and before AudioShutdownFailed.
+    if(!first && writes.size)first='AudioShutdownFailed';
     if(!first)return;
+    const pending=Array.from(audioWriteReasons,([event,text])=>writes.has(event)?' '+text:'').join('');
     const detail=timeout && timeout!==first ? ' '+safetyReasons.get(timeout)+'.' : '';
-    return safetyReasons.get(first)+'. Recording stopped.'+detail+' Review Health before a manual restart.';
+    return safetyReasons.get(first)+'. Recording stopped.'+detail+pending+' Review Health before a manual restart.';
   };
   for (const name of ['rewind-health.log','rewind-health.previous.log']) {
     let file;
@@ -101,6 +110,7 @@ async function lastSafetyStop(dataDir) {
       for(const line of bytes.toString('utf8').split('\n').reverse()){
         const event=/^\d{13} [A-F0-9]{8}\.\d{3,} ([A-Za-z]+)$/.exec(line)?.[1];
         if(event==='CaptureStart'||event==='BrowseStart') return notice();
+        if(audioWriteReasons.has(event))writes.add(event);
         if(safetyReasons.has(event))first=event;
         if(['ShutdownTimeout','TeardownTimeout','AudioShutdownFailed'].includes(event))timeout=event;
       }

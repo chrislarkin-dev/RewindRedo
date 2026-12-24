@@ -195,7 +195,40 @@ import UniformTypeIdentifiers
         return missed
     }
 
-    static func main() throws {
+    @MainActor static func verifySwitching() async {
+        var started = 0
+        var published = [Int]()
+        var pending = [Task<Void, Never>]()
+        for id in 1...65 {
+            pending.last?.cancel()
+            pending.append(Task { @MainActor in
+                await HighlightSelection.run {
+                    started += 1
+                    return [CGRect(x:id, y:0, width:1, height:1)]
+                } supplement: { _ in nil } publish: { published.append(Int($0[0].minX)) }
+            })
+        }
+        for task in pending { await task.value }
+        precondition(started == 1 && published == [65])
+        // Model a dependency that completes even after the view cancels.
+        for cancelDuringRecognition in [true, false] {
+            let task = Task { @MainActor in
+                await HighlightSelection.run {
+                    if cancelDuringRecognition { withUnsafeCurrentTask { $0?.cancel() } }
+                    return []
+                } supplement: { _ in
+                    withUnsafeCurrentTask { $0?.cancel() }
+                    return [.zero]
+                } publish: { published.append($0.count) }
+            }
+            await task.value
+        }
+        precondition(published == [65, 0])
+        print("PASS 64 superseded selections and canceled recognition and supplement")
+    }
+
+    static func main() async throws {
+        await verifySwitching()
         try verifyIdentity()
         var recovered = 0
         var originalErrors = 0

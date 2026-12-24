@@ -603,3 +603,9 @@ The snapshot lookup requires the recorded name and snapshot path to agree. Copy 
 The local engine now declines nearby media substitution for missing snapshots and failed video extraction. Verified requests also decline substitution outside the local edition. This avoids presenting another display or app under the selected record.
 
 The single-job offline engine build and disposable browse-only restore suite passed in a temporary runtime with a separate home. After relocation, the test verified the direct snapshot header and bytes, word bounds and an empty legacy video word response. Hiding the cached snapshot yielded HTTP 404 for both verified and ordinary requests. Restoring the file recovered the exact bytes. The native interface and live recording were not exercised.
+
+### Rapid selection in native search
+
+The image remains available immediately while highlight recognition waits 120 ms for the selection to settle. A native fixture superseded 64 selections before recognition. Only the final selection reached the injected recognizer. Cancellation during recognition prevented publication. Cancellation during the supplemental lookup kept the initial result and discarded the late update.
+
+The recording configuration passed Swift type-checking. ImageIO passed 144 target lines and 18 negative crops. The test exercised the selection logic with synthetic callbacks, without measuring live UI latency or process memory.

@@ -5,7 +5,7 @@
 import SwiftUI
 import Vision
 
-// The engine can substitute nearby media. Only a directly served snapshot
+// Only a directly served snapshot
 // carries the header that permits loading its own full-image word positions.
 struct SnapshotWords: Decodable {
     struct Word: Decodable {
@@ -181,6 +181,21 @@ private struct ScreenshotScroll: NSViewRepresentable {
     }
 }
 
+// Display media immediately, but avoid launching Vision for transient selections.
+enum HighlightSelection {
+    @MainActor static func run(recognize: () async -> [CGRect],
+                               supplement: ([CGRect]) async -> [CGRect]?,
+                               publish: ([CGRect]) -> Void) async {
+        do { try await Task.sleep(for: .milliseconds(120)) } catch { return }
+        guard !Task.isCancelled else { return }
+        let saved = await recognize()
+        guard !Task.isCancelled else { return }
+        publish(saved)
+        guard let merged = await supplement(saved), !Task.isCancelled else { return }
+        publish(merged)
+    }
+}
+
 struct SearchScreenshot: View {
     let image: NSImage
     let matches: SearchHighlights
@@ -258,13 +273,13 @@ struct SearchScreenshot: View {
             .task(id: matches.terms) {
                 boxes = []
                 guard !matches.terms.isEmpty, let pixels = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return }
-                let saved = (try? await HighlightWorker.shared.recognize(matches, pixels)) ?? []
-                guard !Task.isCancelled else { return }
-                boxes = saved
-                guard let id = snapshotID, let loadWords,
-                      let data = try? await loadWords(id), !Task.isCancelled else { return }
-                let combined = await HighlightWorker.shared.merge(saved, data, id, matches.terms)
-                if !Task.isCancelled { boxes = combined }
+                await HighlightSelection.run {
+                    (try? await HighlightWorker.shared.recognize(matches, pixels)) ?? []
+                } supplement: { saved in
+                    guard let id = snapshotID, let loadWords,
+                          let data = try? await loadWords(id), !Task.isCancelled else { return nil }
+                    return await HighlightWorker.shared.merge(saved, data, id, matches.terms)
+                } publish: { boxes = $0 }
             }
     }
 }

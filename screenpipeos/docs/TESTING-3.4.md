@@ -615,3 +615,9 @@ The recording configuration passed Swift type-checking. ImageIO passed 144 targe
 Timeline tiles reserve capacity before fetching full frames. Two loads may be active and a single actor decodes thumbnails up to 200 pixels. At 64 waiting requests, a newer request displaces the oldest waiting tile. Cancellation is checked before fetching and before decoding.
 
 The native recording configuration passed type-checking. A 24-request synthetic burst reached two concurrent fetches and produced the expected thumbnail sizes after invalid data and a missing file. The selection checks and 144 ImageIO targets passed with 18 negative crops clear. Queue overflow and actual memory savings remain unmeasured.
+
+### Stalled thumbnail loads
+
+Queued requests now remove their own waiting continuation on cancellation even if both active fetches are blocked. With two stalled fetches and 65 further requests, the oldest pending request yielded no image. All 32 canceled waiters exited before either stalled fetch was released. Canceling one active request still allowed the other active request and all 32 remaining queued requests to decode. The queue drained completely.
+
+The native recording configuration passed type-checking. The 24-request burst, selection cancellation, 144 ImageIO targets and 18 negative crops passed. Live resource use remains unmeasured.

@@ -239,6 +239,55 @@ import UniformTypeIdentifiers
         }
     }
 
+    actor Stall {
+        private var blocked: [CheckedContinuation<Void, Never>] = []
+        var count: Int { blocked.count }
+        func hold() async { await withCheckedContinuation { blocked.append($0) } }
+        func release() {
+            for waiter in blocked { waiter.resume() }
+            blocked.removeAll()
+        }
+    }
+
+    static func until(_ ready: () async -> Bool) async throws {
+        let deadline = ContinuousClock.now + .seconds(5)
+        while !(await ready()) {
+            if ContinuousClock.now >= deadline { throw URLError(.timedOut) }
+            try await Task.sleep(for: .milliseconds(1))
+        }
+    }
+
+    static func verifyOverflow(_ bytes: Data) async throws {
+        let worker = TimelineThumbnails()
+        let stall = Stall()
+        let active = (0..<2).map { _ in Task {
+            try await worker.load { await stall.hold(); return bytes }
+        } }
+        try await until { await stall.count == 2 }
+        var queued = [Task<CGImage?, Error>]()
+        for count in 1...65 {
+            queued.append(Task { try await worker.load { bytes } })
+            try await until { await worker.pendingCount == min(count, 64) }
+        }
+        let displaced = try await queued[0].value
+        precondition(displaced == nil)
+        for task in queued[1...32] { task.cancel() }
+        try await until { await worker.pendingCount == 32 }
+        for task in queued[1...32] {
+            do { _ = try await task.value; preconditionFailure() } catch is CancellationError {}
+        }
+        active[0].cancel()
+        await stall.release()
+        do { _ = try await active[0].value; preconditionFailure() } catch is CancellationError {}
+        for task in [active[1]] + Array(queued[33...]) {
+            let image = try await task.value
+            precondition(image?.width == 200)
+        }
+        let pending = await worker.pendingCount
+        precondition(pending == 0)
+        print("PASS stalled queue, oldest displacement, 32 waiting cancellations and active cancellation")
+    }
+
     static func verifyThumbnails() async throws {
         let worker = TimelineThumbnails()
         let probe = FetchProbe()
@@ -247,6 +296,7 @@ import UniformTypeIdentifiers
         CGImageDestinationAddImage(destination, fixture(ink:0, paper:1), nil)
         precondition(CGImageDestinationFinalize(destination))
         let bytes = png as Data
+        try await verifyOverflow(bytes)
         let invalid = try await worker.load { Data() }
         precondition(invalid == nil)
         do {

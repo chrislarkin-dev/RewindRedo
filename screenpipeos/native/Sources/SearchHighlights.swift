@@ -10,7 +10,13 @@ import ImageIO
 actor TimelineThumbnails {
     static let shared = TimelineThumbnails()
     private var available = 2
-    private var waiting: [CheckedContinuation<Bool, Never>] = []
+    private var waiting: [(id: UUID, continuation: CheckedContinuation<Bool, Never>)] = []
+    var pendingCount: Int { waiting.count }
+
+    private func cancelWaiter(_ id: UUID) {
+        guard let index = waiting.firstIndex(where: { $0.id == id }) else { return }
+        waiting.remove(at: index).continuation.resume(returning: false)
+    }
 
     func load(_ fetch: @Sendable () async throws -> Data) async throws -> CGImage? {
         try Task.checkCancellation()
@@ -18,13 +24,23 @@ actor TimelineThumbnails {
             available -= 1
         } else {
             // Keep recent tiles when fast scrolling outruns a stalled request.
-            if waiting.count == 64 { waiting.removeFirst().resume(returning: false) }
-            let admitted = await withCheckedContinuation { waiting.append($0) }
-            guard admitted else { return nil }
+            let id = UUID()
+            let admitted = await withTaskCancellationHandler {
+                await withCheckedContinuation { continuation in
+                    if waiting.count == 64 { waiting.removeFirst().continuation.resume(returning: false) }
+                    waiting.append((id, continuation))
+                }
+            } onCancel: {
+                Task { await self.cancelWaiter(id) }
+            }
+            guard admitted else {
+                try Task.checkCancellation()
+                return nil
+            }
         }
         defer {
             if waiting.isEmpty { available += 1 }
-            else { waiting.removeFirst().resume(returning: true) }
+            else { waiting.removeFirst().continuation.resume(returning: true) }
         }
         try Task.checkCancellation()
         let data = try await fetch()

@@ -384,7 +384,30 @@ import UniformTypeIdentifiers
         print("PASS 24 thumbnails, two concurrent fetches, corrupt and missing media recovery")
     }
 
+    static func verifySelectedFrame() async throws {
+        precondition(SelectedFramePreview.limit(width: Int.max, height: 3) == nil)
+        precondition(SelectedFramePreview.limit(width: 12000, height: 12000) == nil)
+        precondition(SelectedFramePreview.limit(width: 3000, height: 3000) == 2449)
+        let decoder = SelectedFramePreview.shared
+        let corrupt = try await decoder.decode(Data())
+        precondition(corrupt == nil)
+        let jpeg = NSMutableData()
+        let baseline = autoreleasepool {
+            let context = bitmap(4096, 1024)
+            context.setFillColor(CGColor(gray: 1, alpha: 1))
+            context.fill(CGRect(x: 0, y: 0, width: 4096, height: 1024))
+            let out = CGImageDestinationCreateWithData(jpeg, UTType.jpeg.identifier as CFString, 1, nil)!
+            CGImageDestinationAddImage(out, context.makeImage()!, nil)
+            precondition(CGImageDestinationFinalize(out))
+            return context.bytesPerRow * context.height
+        }
+        let preview = try await decoder.decode(jpeg as Data)!
+        precondition(preview.width == 3072 && preview.height == 768)
+        print("PASS selected frame source bitmap bytes", baseline, "preview bytes", preview.bytesPerRow * preview.height)
+    }
+
     static func main() async throws {
+        try await verifySelectedFrame()
         try await verifyThumbnails()
         await verifySwitching()
         try verifyIdentity()

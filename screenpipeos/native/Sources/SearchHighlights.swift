@@ -82,6 +82,41 @@ actor TimelineThumbnails {
     }
 }
 
+// Serialize selected-frame decodes off the main actor. Only retain the
+// orientation-corrected preview, never the original compressed image.
+actor SelectedFramePreview {
+    static let shared = SelectedFramePreview()
+
+    static func limit(width: Int, height: Int) -> Int? {
+        guard (1...32768).contains(width), (1...32768).contains(height),
+              width * height <= 100_000_000 else { return nil }
+        let scale = min(1, sqrt(6_000_000.0 / Double(width * height)))
+        return min(3072, Int(Double(max(width, height)) * scale))
+    }
+
+    func decode(_ data: Data) throws -> CGImage? {
+        try Task.checkCancellation()
+        return autoreleasepool { () -> CGImage? in
+            guard data.count <= 32 * 1024 * 1024,
+                  let source = CGImageSourceCreateWithData(data as CFData,
+                      [kCGImageSourceShouldCache:false] as CFDictionary),
+                  let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString:Any],
+                  let width = props[kCGImagePropertyPixelWidth] as? Int,
+                  let height = props[kCGImagePropertyPixelHeight] as? Int,
+                  let limit = Self.limit(width:width, height:height),
+                  !Task.isCancelled,
+                  let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                      kCGImageSourceCreateThumbnailFromImageAlways:true,
+                      kCGImageSourceCreateThumbnailWithTransform:true,
+                      kCGImageSourceThumbnailMaxPixelSize:limit,
+                      kCGImageSourceShouldCacheImmediately:true
+                  ] as CFDictionary),
+                  image.bytesPerRow * image.height <= 24 * 1024 * 1024 else { return nil }
+            return image
+        }
+    }
+}
+
 // Only a directly served snapshot
 // carries the header that permits loading its own full-image word positions.
 struct SnapshotWords: Decodable {

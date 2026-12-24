@@ -722,7 +722,10 @@ struct RecordDetail: View {
                     query: screen && !review ? [URLQueryItem(name:"verify_snapshot",value:"true")] : [])
                 try Task.checkCancellation()
                 if record.kind == "screen" {
-                    guard let decoded = NSImage(data: data) else { throw ClientError(message: "Screenshot could not be decoded.") }
+                    let pixels = try await SelectedFramePreview.shared.decode(data)
+                    try Task.checkCancellation()
+                    guard let pixels else { throw ClientError(message: "Screenshot is too large or could not be decoded.") }
+                    let decoded = NSImage(cgImage: pixels, size: .zero)
                     verifiedSnapshot = SnapshotWords.verifiedID(record.record_id, selected:record.id,
                         path:record.media_url, header:response.value(forHTTPHeaderField:"x-rewind-snapshot-id"))
                     image = decoded
@@ -738,7 +741,7 @@ struct RecordDetail: View {
                 }
             } catch is CancellationError { }
             catch { if !Task.isCancelled { mediaError = error.localizedDescription } }
-            mediaLoading = false
+            if !Task.isCancelled { mediaLoading = false }
         }
         .onDisappear { clearMedia() }
     }

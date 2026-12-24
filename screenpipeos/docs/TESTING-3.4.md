@@ -767,3 +767,9 @@ A temporary fixture replaced an abandoned stage and verified cleanup after valid
 The CLI now reports lock contention separately from login service errors. It checks the deadline after sleeping before another lock attempt. A disposable folder test held the lock for the three-second timeout and verified pending approval was revoked without calling unregister.
 
 Simulated registration failure left no new approval. Simulated unregister failure left the login flag enabled but recording approval absent. A fresh disable succeeded. Native recording type-check and controller regressions passed. No real Login Items or recording state changed.
+
+### Selected screenshot memory
+
+The native viewer serializes ImageIO decoding off the main actor. It limits previews to a 3072-pixel edge and targets six megapixels. It rejects decoded bitmaps above 24 MiB and compressed responses above 32 MiB after download. The stored file stays unchanged. High zoom can show less detail.
+
+A synthetic 4096 × 1024 source bitmap used 16 MiB. Its 3072 × 768 preview used 9 MiB. These measurements exclude network buffers, decoder scratch space and other process memory. Invalid dimensions and corrupt data checks passed. Existing OCR checks passed 144 targets and 18 negative crops. Downsampled small-text accuracy still needs separate testing. The recording configuration passed type-checking.

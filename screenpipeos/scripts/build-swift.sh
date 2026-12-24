@@ -13,6 +13,9 @@ mkdir -p "$OUT"
 STAGE=$(mktemp -d "$OUT/build-XXXXXX")
 APP="$STAGE/RewindRedo.app"
 BUNDLE_ID=${REWINDREDO_BUNDLE_ID:-com.13to5.RewindRedo}
+if [[ "${REWINDREDO_LOCAL_DEV:-0}" == 1 ]]; then
+    BUNDLE_ID=${REWINDREDO_BUNDLE_ID:-com.13to5.RewindRedo.dev}
+fi
 SIGN=${REWINDREDO_SIGN_IDENTITY:--}
 [[ "$BUNDLE_ID" =~ '^[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)+$' ]] || { echo 'Invalid bundle ID'; exit 1; }
 [[ -x target/debug/screenpipe ]] || { echo 'Build the Rust engine first';exit 1; }
@@ -22,7 +25,7 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$ROOT/screenpipeos/nat
 swiftc "${recordingFlags[@]}" -parse-as-library -O -target arm64-apple-macosx14.0 -module-cache-path "$ROOT/screenpipeos/native/.build/ModuleCache" "$ROOT/screenpipeos/native/Sources/"*.swift -o "$APP/Contents/MacOS/RewindRedo"
 cat > "$APP/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict>
-<key>CFBundleExecutable</key><string>RewindRedo</string><key>CFBundleIdentifier</key><string>com.13to5.RewindRedo</string><key>CFBundleName</key><string>RewindRedo</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleShortVersionString</key><string>3.4.2</string><key>CFBundleVersion</key><string>45</string>
+<key>CFBundleExecutable</key><string>RewindRedo</string><key>CFBundleIdentifier</key><string>com.13to5.RewindRedo</string><key>CFBundleName</key><string>RewindRedo</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleShortVersionString</key><string>3.4.2</string><key>CFBundleVersion</key><string>47</string>
 <key>CFBundleIconFile</key><string>RewindRedo.icns</string>
 <key>NSMicrophoneUsageDescription</key><string>RewindRedo records audio for local transcripts when you choose Start recording.</string>
 <key>NSAudioCaptureUsageDescription</key><string>Include system audio in your local history while recording.</string>
@@ -76,7 +79,11 @@ codesign --verify --deep --strict "$APP"
 if [[ "$SIGN" == "Developer ID Application:"* ]]; then
     python3 screenpipeos/scripts/audit-mac.py "$APP" --require-developer-id > "$STAGE/audit.json"
 else
-    python3 screenpipeos/scripts/audit-mac.py "$APP" > "$STAGE/audit.json"
+    if [[ "${REWINDREDO_LOCAL_DEV:-0}" == 1 ]]; then
+        python3 screenpipeos/scripts/audit-mac.py "$APP" --local-dev > "$STAGE/audit.json"
+    else
+        python3 screenpipeos/scripts/audit-mac.py "$APP" > "$STAGE/audit.json"
+    fi
 fi
 if [[ -e "$OUT/RewindRedo.app" ]]; then mv "$OUT/RewindRedo.app" "$STAGE/Previous.app"; fi
 mv "$APP" "$OUT/RewindRedo.app"

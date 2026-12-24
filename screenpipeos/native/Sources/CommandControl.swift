@@ -323,6 +323,7 @@ import ServiceManagement
         var fields = ["mode":result.mode ?? "stopped","running":String(result.running),
                       "history":result.data_dir,"resume":String(FileManager.default.fileExists(atPath:marker.path)),
                       "login":String(SMAppService.mainApp.status == .enabled)]
+        fields["settingsSave"] = HistoryStorage.overridden ? "isolated" : SettingsRevision.saveStatus(in:HistoryStorage.support)
         if let reason = result.safetyStop { fields["safetyStop"] = reason }
         if result.running, action == .status, let api = try? await engine.connect(),
            let status:EngineStatus = try? await api.get("/history/status") {

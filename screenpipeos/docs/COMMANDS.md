@@ -1,6 +1,6 @@
 # RewindRedo local commands
 
-v3.4.2 · Build 9BB39E88.045
+v3.4.2 · Build 9BB3A220.047
 
 The signed local Dev edition accepts commands through its executable. The standard distribution remains on hold. CLI commands run without opening a window and report failures with a nonzero exit code. Keep the output private since it can include paths and display identifiers.
 
@@ -64,3 +64,5 @@ If `cli stop` cannot confirm shutdown or finds a resume setting still present wh
 Only one `cli resume on` request can validate at a time. Stop or `cli resume off` can cancel pending approval. If an enable request fails, check `cli status` before retrying. Login registration and approval to record are separate settings.
 
 `cli resume off` revokes pending approval first, then waits up to three seconds for the login lock. If the CLI reports another login change pending after three seconds, check `cli status` and retry `cli resume off`. This command does not stop a running engine.
+
+The `settingsSave` field in `cli status` reports `review-required` when the save marker exists or cannot be checked. Review and save the destination and capture rules together before starting. `no-pending-save` only confirms marker absence. Isolated folders report `isolated`.

@@ -895,3 +895,9 @@ The child exit fixture verified detection after interruption, stale draft reject
 After an abrupt exit, destination failures with unchanged and changed rules both preserved the recording block. The fixture also removed the marker or replaced it with a directory before cleanup. Both cases reported incomplete saves and blocked the start check. A fresh paired save passed once any directory obstruction was removed. Missing marker restoration is best effort and requires a writable support folder.
 
 Revision and rollback fixtures and both native type checks passed. No live recorder was involved.
+
+### Two offline package checks
+
+The standard build passed its signature audit but retained older web and engine labels. It is excluded from release. The Dev candidate v3.4.2 · Build 9BB3A220.047 rebuilt the engine and aligned labels. The initial package audit rejected the identifier. The corrected staged package passed the separate Dev audit, which always excludes distribution. The packaging script passed syntax checking. A fresh end-to-end packaging run is still pending.
+
+Both cycles passed isolated settings tests including pending status. Dev passed isolated Browse checks for matching metadata, stale lock recovery, search, source filters, edits and journal privacy. No live recording or installation. General distribution remains on hold.

@@ -37,6 +37,11 @@ struct SettingsRevision {
         guard lstat(pending(in:folder).path, &info) == -1, errno == ENOENT else { throw PendingSave() }
     }
 
+    static func saveStatus(in folder: URL) -> String {
+        do { try requireComplete(in:folder); return "no-pending-save" }
+        catch { return "review-required" }
+    }
+
     // Under the settings lock, leave a content-free marker until both writes succeed.
     static func savePair(in folder: URL, rules: Data, to url: URL, saveDestination: () throws -> Void) throws {
         let marker = pending(in:folder)

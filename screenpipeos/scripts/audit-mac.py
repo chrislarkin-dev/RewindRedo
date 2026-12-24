@@ -17,14 +17,15 @@ def run(*args):
                           check=True, text=True).stdout
 
 
-def inspect(app):
+def inspect(app, local_dev=False):
     if app.is_symlink() or not app.is_dir():
         raise ValueError("Select a real app bundle")
     contents = app / "Contents"
     resources = contents / "Resources"
     plist = plistlib.loads((contents / "Info.plist").read_bytes())
-    if plist.get("CFBundleIdentifier") != "com.13to5.RewindRedo":
-        raise ValueError("Expected the standard edition identifier")
+    expected = "com.13to5.RewindRedo.dev" if local_dev else "com.13to5.RewindRedo"
+    if plist.get("CFBundleIdentifier") != expected:
+        raise ValueError("Unexpected edition identifier")
     binary = contents / "MacOS" / "RewindRedo"
     if plist.get("CFBundleExecutable") != binary.name:
         raise ValueError("Unexpected app executable")
@@ -90,15 +91,16 @@ def inspect(app):
     for row in checked:
         del row["team"]
     return dict(version=plist["CFBundleShortVersionString"], build=plist["CFBundleVersion"],
-                signed_for_distribution=signed, components=checked)
+                signed_for_distribution=signed and not local_dev, components=checked)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("app", type=Path)
     parser.add_argument("--require-developer-id", action="store_true")
+    parser.add_argument("--local-dev", action="store_true")
     args = parser.parse_args()
-    result = inspect(args.app)
+    result = inspect(args.app, local_dev=args.local_dev)
     print(json.dumps(result, indent=2))
     if args.require_developer_id and not result["signed_for_distribution"]:
         parser.exit(2, "Blocked · Developer ID, common team, hardened runtime and secure timestamps required\n")

@@ -91,6 +91,7 @@ import Foundation
         precondition(child.terminationReason == .exit && child.terminationStatus == 73)
         let partial = try read()
         func expectBlocked() throws {
+            precondition(SettingsRevision.saveStatus(in:root) == "review-required")
             do {
                 try SettingsRevision.requireComplete(in:root)
                 preconditionFailure()
@@ -142,7 +143,8 @@ import Foundation
             }
             try SettingsRevision.requireComplete(in:root)
         }
-        print("PASS failed retries, missing and obstructed marker cleanup, fresh save")
+        precondition(SettingsRevision.saveStatus(in:root) == "no-pending-save")
+        print("PASS settings status, failed retries, missing and obstructed marker cleanup, fresh save")
         print("PASS interrupted save detected, stale draft rejected and explicit retry cleared block")
         print("PASS destination failure rollback, absent rules, intervening edit and retry")
         print("PASS new, modified, removed and redirected rules, changed destination, competing writer and fresh retry")

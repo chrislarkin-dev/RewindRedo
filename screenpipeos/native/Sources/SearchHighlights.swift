@@ -179,6 +179,42 @@ final class FrameTransfer: NSObject, URLSessionDataDelegate, @unchecked Sendable
     }
 }
 
+// Hold admission from before the download until decode completes. Queued
+// selections retain a request closure, never a downloaded response body.
+actor SelectedFrameQueue {
+    static let shared = SelectedFrameQueue()
+    private var active = false
+    private var waiting: [(UUID, CheckedContinuation<Void, Error>)] = []
+    var pendingCount: Int { waiting.count }
+
+    private func cancel(_ id: UUID) {
+        if let index = waiting.firstIndex(where: { $0.0 == id }) {
+            waiting.remove(at: index).1.resume(throwing: CancellationError())
+        }
+    }
+
+    func load<T: Sendable>(_ operation: @Sendable () async throws -> T) async throws -> T {
+        try Task.checkCancellation()
+        if active {
+            let id = UUID()
+            try await withTaskCancellationHandler {
+                try await withCheckedThrowingContinuation { waiting.append((id, $0)) }
+            } onCancel: {
+                Task { await self.cancel(id) }
+            }
+        }
+        active = true
+        defer {
+            if waiting.isEmpty { active = false }
+            else { waiting.removeFirst().1.resume() }
+        }
+        try Task.checkCancellation()
+        let result = try await operation()
+        try Task.checkCancellation()
+        return result
+    }
+}
+
 // Serialize selected-frame decodes off the main actor. Only retain the
 // orientation-corrected preview, never the original compressed image.
 actor SelectedFramePreview {

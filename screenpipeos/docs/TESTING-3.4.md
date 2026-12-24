@@ -791,3 +791,9 @@ A stalled request was cancelled after the first chunk. The protocol confirmed sh
 All incoming timeline bodies share a 32 MiB allowance. Selected frames share a separate 32 MiB allowance. This limits accumulated response bytes while receiving data, excluding completed bodies, decoded images, allocator overhead and URLSession internal storage. A thumbnail that exceeds available capacity retains its placeholder.
 
 In a scaled in-memory test, two stalled 64 KiB transfers filled the timeline allowance. Another transfer was rejected while the independent four-byte selection succeeded. Canceling both released all reservations and a fresh request succeeded. Native recording type-check, transfer regressions and 144 OCR targets passed. Total app memory was not measured.
+
+### Rapid screenshot selection
+
+One shared slot now covers selected screenshot download through decoding. A waiting selection retains its request closure without a downloaded body. Cancellation removes waiters during a stall and suppresses obsolete results. Timeline and audio requests stay outside this queue.
+
+With a synthetic 64 KiB body stalled before return, 64 canceled waiters exited without starting their fetches. Canceling the active request and releasing the stall let the final selection complete. An injected error also released the slot for retry. Transfer and OCR fixtures and native recording type-check passed. This tests request ordering, not whole-app memory. A stalled active request can delay another viewer.

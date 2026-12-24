@@ -719,20 +719,23 @@ struct RecordDetail: View {
         .task(id: record.id) {
             clearMedia(); mediaLoading = true; mediaError = nil
             do {
-                let screen = record.kind == "screen"
-                let (data, response) = try await api.responseBytes(
-                    screen ? "/frames/\(record.record_id)" : "/history/audio/\(record.record_id)",
-                    query: screen && !review ? [URLQueryItem(name:"verify_snapshot",value:"true")] : [])
-                try Task.checkCancellation()
                 if record.kind == "screen" {
-                    let pixels = try await SelectedFramePreview.shared.decode(data)
+                    let (pixels, header) = try await SelectedFrameQueue.shared.load { [api, review, id = record.record_id] in
+                        let (data, response) = try await api.responseBytes("/frames/\(id)",
+                            query: review ? [] : [URLQueryItem(name:"verify_snapshot",value:"true")])
+                        try Task.checkCancellation()
+                        let pixels = try await SelectedFramePreview.shared.decode(data)
+                        return (pixels, response.value(forHTTPHeaderField:"x-rewind-snapshot-id"))
+                    }
                     try Task.checkCancellation()
                     guard let pixels else { throw ClientError(message: "Screenshot is too large or could not be decoded.") }
                     let decoded = NSImage(cgImage: pixels, size: .zero)
                     verifiedSnapshot = SnapshotWords.verifiedID(record.record_id, selected:record.id,
-                        path:record.media_url, header:response.value(forHTTPHeaderField:"x-rewind-snapshot-id"))
+                        path:record.media_url, header:header)
                     image = decoded
                 } else {
+                    let data = try await api.bytes("/history/audio/\(record.record_id)")
+                    try Task.checkCancellation()
                     let suffix = data.prefix(4) == Data("RIFF".utf8) ? "wav" : "m4a"
                     let url = FileManager.default.temporaryDirectory.appendingPathComponent("screenpipeos-\(UUID().uuidString).\(suffix)")
                     try data.write(to: url, options: .atomic); temporaryAudio = url

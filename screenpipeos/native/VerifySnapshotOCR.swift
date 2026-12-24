@@ -415,7 +415,45 @@ private final class FrameFixture: URLProtocol, @unchecked Sendable {
         print("PASS 24 thumbnails, two concurrent fetches, corrupt and missing media recovery")
     }
 
+    static func verifySelectionQueue() async throws {
+        let queue = SelectedFrameQueue()
+        let stall = Stall()
+        let first = Task {
+            try await queue.load {
+                let body = Data(repeating: 1, count: 65536)
+                await stall.hold()
+                return body.count
+            }
+        }
+        try await until { await stall.count == 1 }
+        var stale = [Task<Int, Error>]()
+        for i in 1...64 {
+            stale.append(Task { try await queue.load { () -> Int in preconditionFailure("stale fetch") } })
+            try await until { await queue.pendingCount == i }
+        }
+        let latest = Task { try await queue.load { 77 } }
+        try await until { await queue.pendingCount == 65 }
+        for task in stale { task.cancel() }
+        try await until { await queue.pendingCount == 1 }
+        for task in stale {
+            do { _ = try await task.value; preconditionFailure() } catch is CancellationError {}
+        }
+        first.cancel()
+        await stall.release()
+        do { _ = try await first.value; preconditionFailure() } catch is CancellationError {}
+        let id = try await latest.value
+        precondition(id == 77)
+        do {
+            _ = try await queue.load { () -> Int in throw URLError(.badServerResponse) }
+            preconditionFailure()
+        } catch URLError.badServerResponse {}
+        let retry = try await queue.load { 78 }
+        precondition(retry == 78)
+        print("PASS stalled selected body, 64 stale fetches avoided, latest selection and retry")
+    }
+
     static func verifySelectedFrame() async throws {
+        try await verifySelectionQueue()
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [FrameFixture.self]
         let session = URLSession(configuration:config)

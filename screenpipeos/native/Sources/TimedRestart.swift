@@ -61,6 +61,8 @@ enum StopRecovery {
 @MainActor enum ResumeApproval {
     nonisolated static let markers = ["pending-resume.json", "resume-recording.json", "pending-pause.id"]
 
+    enum LoginFailure: Error { case lockTimeout }
+
     static func disable(in folder: URL, revoke: () throws -> Void,
                         unregister: () async throws -> Void) async throws {
         // Invalidate delayed approvals immediately, even if the other CLI hangs.
@@ -70,10 +72,9 @@ enum StopRecovery {
         defer { close(fd) }
         let deadline = ContinuousClock.now + .seconds(3)
         while flock(fd, LOCK_EX | LOCK_NB) != 0 {
-            guard errno == EWOULDBLOCK, ContinuousClock.now < deadline else {
-                throw CocoaError(.fileWriteFileExists)
-            }
+            guard errno == EWOULDBLOCK else { throw CocoaError(.fileWriteUnknown) }
             try await Task.sleep(for: .milliseconds(25))
+            guard ContinuousClock.now < deadline else { throw LoginFailure.lockTimeout }
         }
         try revoke()
         try await unregister()

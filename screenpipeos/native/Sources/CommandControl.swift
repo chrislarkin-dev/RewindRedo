@@ -242,6 +242,8 @@ import ServiceManagement
                         if SMAppService.mainApp.status == .enabled { try await SMAppService.mainApp.unregister() }
                         guard SMAppService.mainApp.status != .enabled else { throw Self.error("Login remains enabled.") }
                     }
+                } catch ResumeApproval.LoginFailure.lockTimeout {
+                    throw Self.error("Another login change is still pending after three seconds. Check cli status and retry cli resume off.")
                 } catch { throw Self.error("Could not confirm resume and login are off. Check cli status and retry cli resume off.") }
                 print("Automatic resume off")
                 return

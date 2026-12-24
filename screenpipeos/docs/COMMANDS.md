@@ -63,4 +63,4 @@ If `cli stop` cannot confirm shutdown or finds a resume setting still present wh
 
 Only one `cli resume on` request can validate at a time. Stop or `cli resume off` can cancel pending approval. If an enable request fails, check `cli status` before retrying. Login registration and approval to record are separate settings.
 
-`cli resume off` revokes pending approval first, then waits up to three seconds for the login lock. If another command holds it longer, check `cli status` and retry `cli resume off`. This command does not stop a running engine.
+`cli resume off` revokes pending approval first, then waits up to three seconds for the login lock. If the CLI reports another login change pending after three seconds, check `cli status` and retry `cli resume off`. This command does not stop a running engine.

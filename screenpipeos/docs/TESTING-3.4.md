@@ -761,3 +761,9 @@ A disposable folder test rejected an overlapping enable, removed pending approva
 Resume off revokes pending approvals before waiting for the enable lock. It revokes again under that lock and holds it through unregister. An interrupted enable checks that its staging file still exists before calling the login service.
 
 A temporary fixture replaced an abandoned stage and verified cleanup after validation cancellation. A simulated disable interrupted validation, blocked registration and refused a competing enable during unregister. Controller restart fixtures and the recording configuration type-check passed. Actual Login Items, recording and installed settings were untouched.
+
+### Login timeout and service failure recovery
+
+The CLI now reports lock contention separately from login service errors. It checks the deadline after sleeping before another lock attempt. A disposable folder test held the lock for the three-second timeout and verified pending approval was revoked without calling unregister.
+
+Simulated registration failure left no new approval. Simulated unregister failure left the login flag enabled but recording approval absent. A fresh disable succeeded. Native recording type-check and controller regressions passed. No real Login Items or recording state changed.

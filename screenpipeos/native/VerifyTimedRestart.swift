@@ -31,6 +31,40 @@ import Foundation
         } catch is CancellationError {}
         precondition(StopRecovery.markersAbsent(in: folder))
         var login = true
+        enum ServiceFailure: Error { case denied }
+        func revoke() throws {
+            for file in [staged, active] where fm.fileExists(atPath: file.path) {
+                try fm.removeItem(at: file)
+            }
+        }
+        do {
+            try await ResumeApproval.publish(payload, in: folder, register: { preconditionFailure() }) {
+                let began = ContinuousClock.now
+                do {
+                    try await ResumeApproval.disable(in: folder, revoke: revoke) { preconditionFailure() }
+                    preconditionFailure()
+                } catch ResumeApproval.LoginFailure.lockTimeout {
+                    precondition(began.duration(to: .now) >= .seconds(3))
+                    precondition(StopRecovery.markersAbsent(in: folder))
+                }
+            }
+            preconditionFailure()
+        } catch CocoaError.fileWriteUnknown {}
+        do {
+            try await ResumeApproval.publish(payload, in: folder, register: { throw ServiceFailure.denied }) {}
+            preconditionFailure()
+        } catch ServiceFailure.denied {}
+        precondition(StopRecovery.markersAbsent(in: folder))
+        try await ResumeApproval.publish(payload, in: folder) {}
+        do {
+            try await ResumeApproval.disable(in: folder, revoke: revoke) { throw ServiceFailure.denied }
+            preconditionFailure()
+        } catch ServiceFailure.denied {}
+        precondition(login && StopRecovery.markersAbsent(in: folder))
+        try await ResumeApproval.disable(in: folder, revoke: revoke) { login = false }
+        precondition(!login && StopRecovery.markersAbsent(in: folder))
+        print("PASS three-second login lock timeout, denied register and unregister, clean retry")
+        login = true
         var off: Task<Void, Error>?
         do {
             try await ResumeApproval.publish(payload, in: folder, register: { preconditionFailure() }) {

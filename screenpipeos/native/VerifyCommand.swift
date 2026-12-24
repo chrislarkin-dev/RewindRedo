@@ -3,6 +3,22 @@ import Foundation
 @main struct VerifyCommand {
     @MainActor static func main() async throws {
         typealias C = CommandControl
+        let temp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at:temp,withIntermediateDirectories:false)
+        defer { try? FileManager.default.removeItem(at:temp) }
+        let old = C.PauseTicket(folder:temp)
+        let latest = C.PauseTicket(folder:temp)
+        try old.issue()
+        precondition(old.valid && !latest.valid)
+        try latest.issue()
+        old.cancel()
+        precondition(!old.valid && latest.valid)
+        let login = temp.appendingPathComponent("resume-recording.json")
+        try Data("fixture".utf8).write(to:login)
+        try C.disarm(in:temp)
+        try C.disarm(in:temp)
+        precondition(!latest.valid && !FileManager.default.fileExists(atPath:login.path))
+        print("PASS replacement pause, stale cancellation and repeated disarm of login and timer")
         let left = C.Display(id:"A", main:true, dock:false, width:1920, height:1080)
         let right = C.Display(id:"B", main:false, dock:true, width:2560, height:1440)
         let screens = [left, right]

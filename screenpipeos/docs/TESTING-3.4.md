@@ -675,3 +675,7 @@ The native resume decision now compares the controller directory with the approv
 ### Delayed drive discovery
 
 A missing external mount no longer produces a default capture plan. Login resume allows 15 two-second waits for discovery, rechecks approval each time and revalidates the drive and saved rules before proceeding. It never retries recording. Synthetic clocks covered immediate arrival, late arrival, the deadline, timeout, cancellation and four marker changes. The prior 14 restart exclusions and command checks passed. No physical drive or login session was changed.
+
+### Timed pause cancellation
+
+The source checks a unique pause ticket and the approved volume before a timed restart. CLI stop, emergency, browse and resume off clear both the pending ticket and login approval. An error clearing settings no longer prevents the CLI from sending an emergency signal. Temporary fixtures passed ticket replacement, stale cancellation and repeated disarm. Existing drive discovery, restart identity and option checks passed. Actual timed recording and concurrent stop during pause setup remain untested.

@@ -232,21 +232,48 @@ struct ScreenAccess {
         do { webActive = try await engine.toggleWeb(!webActive); actionError = nil }
         catch { actionError = error.localizedDescription }
     }
+    #if LOCAL_RECORDING
+    private var pauseTicket: CommandControl.PauseTicket?
+    #endif
     func cancelTimer() {
+        #if LOCAL_RECORDING
+        pauseTicket?.cancel()
+        pauseTicket = nil
+        #endif
         timer?.cancel(); timer=nil;resumeAt=nil
     }
     func pause(minutes: Int) async {
         guard process?.mode == "record", !busy else { return }
         let approved = plan
         guard let location = try? HistoryStorage.current() else { return }
+        #if LOCAL_RECORDING
+        let approvedPin = try? CommandControl.pin()
+        #endif
         await update(.stop)
         guard process?.running == false && process?.safetyStop == nil && actionError == nil else { return }
+        #if LOCAL_RECORDING
+        let ticket = CommandControl.PauseTicket(folder:HistoryStorage.support)
+        do {
+            guard let approvedPin, approvedPin.plan == approved,
+                  approvedPin == (try CommandControl.pin()) else {
+                throw ClientError(message:"Recording stopped. Timed resume needs a fixed, verified drive and plan.")
+            }
+            try HistoryStorage.prepare(HistoryStorage.support)
+            try ticket.issue()
+            pauseTicket = ticket
+        } catch { actionError = error.localizedDescription; return }
+        #endif
         resumeAt = Date().addingTimeInterval(Double(minutes * 60))
         timer = Task { [weak self] in
             do { try await Task.sleep(for:.seconds(minutes * 60)) } catch { return }
             guard let self, !Task.isCancelled else { return }
             self.resumeAt=nil
             let latest = try? await self.engine.control(.status)
+            #if LOCAL_RECORDING
+            defer { ticket.cancel() }
+            guard !Task.isCancelled, ticket.valid, latest?.data_dir == approvedPin?.folder,
+                  let approvedPin, (try? CommandControl.pin()) == approvedPin else { return }
+            #endif
             guard !Task.isCancelled, latest?.running == false, latest?.safetyStop == nil,
                   let saved = try? HistoryStorage.readPlan(location), saved == approved,
                   (try? HistoryStorage.current()) == location,
@@ -324,6 +351,9 @@ struct ScreenAccess {
                 process = result
                 #if !GUEST_DEMO
                 if (result.running || result.safetyStop != nil) && resumeAt != nil { cancelTimer() }
+                #if LOCAL_RECORDING
+                if resumeAt != nil && pauseTicket?.valid != true { cancelTimer() }
+                #endif
                 if webActive { webActive = await engine.webRunning() }
                 #endif
             }

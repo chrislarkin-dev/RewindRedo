@@ -136,8 +136,27 @@ import ServiceManagement
         let plan = try apply([:],to:HistoryStorage.readPlan(folder),screens:displays())
         return Pin(folder:folder.path,volume:volume,plan:plan)
     }
-    static func disarm() throws {
-        if FileManager.default.fileExists(atPath:marker.path) { try FileManager.default.removeItem(at:marker) }
+    struct PauseTicket {
+        let folder: URL
+        let token = UUID()
+        var file: URL { folder.appendingPathComponent("pending-pause.id") }
+        func issue() throws {
+            try Data(token.uuidString.utf8).write(to:file,options:.atomic)
+        }
+        var valid: Bool { (try? Data(contentsOf:file)) == Data(token.uuidString.utf8) }
+        func cancel() {
+            if valid { try? FileManager.default.removeItem(at:file) }
+        }
+    }
+
+    static func disarm(in folder: URL = HistoryStorage.support) throws {
+        var failure: Error?
+        for name in ["pending-pause.id", "resume-recording.json"] {
+            do { try FileManager.default.removeItem(at:folder.appendingPathComponent(name)) }
+            catch CocoaError.fileNoSuchFile { continue }
+            catch { failure = error }
+        }
+        if let failure { throw failure }
     }
     // Retry discovery only. A missing drive must never cause a local recording
     // or repeated start attempts. Recheck consent after each suspension.
@@ -248,8 +267,13 @@ import ServiceManagement
             let plan = try apply([:],to:HistoryStorage.readPlan(folder),screens:displays())
             guard plan.audioOnly || CGPreflightScreenCaptureAccess() else { throw error("Screen recording permission required for the signed app.") }
         }
-        if action == .stop || action == .emergency || action == .browse { try disarm() }
+        var disarmFailed = false
+        if action == .stop || action == .emergency || action == .browse {
+            do { try disarm() } catch { disarmFailed = true }
+        }
+        // A settings error must never prevent an emergency signal.
         let result = try await engine.control(action)
+        if disarmFailed { throw error("Engine command sent. Check automatic resume because its settings could not be cleared.") }
         var fields = ["mode":result.mode ?? "stopped","running":String(result.running),
                       "history":result.data_dir,"resume":String(FileManager.default.fileExists(atPath:marker.path)),
                       "login":String(SMAppService.mainApp.status == .enabled)]

@@ -621,3 +621,9 @@ The native recording configuration passed type-checking. A 24-request synthetic 
 Queued requests now remove their own waiting continuation on cancellation even if both active fetches are blocked. With two stalled fetches and 65 further requests, the oldest pending request yielded no image. All 32 canceled waiters exited before either stalled fetch was released. Canceling one active request still allowed the other active request and all 32 remaining queued requests to decode. The queue drained completely.
 
 The native recording configuration passed type-checking. The 24-request burst, selection cancellation, 144 ImageIO targets and 18 negative crops passed. Live resource use remains unmeasured.
+
+### Thumbnail memory comparison
+
+Compile with swiftc -O -parse-as-library screenpipeos/native/Sources/SearchHighlights.swift screenpipeos/native/VerifyThumbnailMemory.swift -o rr-thumbnail-probe in a private build environment. Run baseline and bounded separately as arguments to the executable. Each process generates one deterministic 1280 by 720 JPEG, copies its bytes independently for 24 requests with a simulated 10 ms delay, and retains the 200-pixel results. Both modes use the same decoder. Compare median process peak RSS and elapsed time across alternating launches. Peak RSS includes fixture creation and runtime startup.
+
+Both modes passed the four-request 320 by 180 smoke check with RR_THUMB_SMOKE=1. The full comparison remains pending. The smoke check does not establish live memory savings.

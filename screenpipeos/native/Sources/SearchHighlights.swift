@@ -45,6 +45,10 @@ actor TimelineThumbnails {
         try Task.checkCancellation()
         let data = try await fetch()
         try Task.checkCancellation()
+        return Self.decode(data)
+    }
+
+    static func decode(_ data: Data) -> CGImage? {
         return autoreleasepool {
             guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
             return CGImageSourceCreateThumbnailAtIndex(source, 0, [

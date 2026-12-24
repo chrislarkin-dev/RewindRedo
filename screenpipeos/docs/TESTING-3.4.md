@@ -715,3 +715,7 @@ Native recording type-check, cancellation, queue overflow, OCR fixtures and six 
 Five independently stalled synthetic requests verified the change from two active fetches to one. After pressure rose, completing the first fetch left both waiters queued. Completing the second admitted the oldest waiter alone. Once pressure cleared, a new arrival reopened the second slot for the older waiter. All five produced previews and the queue drained.
 
 Queue cancellation, overflow, the 24-request burst, 144 highlight targets and 18 negative crops passed. The larger peak memory comparison deferred on host pressure. This test measures scheduling only.
+
+### Local Dev installation · v3.4.2 · Build 9BB39E88.045
+
+Rebuilt the engine and native app. Signature continuity, strict bundle verification and installed CLI startup passed. A disposable Browse-only history verified the bundled controller, disabled capture, stale lock recovery, search, source filters, label edits and journal privacy. Test processes stopped. Interactive launch and live recording were not tested. General distribution remains on hold.

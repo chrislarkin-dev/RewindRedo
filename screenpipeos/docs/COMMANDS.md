@@ -1,6 +1,6 @@
 # RewindRedo local commands
 
-v3.4.2 · Build 9BB37FBC.044
+v3.4.2 · Build 9BB39E88.045
 
 The signed local Dev edition accepts commands through its executable. The standard distribution remains on hold. CLI commands run without opening a window and report failures with a nonzero exit code. Keep the output private since it can include paths and display identifiers.
 

@@ -1,6 +1,6 @@
 # RewindRedo release checklist
 
-v3.4.2 · Build 9BB37FBC.044
+v3.4.2 · Build 9BB39E88.045
 
 **Local testing only.** The Apple Silicon workspace build contains the engine, browser companion, Node, a Swift display policy library and media tools. It has no distribution signature or notarization. The [offline guide](Guide.html) explains setup and privacy. No purchase or checkout is required to test it locally.
 

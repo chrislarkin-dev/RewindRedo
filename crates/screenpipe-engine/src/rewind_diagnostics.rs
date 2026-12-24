@@ -99,7 +99,7 @@ impl Journal {
 
     fn record(&mut self, event: Event) -> io::Result<()> {
         let line = format!(
-            "{} 9BB37FBC.044 {:?}\n",
+            "{} 9BB39E88.045 {:?}\n",
             chrono::Utc::now().timestamp_millis(),
             event
         );

@@ -14,7 +14,21 @@ try {
   assert.equal((await readFile(marker)).length,0);
   const first=await acquireControl(dir);
   await assert.rejects(acquireControl(dir),/in progress/);
-  await first();
+  if (process.platform === 'darwin') {
+    const pending=acquireControl(dir,'stop');
+    const delay=new Promise(resolve=>setTimeout(()=>resolve('waiting'),120));
+    assert.equal(await Promise.race([pending,delay]),'waiting');
+    await first();
+    const releaseStop=await pending;
+    try {
+      await assert.rejects(acquireControl(dir,'start'),/in progress/);
+      const began=performance.now();
+      await assert.rejects(acquireControl(dir,'stop'),/in progress/);
+      assert.ok(performance.now()-began>=2500);
+      await assert.rejects(acquireControl(dir,'browse'),/in progress/);
+    } finally { await releaseStop(); }
+    console.log('PASS queued stop, stop timeout and exclusive ownership');
+  } else await first();
   const legacy=await open(marker,'wx');
   try { await assert.rejects(acquireControl(dir),/in progress/); }
   finally { await legacy.close(); }

@@ -14,7 +14,7 @@ const busy = 'Another engine action is in progress. Wait for it to finish and re
 
 // The kernel drops the advisory lock when the controller exits, even on a crash.
 // Keep the exclusive-create marker for compatibility with older Dev versions.
-export async function acquireControl(dataDir) {
+export async function acquireControl(dataDir, action) {
   const marker = resolve(dataDir,'engine-control.lock');
   let guard;
   let handle;
@@ -27,7 +27,7 @@ export async function acquireControl(dataDir) {
       // lockf acts on a duplicate of our open file description. The child exits
       // immediately and this handle retains the lock for the full operation.
       await new Promise((accept,reject)=>{
-        const child=spawn('/usr/bin/lockf',['-s','-t','0','3'],{stdio:['ignore','ignore','ignore',guard.fd]});
+        const child=spawn('/usr/bin/lockf',['-s','-t',action==='stop'?'3':'0','3'],{stdio:['ignore','ignore','ignore',guard.fd]});
         child.once('error',reject);
         child.once('exit',code=>code===0 ? accept() : reject(Error(code===75 ? busy : 'Could not lock the history folder.')));
       });
@@ -148,7 +148,7 @@ export function createEngineControl({repo, dataDir, port, enabled=true, capture=
     if(action==='start'&&capture&&recordingHold)throw Error('Recording is on hold. Use Browse only.');
     if(!['start','browse','stop'].includes(action))throw new Error('Unsupported engine action.');
     await writableStorage();
-    const release=await acquireControl(dataDir);
+    const release=await acquireControl(dataDir,action);
     try{
       const current=await inspect();
       if(action==='stop'){

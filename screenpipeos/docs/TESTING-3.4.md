@@ -691,3 +691,9 @@ A synthetic interleaving revoked the pending ticket. A directory substituted for
 Stay stopped remains available during the final engine status request. The native timer checks ownership after the wait, clears its task reference before starting and requires successful consumption of its own ticket. Login and timed restart share the idle-session and storage checks.
 
 Temporary fixtures rejected cancelled, superseded, revoked and already consumed tickets. The matching ticket succeeded once. Existing command, delayed drive and restart identity tests passed. Live timing and concurrent changes after ticket consumption remain unverified.
+
+### Stop during controller startup
+
+The macOS Stop action now waits up to three seconds for the advisory lock. Start and Browse still fail immediately on contention. An isolated controller test verified Stop waited through a held lock, acquired it after release and retained exclusive ownership through a second Stop timeout. Legacy marker and crash recovery checks passed, as did synthetic overload and watchdog tests.
+
+This covers contention after lock acquisition. Cancellation before startup takes the lock and live device shutdown remain unverified.

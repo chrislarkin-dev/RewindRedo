@@ -1,5 +1,6 @@
 """Run isolated synthetic thumbnail comparisons. No app, engine or history access."""
 import argparse
+import math
 import os
 from pathlib import Path
 import re
@@ -34,7 +35,7 @@ def compare(smoke, run, check=check_pressure):
         if not match:
             raise ValueError("Unexpected benchmark output")
         length, rss, elapsed = int(match[1]), int(match[2]), float(match[3])
-        if min(length, rss, elapsed) <= 0 or size not in (None, length):
+        if not math.isfinite(elapsed * 1000) or min(length, rss, elapsed) <= 0 or size not in (None, length):
             raise ValueError("Invalid or inconsistent fixture measurements")
         size = length
         samples[mode].append((rss, elapsed))

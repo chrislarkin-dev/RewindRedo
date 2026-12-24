@@ -13,6 +13,7 @@ swiftc -parse-as-library -module-cache-path "$PWD/screenpipeos/native/.build/Mod
 swiftc -parse-as-library -target arm64-apple-macosx14.0 -module-cache-path "$PWD/screenpipeos/native/.build/ModuleCache" screenpipeos/native/Sources/{CapturePlan,ManualSnapshot,SearchHighlights}.swift screenpipeos/native/VerifySnapshotOCR.swift -o "$TEMP_ROOT/ocr"
 "$TEMP_ROOT/ocr"
 python3 screenpipeos/scripts/verify-snapshot-words.py
+python3 screenpipeos/scripts/verify-thumbnail-benchmark.py
 swiftc -parse-as-library -module-cache-path "$PWD/screenpipeos/native/.build/ModuleCache" screenpipeos/native/Sources/EngineHealth.swift screenpipeos/native/VerifyEngineHealth.swift -o "$TEMP_ROOT/health"
 "$TEMP_ROOT/health"
 python3 screenpipeos/scripts/verify-destination.py

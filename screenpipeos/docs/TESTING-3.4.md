@@ -633,3 +633,9 @@ Both modes passed the four-request 320 by 180 smoke check with RR_THUMB_SMOKE=1.
 Run `python3 screenpipeos/scripts/benchmark-thumbnails.py` for three alternating pairs of standalone processes. The runner checks system pressure before compilation and around each measurement. It rejects inconsistent fixture sizes and reports medians only after all six samples finish. Use `--smoke` to validate the small fixture without reporting performance numbers.
 
 Six smoke processes passed. Known synthetic samples verified median aggregation. The full comparison deferred at elevated pressure.
+
+### Offline overload and comparison checks
+
+The watchdog and safety notice fixtures passed for CPU, RSS, missing samples, heartbeat, emergency socket, forced exit, checkpoint handling, journal rotation and privacy. The synthetic awake clock, incident summary, memory health, manual capture policy and snapshot SQL tests passed.
+
+A synthetic timing with an overflowing exponent previously passed validation. The runner now rejects nonfinite milliseconds. Four regression groups passed, including all 12 pressure boundaries, mismatched fixture sizes, incorrect counts, invalid readings and median aggregation. The beta script now includes these checks. Six small smoke processes passed. Full performance measurements remain pending.

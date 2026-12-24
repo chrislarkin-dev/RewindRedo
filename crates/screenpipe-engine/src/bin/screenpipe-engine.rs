@@ -2423,6 +2423,13 @@ async fn engine_main() -> anyhow::Result<()> {
     let shutdown = tokio::time::timeout(budget, audio_manager.shutdown()).await;
     let audio_clean = matches!(shutdown, Ok(Ok(())));
     if !audio_clean {
+        if let Ok(Err(error)) = &shutdown {
+            if let Some(reason) = error.downcast_ref::<screenpipe_audio::audio_manager::IncompleteAudioWrites>() {
+                if reason.queued { diagnostics::record(HealthEvent::AudioWriteQueued); }
+                if reason.active { diagnostics::record(HealthEvent::AudioWriteActive); }
+                if reason.unconfirmed { diagnostics::record(HealthEvent::AudioWriteUnconfirmed); }
+            }
+        }
         diagnostics::record(if shutdown.is_err() {
             HealthEvent::ShutdownTimeout
         } else {

@@ -655,3 +655,7 @@ Three alternating process pairs at normal pressure completed the 24-request synt
 The local signed Dev package passed identity checks and the disposable browse-only suite. The command probe covered different Dock and main displays, explicit dual audio, schedules, 11 invalid configurations and changes to the pinned volume, path and recording plan. Six fictional walkthroughs passed with hover hints, Escape, retry, completion, reset and narrow layout checks.
 
 Selected display policy passed selection and capture eligibility checks. A supervised run reported initial screen and audio health before a sustained memory warning stopped recording. Audio cleanup reported failure. Audio persistence was not confirmed. Login registration was accepted and the safety stop blocked automatic restart. Actual reboot recovery and live reliability remain pending. Standard release remains held.
+
+### Incomplete audio writes at shutdown
+
+The source now preserves a snapshot of pending queue entries, active writes and previously unconfirmed writes when the final managed persistence check fails. It emits only fixed event names alongside the existing shutdown warning. Six isolated tests passed, including all eight combinations of the three conditions. The local engine binary target passed offline cargo check. There was no change to stop thresholds, the installed build or recording state. These markers cannot retroactively classify earlier failures.

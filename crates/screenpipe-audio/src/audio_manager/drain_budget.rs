@@ -67,6 +67,22 @@ pub(super) struct InFlight<'a> {
     persisted: bool,
 }
 
+/// Capture the point-in-time conditions before cancellation changes them.
+/// No media, paths, timestamps or device information cross this boundary.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct IncompleteAudioWrites {
+    pub queued: bool,
+    pub active: bool,
+    pub unconfirmed: bool,
+}
+
+impl std::fmt::Display for IncompleteAudioWrites {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Audio persistence incomplete at shutdown")
+    }
+}
+impl std::error::Error for IncompleteAudioWrites {}
+
 impl Writes {
     pub(super) fn take<T, E>(
         &self,
@@ -103,9 +119,23 @@ impl Writes {
 
     // A finished poll loop can mean either completion or expiry.
     // Read all three conditions together after the consumer has been stopped.
-    pub(super) fn complete(&self, empty: impl FnOnce() -> bool) -> bool {
+    pub(super) fn finish(&self, empty: impl FnOnce() -> bool) -> Result<(), IncompleteAudioWrites> {
         let state = self.state.lock().unwrap();
-        !state.failed && state.active == 0 && empty()
+        let reason = IncompleteAudioWrites {
+            queued: !empty(),
+            active: state.active != 0,
+            unconfirmed: state.failed,
+        };
+        if reason.queued || reason.active || reason.unconfirmed {
+            Err(reason)
+        } else {
+            Ok(())
+        }
+    }
+
+    #[cfg(test)]
+    pub(super) fn complete(&self, empty: impl FnOnce() -> bool) -> bool {
+        self.finish(empty).is_ok()
     }
 
     #[cfg(test)]
@@ -131,6 +161,25 @@ impl Drop for InFlight<'_> {
 #[cfg(test)]
 mod write_tests {
     use super::Writes;
+    #[test]
+    fn shutdown_observes_all_eight_write_states() {
+        for mask in 0..8 {
+            let writes = Writes::default();
+            let queued = mask & 1 != 0;
+            let active = mask & 2 != 0;
+            let unconfirmed = mask & 4 != 0;
+            if unconfirmed {
+                drop(writes.take(|| Ok::<_, ()>(())).unwrap());
+            }
+            let pending = active.then(|| writes.take(|| Ok::<_, ()>(())).unwrap());
+            let result = writes.finish(|| !queued);
+            drop(pending);
+            assert_eq!(result.err(), (mask != 0).then_some(super::IncompleteAudioWrites {
+                queued, active, unconfirmed,
+            }));
+        }
+    }
+
     #[test]
     fn final_chunk_stays_pending_until_persisted() {
         let writes = Writes::default();

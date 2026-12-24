@@ -4,6 +4,7 @@
 
 #[path = "drain_budget.rs"]
 mod drain_budget;
+pub use drain_budget::IncompleteAudioWrites;
 
 use anyhow::{anyhow, Result};
 use dashmap::DashMap;
@@ -1143,8 +1144,8 @@ impl AudioManager {
         abort_recordings(&rec).await;
 
         let _ = stop_device_monitor().await;
-        if managed && !self.writes.complete(|| self.recording_receiver.is_empty()) {
-            return Err(anyhow!("Audio persistence incomplete at shutdown"));
+        if managed {
+            self.writes.finish(|| self.recording_receiver.is_empty())?;
         }
 
         Ok(())

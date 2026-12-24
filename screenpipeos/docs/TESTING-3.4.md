@@ -643,3 +643,9 @@ A synthetic timing with an overflowing exponent previously passed validation. Th
 ### Visual timeline sizing and timing candidate
 
 A standalone Swift policy accepted 30 saves from 6,000 simulated change signals in one minute for one source. The fixture checked portrait and landscape dimensions, square and ultrawide images, invalid input, clock regression, blocked and unchanged frames, and retry after a failed save. All 23 manual snapshot check groups passed. This simulation does not acquire pixels, compare real frames or change recording behavior. Actual load and multi-display behavior remain unmeasured.
+
+### Shared display budget and thumbnail measurements
+
+The offline shared budget rotated 30 successful writes equally across three continuously changing eligible displays during 6,000 simulated scans in one minute. It excluded blocked and unchanged sources. Failed and throwing writes advanced rotation without consuming a successful save. All 24 manual check groups passed. The candidate remains disconnected from capture.
+
+Three alternating process pairs at normal pressure completed the 24-request synthetic benchmark. Median process peak RSS was 39.19 MiB without the limit and 18.11 MiB with it. Median batch elapsed time rose from 30.74 ms to 270.75 ms. The simulated fetch delay is paid in successive waves. This measures neither live recording memory nor how soon the first tile appears.

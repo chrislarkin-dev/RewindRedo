@@ -6,6 +6,33 @@ import Foundation
 
 @main struct VerifyManualSnapshot {
     typealias S = ManualSnapshot
+    static func verifySharedBudget() throws {
+        var group = VisualTimelineGroup()
+        var counts: [UInt32:Int] = [:]
+        for tick in 0..<6000 {
+            _ = group.offer(at:UInt64(tick * 10), eligible:[0, 1, 2, 3, 4], changed:[0, 1, 2, 3, 5]) {
+                counts[$0, default:0] += 1
+                return true
+            }
+        }
+        precondition(counts == [1:10, 2:10, 3:10])
+        precondition(group.offer(at:60000, eligible:[1], changed:[2]) { _ in preconditionFailure() } == nil)
+        precondition(group.offer(at:60000, eligible:[4,5], changed:[4,5]) { id in
+            precondition(id == 4)
+            return false
+        } == nil)
+        do {
+            _ = try group.offer(at:60001, eligible:[4,5], changed:[4,5]) { id in
+                precondition(id == 5)
+                throw CocoaError(.fileWriteUnknown)
+            }
+            preconditionFailure()
+        } catch CocoaError.fileWriteUnknown {}
+        precondition(group.offer(at:60002, eligible:[4,5], changed:[4,5]) { _ in true } == 4)
+        precondition(group.offer(at:60003, eligible:[6], changed:[6]) { _ in preconditionFailure() } == nil)
+        print("PASS shared budget, fair rotation, display changes, blocked sources and failed writes")
+    }
+
     static func verifyVisualTimeline() {
         for (w,h,x,y) in [(7680,4320,1920,1080), (1440,900,1440,900),
                           (3440,1440,1920,804), (2048,2048,1080,1080)] {
@@ -32,6 +59,7 @@ import Foundation
         print("PASS visual timeline dimensions, 6000 offers, 30 saves, policy, clock and failed write")
     }
     @MainActor static func main() throws {
+        try verifySharedBudget()
         verifyVisualTimeline()
         var controls = S.Controls()
         precondition(controls.buttons.isEmpty && controls.shortcuts.isEmpty)

@@ -703,3 +703,9 @@ This covers contention after lock acquisition. Cancellation before startup takes
 The 94-point timeline tile uses the display scale up to 2× and clears its image on disappearance. A synthetic wide image used 53,600 decoded bytes at the previous 200-pixel limit, 11,904 at 1×, 27,072 at 1.5× and 47,376 at 2×. These results measure one bitmap. Network buffers, recording memory and total process memory remain unmeasured.
 
 Native type-check, stalled queue, 24-thumbnail burst, cancellation, 144 synthetic highlights and 18 negative crops passed.
+
+### Timeline fetches under memory pressure
+
+The shared timeline loader checks macOS pressure before admitting work. Elevated or unavailable pressure readings limit it to one active request after existing work drains. Normal pressure permits two. A synthetic eight-request burst peaked at one fetch under simulated pressure and a 24-request burst peaked at two under normal simulated conditions.
+
+Native recording type-check, cancellation, queue overflow, OCR fixtures and six small benchmark processes passed. The larger comparison deferred on memory pressure. Peak memory savings and transitions during active requests remain unverified.

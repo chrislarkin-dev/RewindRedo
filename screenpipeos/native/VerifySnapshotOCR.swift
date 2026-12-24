@@ -304,6 +304,20 @@ import UniformTypeIdentifiers
             precondition(tile?.width == width)
             print("PASS thumbnail width",width,"decoded bytes",tile!.bytesPerRow * tile!.height)
         }
+        let reduced = TimelineThumbnails { true }
+        let serialProbe = FetchProbe()
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            for _ in 0..<8 {
+                group.addTask {
+                    let tile = try await reduced.load { try await serialProbe.fetch(bytes) }
+                    precondition(tile != nil)
+                }
+            }
+            try await group.waitForAll()
+        }
+        let pressurePeak = await serialProbe.peak
+        precondition(pressurePeak == 1)
+        print("PASS one concurrent frame fetch under simulated pressure")
         try await verifyOverflow(bytes)
         let invalid = try await worker.load { Data() }
         precondition(invalid == nil)

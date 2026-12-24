@@ -8,8 +8,24 @@ import ImageIO
 
 // Reserve capacity before fetching full frames. Waiting tiles hold no image data.
 actor TimelineThumbnails {
-    static let shared = TimelineThumbnails()
-    private var available = 2
+    static let shared = TimelineThumbnails {
+        var level: Int32 = 0
+        var size = MemoryLayout<Int32>.size
+        return sysctlbyname("kern.memorystatus_vm_pressure_level", &level, &size, nil, 0) != 0 || level != 1
+    }
+    private let pressured: @Sendable () -> Bool
+    private var active = 0
+    init(pressured: @escaping @Sendable () -> Bool = { false }) {
+        self.pressured = pressured
+    }
+
+    private func admitWaiting() {
+        let limit = pressured() ? 1 : 2
+        while active < limit && !waiting.isEmpty {
+            active += 1
+            waiting.removeFirst().continuation.resume(returning: true)
+        }
+    }
     private var waiting: [(id: UUID, continuation: CheckedContinuation<Bool, Never>)] = []
     var pendingCount: Int { waiting.count }
 
@@ -24,8 +40,8 @@ actor TimelineThumbnails {
 
     func load(pixelLimit: Int = 200, _ fetch: @Sendable () async throws -> Data) async throws -> CGImage? {
         try Task.checkCancellation()
-        if available > 0 {
-            available -= 1
+        if waiting.isEmpty && active < (pressured() ? 1 : 2) {
+            active += 1
         } else {
             // Keep recent tiles when fast scrolling outruns a stalled request.
             let id = UUID()
@@ -33,6 +49,7 @@ actor TimelineThumbnails {
                 await withCheckedContinuation { continuation in
                     if waiting.count == 64 { waiting.removeFirst().continuation.resume(returning: false) }
                     waiting.append((id, continuation))
+                    admitWaiting()
                 }
             } onCancel: {
                 Task { await self.cancelWaiter(id) }
@@ -43,8 +60,8 @@ actor TimelineThumbnails {
             }
         }
         defer {
-            if waiting.isEmpty { available += 1 }
-            else { waiting.removeFirst().continuation.resume(returning: true) }
+            active -= 1
+            admitWaiting()
         }
         try Task.checkCancellation()
         let data = try await fetch()

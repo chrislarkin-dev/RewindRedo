@@ -5,7 +5,9 @@
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f4f6f5;color:#162f37;font:15px/1.45 -apple-system,BlinkMacSystemFont,sans-serif}button{font:inherit;cursor:pointer;color:inherit;border:1px solid #d3dfdf;border-radius:11px;background:white;padding:11px 15px;text-align:left}button:focus-visible,button:hover{outline:3px solid #59cabb;outline-offset:2px}header,footer,.line{display:flex;align-items:center;justify-content:space-between;gap:12px}header{padding:16px 4%;background:#112e36;color:white}header b{font-size:18px}header b span{color:#83ead1;margin-right:10px}header button{font-size:13px;background:#24434b;color:white;border-color:#456169;padding:6px 12px}header button[aria-pressed=true]{background:#b4f4de;color:#143c37}.small,small{font-size:12px;letter-spacing:.05em}main{max-width:1140px;margin:auto;padding:26px 4%;display:grid;grid-template-columns:clamp(182px,22vw,242px) minmax(0,1fr);gap:4%}h1{font-size:clamp(23px,3vw,34px);letter-spacing:-.04em;line-height:1.15;margin:10px 0}p{margin:8px 0 16px;color:#49636a}aside h2{font-size:19px;margin:0}progress{width:100%;height:7px;accent-color:#007965;margin:12px 0 16px}nav{display:grid;gap:6px}nav button{border:0;background:transparent;display:flex;align-items:center;gap:11px;padding:10px;font-size:14px}nav button[aria-current=true]{background:#d6eee7;color:#005648;font-weight:650}nav i{font:600 12px monospace;background:white;border:1px solid #d2e2de;border-radius:50%;height:26px;min-width:26px;display:grid;place-items:center}aside p{font-size:13px;margin-top:22px}.tag{font-size:11px;color:#096a5e;letter-spacing:.12em;font-weight:700;text-transform:uppercase}.stage{margin-top:20px;border:1px solid #d6e0df;border-radius:18px;background:#fff;box-shadow:0 9px 24px #123b4009;overflow:hidden}.bar{padding:12px 20px;background:#e9efee;font-size:13px;font-weight:600}.bar span{color:#54716f;font-weight:400}.choices{display:flex;gap:12px;padding:22px;flex-wrap:wrap}.choices button{flex:1 1 110px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-weight:600;min-height:112px;color:#204147}.choices button small{font-weight:400;letter-spacing:0;color:#587075;margin-top:5px}.choices button.good{background:#e1f7ee;border-color:#0e8773}.choices button.bad{background:#fff5e9;border-color:#e99c5e}.choices svg{width:70px;height:49px;margin-bottom:9px}.feedback{min-height:68px;padding:14px 21px;background:#f7faf9;border-top:1px solid #edf2f1;font-size:14px}.ok{color:#006b55;background:#e6f7ee}.warn{background:#fff5e9;color:#803e10}footer{margin-top:18px}footer button{padding:9px 16px;font-weight:600;font-size:14px}#next{background:#006c60;color:#fff;border:0}button:disabled{opacity:.45;cursor:default;outline:none}#hint{position:fixed;display:none;pointer-events:none;background:#132f39;color:white;border:1px solid #41616a;border-radius:14px;padding:14px 17px;width:min(296px,90vw);font-size:14px;box-shadow:0 10px 30px #12262738;z-index:5}#hint b{color:#86e6cc;display:block;margin-bottom:4px}.version{font-size:11px;color:#617679}#reset{padding:4px 0;border:none;background:none;text-decoration:underline;font-size:13px}@media(max-width:670px){main{display:block}nav{display:flex;overflow:auto;padding:5px}nav button{white-space:nowrap}aside p,.version{display:none}aside{margin-bottom:14px}progress{margin:5px 0}.choices{padding:14px}.choices button{min-height:85px}header .small{display:none}}
 #preview{padding:14px 20px;background:#fff4df;color:#694416}#preview.loaded{background:#dff4ee;color:#115446}#preview small{display:block;margin-bottom:5px}mark{background:#ffe58e;border-radius:3px;padding:0 3px}nav button{padding:7px 10px}aside p{margin-top:15px}
-h1{scroll-margin-top:40px}h1:focus{outline:none}#hint{max-height:calc(100vh - 16px);overflow:auto}@media(max-width:420px){header{padding:10px 3%}header b{font-size:16px}.choices{flex-direction:column}.choices button{min-height:64px;flex:auto;padding:8px}.choices svg{max-height:42px}}</style></head>
+h1{scroll-margin-top:40px}h1:focus{outline:none}#hint{max-height:calc(100vh - 16px);overflow:auto}@media(max-width:420px){header{padding:10px 3%}header b{font-size:16px}.choices{flex-direction:column}.choices button{min-height:64px;flex:auto;padding:8px}.choices svg{max-height:42px}}.choices #hint{position:static;width:100%;margin:0;box-shadow:none;flex:0 0 100%;pointer-events:auto;overflow-wrap:anywhere}
+@media(max-width:540px){.choices{flex-direction:column}.choices button{flex:auto;min-height:64px;padding:8px}.choices #hint{flex:auto}.choices svg{max-height:42px}}
+</style></head>
 <body><header><b><span>◀◀</span>RewindRedo</b><span class="small">PRACTICE STUDIO</span><button id="help" aria-pressed="true" data-tip="Hover or focus any control to see a quick explanation. Press Escape to dismiss it.">?　Help on</button></header>
 <main><aside><div class="line"><h2>Walkthroughs</h2><small id="score"></small></div><progress aria-label="Completed lessons" max="7" value="0"></progress><nav aria-label="Lessons"></nav>
 <p>Practice with fictional examples. Nothing here records, accesses your history or changes your settings.</p>
@@ -34,7 +36,7 @@ const lessons=[
 const $=s=>document.querySelector(s),done=new Set();let i=0,on=true,timer;
 const art=k=>'<svg viewBox="0 0 80 54" aria-hidden="true"><rect x="3" y="2" width="74" height="44" rx="5" fill="#193c48"/><rect x="7" y="6" width="66" height="36" rx="2" fill="'+['#87aea9','#57c4b1','#afb8d9'][k]+'"/><path d="M7 34L29 17L47 30L57 21L73 35V42H7Z" fill="#ffffff55"/><path d="M40 46V51M28 52H52" stroke="#193c48" stroke-width="4"/>'+(k===1?'<rect x="19" y="33" width="42" height="8" rx="3" fill="#193c48"/>'+Array.from({length:7},(_,j)=>'<circle cx="'+(25+j*5)+'" cy="37" r="1.8" fill="#fff"/>').join(''):'')+'</svg>';
 let target;
-function hide(){clearTimeout(timer);if(target){target.removeAttribute('aria-details');target=null}$('#hint').style.display='none'}
+function hide(){clearTimeout(timer);if(target){if(target.getAttribute('aria-describedby')==='hint')target.removeAttribute('aria-describedby');target=null}const h=$('#hint');h.style.display='none';h.style.width='';if(h.parentNode!==document.body)document.body.append(h)}
 function visit(index){
   i=index;draw();
   const heading=$('h1');
@@ -66,20 +68,46 @@ function hint(e){
    if(!b.isConnected||b.disabled)return;
    const h=$('#hint'),r=b.getBoundingClientRect();
    if(r.bottom<=0||r.top>=innerHeight)return;
-   target=b;b.setAttribute('aria-details','hint');
+   target=b;if(!b.hasAttribute('aria-describedby'))b.setAttribute('aria-describedby','hint');
    h.innerHTML='<b>Quick help</b>';h.append(b.dataset.tip);h.style.display='block';
+   if(b.closest('.choices')){
+     const group=b.parentElement,area=group.getBoundingClientRect();
+     const column=getComputedStyle(group).flexDirection==='column';
+     if(column || (area.top<h.offsetHeight+16 && innerHeight-area.bottom<h.offsetHeight+16)){
+       if(column)b.after(h);else group.append(h);
+       if(b.matches(':focus-visible') && h.getBoundingClientRect().bottom>innerHeight-8)
+         window.scrollBy(0,h.getBoundingClientRect().bottom-innerHeight+12);
+       return;
+     }
+   }
+   if(b.closest('aside')&&innerWidth>670)h.style.width=Math.min(296,$('aside').clientWidth)+'px';
    const clamp=(value,max)=>Math.max(8,Math.min(max-8,value));
    h.style.left=clamp(r.left,innerWidth-h.offsetWidth)+'px';
-   const below=innerHeight-r.bottom,above=r.top;
-   const y=below>=h.offsetHeight+16||below>=above?r.bottom+8:r.top-h.offsetHeight-8;
+   const anchor=b.closest('.choices')?.getBoundingClientRect()||r;
+   const below=innerHeight-anchor.bottom,above=anchor.top;
+   const y=below>=h.offsetHeight+16||below>=above?anchor.bottom+8:anchor.top-h.offsetHeight-8;
    h.style.top=clamp(y,innerHeight-h.offsetHeight)+'px';
  },140)
 }
 window.addEventListener('resize',hide);
 document.addEventListener('scroll',()=>{
  const b=document.activeElement;
+ if(target===b&&$('#hint').closest('.choices'))return;
  if(b.matches('button:focus-visible')&&on)hint({target:b});
  else hide();
 },true);
-document.addEventListener('mouseover',hint);document.addEventListener('focusin',hint);for(let ev of ['mouseout','focusout'])document.addEventListener(ev,hide,true);document.addEventListener('keydown',e=>{if(e.key==='Escape')hide()});draw()
+let keyboard=false;
+document.addEventListener('keydown',e=>{
+ if(e.key==='Tab')keyboard=true;
+ if(e.key==='Escape')hide();
+});
+document.addEventListener('pointermove',e=>{
+ if(keyboard){keyboard=false;hint(e)}
+});
+document.addEventListener('pointerdown',()=>{keyboard=false});
+document.addEventListener('mouseover',e=>{if(!keyboard)hint(e)});
+document.addEventListener('mouseout',e=>{if(!keyboard)hide()});
+document.addEventListener('focusin',hint);
+document.addEventListener('focusout',hide);
+draw()
 </script></body></html>

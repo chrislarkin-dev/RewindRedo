@@ -78,6 +78,27 @@ try {
  assert(await focused('h1'));
  await key('Tab');await key('Enter');
  assert.match(await page.textContent('h1'),/both sides/);
+ // 320 CSS pixels also exercises the reflow width of a 640px window at 200%.
+ for(const width of [320,420,540,760]){
+   await page.setViewportSize({width,height:480});
+   await page.click('#reset');
+   await page.locator('nav button').last().click();
+   for(let n=0;n<3;n++){
+     await key('Tab');assert(await focused('.choices button'));
+     await page.waitForSelector('#hint',{timeout:1500});
+     assert(await page.evaluate(()=>{
+       const h=document.querySelector('#hint').getBoundingClientRect();
+       return h.left>=0 && h.right<=innerWidth && h.top>=0 && h.bottom<=innerHeight &&
+         document.documentElement.scrollWidth<=innerWidth &&
+         [...document.querySelectorAll('.choices button')].every(b=>{
+           const r=b.getBoundingClientRect();
+           return r.bottom<=h.top || r.top>=h.bottom || r.right<=h.left || r.left>=h.right;
+         });
+     }), 'Help placement '+width+' choice '+n);
+     if(width===420 && n===1)await snap('inline-help');
+     await key('Escape');
+   }
+ }
  assert.deepEqual(errors,[]);
  console.log('PASS seven practice lessons, hints, dismissal, retry, completion, reset and responsive widths');
 }finally{await browser.close()}

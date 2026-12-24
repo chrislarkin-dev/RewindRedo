@@ -821,3 +821,9 @@ Standalone headless tests passed all seven lessons, incorrect choices, retries, 
 Lesson changes move focus to the heading. Correct answers focus Continue, and reviewing completed lessons now advances past lesson one. Keyboard Help is repositioned after automatic scrolling and clamped to the viewport.
 
 Standalone headless tests completed all seven lessons with Tab and Enter at 375 × 640, checked the recovery hint against the viewport, dismissed it with Escape and advanced into the second lesson on review. Existing mouse, retry, reset and width tests passed. A floating hint may still cover adjacent choices.
+
+### Compact Help and keyboard priority
+
+Compact answer hints now make room between the choices. Keyboard navigation takes priority over a stationary pointer. Sidebar hints are constrained to the sidebar width on desktop.
+
+The standalone headless test checked all three recovery answers at 320, 420, 540 and 760 CSS pixels. All twelve hints stayed in the viewport without intersecting the answer buttons. The 320-pixel layout simulates the available width at 200% zoom in a 640-pixel window. Actual system zoom was unchanged. All seven keyboard lessons, review and reset passed.

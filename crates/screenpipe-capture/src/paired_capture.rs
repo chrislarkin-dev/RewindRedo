@@ -293,15 +293,11 @@ pub async fn paired_capture(
     } else {
         final_text.map(|t| t.to_string())
     };
-    let sanitized_ocr_text = if ctx.use_pii_removal && !ocr_text.is_empty() {
-        remove_pii(&ocr_text)
+    // Move the original buffers on the common path, especially the word JSON.
+    let (sanitized_ocr_text, sanitized_ocr_json) = if ctx.use_pii_removal && !ocr_text.is_empty() {
+        (remove_pii(&ocr_text), sanitize_ocr_text_json(&ocr_text_json))
     } else {
-        ocr_text.clone()
-    };
-    let sanitized_ocr_json = if ctx.use_pii_removal && !ocr_text.is_empty() {
-        sanitize_ocr_text_json(&ocr_text_json)
-    } else {
-        ocr_text_json.clone()
+        (ocr_text, ocr_text_json)
     };
 
     // Insert snapshot frame + OCR text positions in a single transaction.

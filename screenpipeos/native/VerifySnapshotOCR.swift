@@ -85,39 +85,35 @@ import UniformTypeIdentifiers
         return CGPoint(x: x, y: y)
     }
 
-    // Model a selected history record and the independently loaded image.
-    // Only full-frame OCR with the same identity and dimensions is eligible.
-    struct Frame: Equatable {
-        let id, width, height: Int
-        var record: String { "screen:\(id)" }
-        var path: String { "/frames/\(id)" }
+    // Exercise the decoder and merge used by the app, including the API envelope.
+    static func payload(_ id: Int, _ rectangles: [CGRect], text: String = "Glacier") throws -> Data {
+        let words: [[String:Any]] = rectangles.map { rect in
+            ["text":text, "bounds":["left":rect.origin.x, "top":rect.origin.y,
+                                    "width":rect.width, "height":rect.height]]
+        }
+        return try JSONSerialization.data(withJSONObject:["frame_id":id, "text_positions":words])
     }
 
-    static func combine(_ saved: [CGRect], original: [CGRect], source: Frame,
-                        selected: String, path: String, decoded: Frame) -> [CGRect] {
-        guard source == decoded, source.id > 0, selected == source.record,
-              path == source.path, source.width > 0, source.height > 0 else { return saved }
-        var result = saved
-        for rect in original where !result.contains(where: { $0.intersects(rect) }) {
-            result.append(rect)
+    static func verifyIdentity() throws {
+        let box = CGRect(x:0.25, y:0.125, width:0.125, height:0.0625)
+        let saved = [CGRect(x:0.2, y:0.8, width:0.1, height:0.05)]
+        for (record, path, header) in [("screen:8", "/frames/7", "7"), ("audio:7", "/frames/7", "7"),
+                                      ("screen:7", "/frames/8", "7"), ("screen:7", "/frames/7", "8"),
+                                      ("screen:7", "/frames/7", nil)] {
+            precondition(SnapshotWords.verifiedID(7, selected:record, path:path, header:header) == nil)
         }
-        return result
-    }
-
-    static func verifyIdentity() {
-        let a = Frame(id: 7, width: 960, height: 320)
-        let b = Frame(id: 8, width: 960, height: 320)
-        let box = CGRect(x: 0.2, y: 0.1, width: 0.1, height: 0.05)
-        let saved = [CGRect(x: 0.2, y: 0.8, width: 0.1, height: 0.05)]
-        for (record, path, decoded) in [(b.record, a.path, a), ("audio:7", a.path, a),
-                                        (a.record, b.path, a), (a.record, a.path, b),
-                                        (a.record, a.path, Frame(id: 7, width: 320, height: 960))] {
-            precondition(combine(saved, original: [box], source: a, selected: record,
-                                 path: path, decoded: decoded) == saved)
+        precondition(SnapshotWords.verifiedID(7, selected:"screen:7", path:"/frames/7", header:"7") == 7)
+        func merge(_ data: Data) -> [CGRect] {
+            SnapshotWords.supplement(saved, data:data, id:7, terms:["glacier"])
         }
-        precondition(combine(saved, original: [box, box], source: a, selected: a.record,
-                             path: a.path, decoded: a) == saved + [box])
-        print("PASS five identity or dimension mismatches and duplicate suppression")
+        for invalid in [try payload(8, [box]), try payload(7, [box], text:"Glaciers"),
+                        try payload(7, [CGRect(x:0.9,y:0,width:0.2,height:1)]),
+                        try payload(7, [CGRect.zero]), Data(), Data(count:524289)] {
+            precondition(merge(invalid) == saved)
+        }
+        let valid = try payload(7, [box, box] + saved)
+        precondition(merge(valid) == saved + [box])
+        print("PASS exact frame identity, invalid payloads, whole words and duplicate suppression")
     }
 
     static func originalMatches(_ image: CGImage, expected: Int) throws -> (errors: Int, rectangles: [CGRect]) {
@@ -176,14 +172,13 @@ import UniformTypeIdentifiers
                 let (delta, originals) = try originalMatches(image, expected: sizes.count)
                 if delta != 0 { print("Pre-compression OCR count difference", label, width, delta) }
                 originalErrors += delta
-                let frame = Frame(id: width, width: w, height: h)
+                let data = try payload(width, originals)
                 for quality in qualities {
                     let input = try quality.map { try jpeg(image, quality: $0) } ?? image
                     let boxes = try SearchHighlights(["Glacier"]).boxes(in: input)
                     if writer != nil {
-                        let decoded = Frame(id: width, width: input.width, height: input.height)
-                        let merged = combine(boxes, original: originals, source: frame,
-                                             selected: frame.record, path: frame.path, decoded: decoded)
+                        precondition(input.width == w && input.height == h)
+                        let merged = SnapshotWords.supplement(boxes, data:data, id:width, terms:["Glacier"])
                         recovered += sizes.indices.filter { index in
                             merged.contains { $0.contains(markerCenter(index)) }
                         }.count
@@ -201,7 +196,7 @@ import UniformTypeIdentifiers
     }
 
     static func main() throws {
-        verifyIdentity()
+        try verifyIdentity()
         var recovered = 0
         var originalErrors = 0
         var missed = 0

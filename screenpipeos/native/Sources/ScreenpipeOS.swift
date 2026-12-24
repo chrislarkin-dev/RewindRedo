@@ -118,6 +118,9 @@ final class EngineAPI: @unchecked Sendable {
         return request
     }
     func bytes(_ path: String, query: [URLQueryItem] = []) async throws -> Data {
+        try await responseBytes(path, query: query).0
+    }
+    func responseBytes(_ path: String, query: [URLQueryItem]) async throws -> (Data, HTTPURLResponse) {
         let (data, response) = try await session.data(for: request(path, query: query))
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
             let code = (response as? HTTPURLResponse)?.statusCode ?? 0
@@ -126,7 +129,7 @@ final class EngineAPI: @unchecked Sendable {
             }
             throw ClientError(message: code == 403 ? "Authentication failed. Check the T9 and restart the matching engine." : code == 410 ? "Audio expired. The transcript remains available." : code == 404 ? "Media is missing or was deliberately evicted." : "Engine request failed (\(code)). Check filters and recording status.")
         }
-        return data
+        return (data, http)
     }
     func label(_ id: Int, name: String) async throws {
         guard id > 0, name.unicodeScalars.count <= 80,
@@ -502,6 +505,7 @@ struct RecordDetail: View {
     var review = false
     var viewport:CGSize? = nil
     @State private var image: NSImage?
+    @State private var verifiedSnapshot: Int?
     @State private var player: AVPlayer?
     @State private var mediaError: String?
     @State private var mediaLoading = false
@@ -528,7 +532,10 @@ struct RecordDetail: View {
                     let width = viewport.map { size in
                         min(max(1,size.width-32),max(130,size.height-104)*image.size.width/max(1,image.size.height))
                     }
-                    SearchScreenshot(image:image,matches:highlights)
+                    SearchScreenshot(image:image, matches:highlights, snapshotID:verifiedSnapshot,
+                                     loadWords: { [api] id in
+                        try await api.bytes("/history/snapshot-words/\(id)")
+                    })
                         .id(record.id)
                         .frame(width:width)
                         .clipShape(RoundedRectangle(cornerRadius:10))
@@ -609,10 +616,15 @@ struct RecordDetail: View {
         .task(id: record.id) {
             clearMedia(); mediaLoading = true; mediaError = nil
             do {
-                let data = try await api.bytes(record.kind == "screen" ? "/frames/\(record.record_id)" : "/history/audio/\(record.record_id)")
+                let screen = record.kind == "screen"
+                let (data, response) = try await api.responseBytes(
+                    screen ? "/frames/\(record.record_id)" : "/history/audio/\(record.record_id)",
+                    query: screen && !review ? [URLQueryItem(name:"verify_snapshot",value:"true")] : [])
                 try Task.checkCancellation()
                 if record.kind == "screen" {
                     guard let decoded = NSImage(data: data) else { throw ClientError(message: "Screenshot could not be decoded.") }
+                    verifiedSnapshot = SnapshotWords.verifiedID(record.record_id, selected:record.id,
+                        path:record.media_url, header:response.value(forHTTPHeaderField:"x-rewind-snapshot-id"))
                     image = decoded
                 } else {
                     let suffix = data.prefix(4) == Data("RIFF".utf8) ? "wav" : "m4a"
@@ -631,7 +643,7 @@ struct RecordDetail: View {
         .onDisappear { clearMedia() }
     }
     private func clearMedia() {
-        image = nil; player?.pause(); player = nil
+        verifiedSnapshot = nil; image = nil; player?.pause(); player = nil
         if let temporaryAudio { try? FileManager.default.removeItem(at: temporaryAudio) }
         temporaryAudio = nil
     }

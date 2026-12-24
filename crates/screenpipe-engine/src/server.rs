@@ -1017,6 +1017,7 @@ impl SCServer {
             .route("/history/speakers/:id/label", axum::routing::post(crate::routes::history::label_speaker))
             .route("/history/audio-policy", get(crate::audio_ring::status).post(crate::audio_ring::configure))
             .route("/history", get(crate::routes::history::history))
+            .route("/history/snapshot-words/:id", get(crate::routes::frames::snapshot_words))
             .route("/history/bounds", get(crate::routes::history::bounds))
             .route("/history/status", get(crate::routes::history::status))
             .route("/history/audio/:id", get(crate::routes::history::audio))

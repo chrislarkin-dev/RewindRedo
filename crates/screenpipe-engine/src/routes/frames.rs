@@ -39,6 +39,9 @@ pub struct GetFrameQuery {
     /// If true, blur/redact any detected PII (credit cards, SSNs, emails) in the frame
     #[serde(default)]
     pub redact_pii: bool,
+    /// Require a fresh lookup before attesting to the requested snapshot ID.
+    #[serde(default)]
+    pub verify_snapshot: bool,
 }
 
 #[oasgen]
@@ -51,7 +54,7 @@ pub async fn get_frame_data(
 
     match timeout(Duration::from_secs(5), async {
         // Skip cache if redact_pii is requested (need fresh processing)
-        if !query.redact_pii {
+        if !query.redact_pii && !query.verify_snapshot {
             // Try to get frame from cache if enabled
             if let Some(cache) = &state.frame_image_cache {
                 let cache_result = cache.try_lock();
@@ -132,9 +135,16 @@ pub async fn get_frame_data(
                 if is_snapshot {
                     // Snapshot frame — serve JPEG directly (no ffmpeg needed)
                     match serve_file(&file_path).await {
-                        Ok(resp) => {
+                        Ok(mut resp) => {
                             if query.redact_pii {
                                 return apply_pii_redaction(&state, frame_id, &file_path).await;
+                            }
+                            // Never attest to nearby substitutes, extracted video or redacted images.
+                            if query.verify_snapshot {
+                                resp.headers_mut().insert(
+                                    "x-rewind-snapshot-id",
+                                    axum::http::HeaderValue::from(frame_id),
+                                );
                             }
                             // Cache snapshot path
                             if let Some(cache) = &state.frame_image_cache {
@@ -742,6 +752,32 @@ fn extract_urls_regex(text: &str) -> Vec<String> {
 pub struct FrameTextResponse {
     pub frame_id: i64,
     pub text_positions: Vec<TextPosition>,
+}
+
+/// Full-image Apple OCR only. Never mix window or accessibility coordinates.
+pub async fn snapshot_words(
+    State(state): State<Arc<AppState>>,
+    Path(frame_id): Path<i64>,
+) -> JsonResponse<FrameTextResponse> {
+    let raw = sqlx::query_scalar::<_, String>(include_str!("snapshot_words.sql"))
+        .bind(frame_id)
+        .fetch_optional(&state.db.pool)
+        .await
+        .ok()
+        .flatten();
+    let mut positions = raw
+        .as_deref()
+        .and_then(|s| serde_json::from_str::<Vec<screenpipe_db::OcrTextBlock>>(s).ok())
+        .map(|blocks| screenpipe_db::parse_all_text_positions(&blocks))
+        .unwrap_or_default();
+    positions.retain(|p| {
+        let b = &p.bounds;
+        b.left >= 0.0 && b.top >= 0.0 && b.left + b.width <= 1.0 && b.top + b.height <= 1.0
+    });
+    JsonResponse(FrameTextResponse {
+        frame_id,
+        text_positions: positions,
+    })
 }
 
 /// Optional query parameter for filtering text positions by search term.

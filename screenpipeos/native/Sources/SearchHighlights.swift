@@ -5,6 +5,57 @@
 import SwiftUI
 import Vision
 
+// The engine can substitute nearby media. Only a directly served snapshot
+// carries the header that permits loading its own full-image word positions.
+struct SnapshotWords: Decodable {
+    struct Word: Decodable {
+        struct Bounds: Decodable {
+            let left, top, width, height: CGFloat
+        }
+        let text: String
+        let bounds: Bounds
+    }
+    let frame_id: Int
+    let text_positions: [Word]
+
+    static func verifiedID(_ id: Int, selected: String, path: String, header: String?) -> Int? {
+        guard id > 0, selected == "screen:\(id)", path == "/frames/\(id)",
+              header == String(id) else { return nil }
+        return id
+    }
+
+    static func supplement(_ saved: [CGRect], data: Data, id: Int, terms: [String]) -> [CGRect] {
+        guard id > 0, !terms.isEmpty, data.count <= 524288,
+              let words = try? JSONDecoder().decode(Self.self, from: data),
+              words.frame_id == id else { return saved }
+        let wanted = Set(terms.map { $0.lowercased() })
+        var result = saved
+        for word in words.text_positions {
+            if Task.isCancelled || result.count >= 512 { break }
+            guard wanted.contains(word.text.lowercased()) else { continue }
+            let b = word.bounds
+            guard b.left >= 0, b.top >= 0, b.width > 0, b.height > 0,
+                  b.left + b.width <= 1, b.top + b.height <= 1 else { continue }
+            let rect = CGRect(x:b.left, y:b.top, width:b.width, height:b.height)
+            if !result.contains(where: { $0.intersects(rect) }) { result.append(rect) }
+        }
+        return result
+    }
+}
+
+// Vision is synchronous. Serialize expensive passes during rapid navigation.
+private actor HighlightWorker {
+    static let shared = HighlightWorker()
+    func merge(_ saved: [CGRect], _ data: Data, _ id: Int, _ terms: [String]) -> [CGRect] {
+        guard !Task.isCancelled else { return saved }
+        return SnapshotWords.supplement(saved, data: data, id: id, terms: terms)
+    }
+    func recognize(_ matches: SearchHighlights, _ image: CGImage) throws -> [CGRect] {
+        try Task.checkCancellation()
+        return try autoreleasepool { try matches.boxes(in: image) }
+    }
+}
+
 struct SearchHighlights {
     let terms: [String]
     private let pattern: NSRegularExpression?
@@ -133,6 +184,8 @@ private struct ScreenshotScroll: NSViewRepresentable {
 struct SearchScreenshot: View {
     let image: NSImage
     let matches: SearchHighlights
+    var snapshotID: Int? = nil
+    var loadWords: (@Sendable (Int) async throws -> Data)? = nil
     @State private var boxes: [CGRect] = []
 
     @State private var zoom: CGFloat = 1
@@ -205,14 +258,13 @@ struct SearchScreenshot: View {
             .task(id: matches.terms) {
                 boxes = []
                 guard !matches.terms.isEmpty, let pixels = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return }
-                let work = Task.detached(priority: .utility) { [matches] in
-                    try Task.checkCancellation()
-                    return try matches.boxes(in: pixels)
-                }
-                let result = await withTaskCancellationHandler {
-                    try? await work.value
-                } onCancel: { work.cancel() }
-                if !Task.isCancelled { boxes = result ?? [] }
+                let saved = (try? await HighlightWorker.shared.recognize(matches, pixels)) ?? []
+                guard !Task.isCancelled else { return }
+                boxes = saved
+                guard let id = snapshotID, let loadWords,
+                      let data = try? await loadWords(id), !Task.isCancelled else { return }
+                let combined = await HighlightWorker.shared.merge(saved, data, id, matches.terms)
+                if !Task.isCancelled { boxes = combined }
             }
     }
 }

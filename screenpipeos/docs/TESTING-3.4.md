@@ -585,3 +585,11 @@ The Rust writer highlight test still exits with failure at 239 of 240 with 30 ne
 The offline prototype supplements saved-image matches with nonoverlapping original word rectangles. It covered 240 of 240 target centers. Five simulated mismatches involving the selection, media path, frame ID or dimensions preserved the saved matches unchanged. Repeated rectangles produced one addition.
 
 The independent Rust writer check still exits with failure at 239 of 240 lines. Its 30 negative crops remained clear. ImageIO passed 144 of 144 with 18 negative crops clear. The probe models frame identity and uses known full-crop coordinates. It does not establish that stored OCR rows share those coordinates. No runtime fallback or installed changes.
+
+### Verified snapshot search and capture buffers
+
+Rust engine check and native recording type-check passed offline. SQLite fixtures passed for OCR and hybrid snapshots, a missing frame and nine exclusions. The beta script now runs the SQL fixture. The direct image response marks its own frame only on request. Cached lookups are bypassed for verification. Nearby substitutes and legacy video do not qualify. A separate history read limits source JSON to 256 KiB and excludes ambiguous rows.
+
+The production Swift merge covered 240 of 240 synthetic marker centers. Missing or incorrect identity, malformed and oversized payloads, invalid rectangles, partial words and duplicates were checked. ImageIO passed 144 of 144 with 18 negative crops clear. The standalone Rust writer probe still exits with failure because the independent JPEG-only result remains 239 of 240 with 30 negative crops clear.
+
+The unredacted capture path moves the OCR text and word JSON instead of cloning both. Native search serializes Vision passes and checks cancellation. Memory savings, packaged client-to-engine behavior and live continuity remain unmeasured. No distribution change.

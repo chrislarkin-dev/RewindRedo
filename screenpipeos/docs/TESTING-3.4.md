@@ -875,3 +875,7 @@ Simulated pending approval, enabled, disabled and missing states passed alongsid
 Settings and CLI configure compare saved destination and rules bytes under a shared folder lock before writing. Conflicts leave newer files intact. The UI disables Save when rules cannot be read. Test-folder overrides use their own folder lock.
 
 The disposable revision fixture rejected new, changed, removed and symlinked rules, a changed preference and a concurrent writer. A fresh retry succeeded. Both native configurations passed type-checking. The fixture was added to the beta suite. This protects cooperating writers, but the two file writes are still separate and partial failure needs testing.
+
+### Recovering from destination write errors
+
+An offline fixture forced a destination write into a missing directory after confirming the proposed capture rules were on disk. The previous rules were restored byte for byte or removed if previously absent. An intervening edit was preserved and reported as an incomplete save. A fresh retry wrote both files. Revision checks and both native type checks passed. Process termination between writes and drive removal remain unverified.

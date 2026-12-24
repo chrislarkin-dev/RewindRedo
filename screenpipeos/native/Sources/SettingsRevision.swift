@@ -26,6 +26,27 @@ struct SettingsRevision {
         bytes = data
     }
 
+    struct PartialSave: LocalizedError {
+        var errorDescription: String? { "Could not confirm restoration of the previous rules. Review the history folder and capture settings before recording." }
+    }
+
+    // Called under the settings lock. Only undo our own rules on destination failure.
+    static func writeRules(_ data: Data, to url: URL, saveDestination: () throws -> Void) throws {
+        let before = try SettingsRevision(url).bytes
+        if before == data { return try saveDestination() }
+        try data.write(to:url,options:.atomic)
+        do { try saveDestination() }
+        catch let failure {
+            do {
+                guard try SettingsRevision(url).bytes == data else { throw PartialSave() }
+                if let before { try before.write(to:url,options:.atomic) }
+                else if unlink(url.path) != 0 { throw PartialSave() }
+                guard try SettingsRevision(url).bytes == before else { throw PartialSave() }
+            } catch { throw PartialSave() }
+            throw failure
+        }
+    }
+
     static func commit(in folder: URL, checking revisions: [SettingsRevision], write: () throws -> Void) throws {
         let fd = open(folder.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
         guard fd >= 0 else { throw CocoaError(.fileReadNoPermission) }

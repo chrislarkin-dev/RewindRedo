@@ -41,6 +41,38 @@ import Foundation
         try SettingsRevision.commit(in:root,checking:read()) { try newer.write(to:rules) }
         let result = try Data(contentsOf:rules)
         precondition(result == newer)
+        let proposed = Data("proposed".utf8)
+        let missing = root.appendingPathComponent("missing/storage.json")
+        for previous in [newer, nil] {
+            if previous == nil { try fm.removeItem(at:rules) }
+            var attempted = false
+            do {
+                try SettingsRevision.writeRules(proposed,to:rules) {
+                    let written = try Data(contentsOf:rules)
+                    precondition(written == proposed)
+                    attempted = true
+                    try proposed.write(to:missing,options:.atomic)
+                }
+                preconditionFailure()
+            } catch is CocoaError {}
+            let restored = try read()
+            precondition(attempted && restored[1].bytes == previous && restored[0].bytes == moved[0].bytes)
+        }
+        do {
+            try SettingsRevision.writeRules(proposed,to:rules) {
+                try newer.write(to:rules,options:.atomic)
+                try proposed.write(to:missing,options:.atomic)
+            }
+            preconditionFailure()
+        } catch is SettingsRevision.PartialSave {}
+        let preserved = try Data(contentsOf:rules)
+        precondition(preserved == newer)
+        try SettingsRevision.writeRules(proposed,to:rules) {
+            try proposed.write(to:storage,options:.atomic)
+        }
+        let retry = try read()
+        precondition(retry.allSatisfy { $0.bytes == proposed })
+        print("PASS destination failure rollback, absent rules, intervening edit and retry")
         print("PASS new, modified, removed and redirected rules, changed destination, competing writer and fresh retry")
     }
 }

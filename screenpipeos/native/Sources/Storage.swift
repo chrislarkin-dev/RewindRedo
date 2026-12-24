@@ -74,11 +74,16 @@ enum HistoryStorage {
         let data = try JSONEncoder().encode(plan)
         guard data.count <= 65536 else { throw ClientError(message:"Shorten the list of apps.") }
         try prepare(folder)
-        try data.write(to:folder.appendingPathComponent(CapturePlan.filename),options:.atomic)
+        let rules = folder.appendingPathComponent(CapturePlan.filename)
         if !overridden, let fallback {
             try prepare(support)
             let saved = Choice(path:folder.path, fallback:folder.path.hasPrefix("/Volumes/") && fallback)
-            try JSONEncoder().encode(saved).write(to:preference,options:.atomic)
+            let destination = try JSONEncoder().encode(saved)
+            try SettingsRevision.writeRules(data,to:rules) {
+                try destination.write(to:preference,options:.atomic)
+            }
+        } else {
+            try data.write(to:rules,options:.atomic)
         }
     }
     static func capacity(_ folder: URL) -> String {

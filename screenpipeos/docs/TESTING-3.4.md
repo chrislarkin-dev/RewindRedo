@@ -719,3 +719,9 @@ Queue cancellation, overflow, the 24-request burst, 144 highlight targets and 18
 ### Local Dev installation · v3.4.2 · Build 9BB39E88.045
 
 Rebuilt the engine and native app. Signature continuity, strict bundle verification and installed CLI startup passed. A disposable Browse-only history verified the bundled controller, disabled capture, stale lock recovery, search, source filters, label edits and journal privacy. Test processes stopped. Interactive launch and live recording were not tested. General distribution remains on hold.
+
+### Timed resume and synthetic memory comparison
+
+The native timer passes its approval to the local controller, which removes the environment value before spawning workers and consumes the marker under the startup lock. Isolated tests passed for removal before lock acquisition, mismatched approvals, replay, lock contention and crash recovery. Native recording type-check passed. Full cross-process cancellation and live capture remain unverified.
+
+Three isolated runs per mode with 24 synthetic 1280×720 JPEG requests gave median peak RSS of 39.56 MiB unbounded and 19.09 MiB bounded. Median batch time increased from 31.51 to 267.52 ms. These are benchmark process measurements only.

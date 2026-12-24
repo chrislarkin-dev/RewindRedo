@@ -3,11 +3,26 @@ import {execFileSync} from 'node:child_process';
 import {mkdtemp,open,readFile,rm,symlink,unlink,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {acquireControl} from '../engine-control.mjs';
+import {acquireControl,consumePause} from '../engine-control.mjs';
 
 const dir=await mkdtemp(join(tmpdir(),'Rewind Restart-'));
 const marker=join(dir,'engine-control.lock');
 try {
+  const ticket=join(dir,'pending-pause.id');
+  const token='11111111-2222-4333-8444-555555555555';
+  await writeFile(ticket,token);
+  const stop=await acquireControl(dir,'stop');
+  await unlink(ticket);
+  await stop();
+  const start=await acquireControl(dir,'start');
+  try {
+    await assert.rejects(consumePause(token,dir),/cancelled/);
+    await writeFile(ticket,token);
+    await assert.rejects(consumePause(token.replace('1','2'),dir),/cancelled/);
+    await consumePause(token,dir);
+    await assert.rejects(consumePause(token,dir),/cancelled/);
+  } finally { await start(); }
+  console.log('PASS stop before startup lock, replacement and replay refusal');
   const controller=new URL('../engine-control.mjs',import.meta.url);
   const abandon="const {acquireControl}=await import(process.argv[1]); await acquireControl(process.argv[2]); process.exit(0)";
   execFileSync(process.execPath,['--input-type=module','-e',abandon,controller.href,dir]);

@@ -87,7 +87,7 @@ actor LocalEngine {
         #endif
     }
 
-    private func run(_ executable: URL, _ arguments: [String], secret: Bool = false) throws -> Data {
+    private func run(_ executable: URL, _ arguments: [String], secret: Bool = false, pauseToken: UUID? = nil) throws -> Data {
         let task = Process()
         task.executableURL = executable
         task.currentDirectoryURL = repo
@@ -98,6 +98,7 @@ actor LocalEngine {
         settings["TMPDIR"] = FileManager.default.temporaryDirectory.path
         #endif
         settings["PATH"] = runtimePath
+        settings["RR_PAUSE_TOKEN"] = pauseToken?.uuidString
         settings["SCREENPIPE_DATA_DIR"] = env["SCREENPIPEOS_DATA_DIR"] ?? repo.appendingPathComponent(".screenpipeos-data").path
         settings["SCREENPIPE_NO_REMINDERS"] = "1"
         settings["SCREENPIPE_NO_UPDATE_CHECK"] = "1"
@@ -118,7 +119,7 @@ actor LocalEngine {
         return data
     }
 
-    func control(_ action: EngineAction) throws -> ProcessStatus {
+    func control(_ action: EngineAction, pauseToken: UUID? = nil) throws -> ProcessStatus {
         guard !direct else { throw ClientError(message: "Custom engine addresses use external recording controls.") }
         #if GUEST_DEMO
         guard action != .start else { throw ClientError(message:"Guest demo cannot record desktop activity.") }
@@ -129,7 +130,7 @@ actor LocalEngine {
         guard let node = paths.first(where: FileManager.default.isExecutableFile(atPath:)) else {
             throw ClientError(message: "Install Node 22 or later at /usr/local/bin or /opt/homebrew/bin.")
         }
-        let bytes = try run(URL(fileURLWithPath: node), ["screenpipeos/scripts/control.mjs", action.rawValue])
+        let bytes = try run(URL(fileURLWithPath: node), ["screenpipeos/scripts/control.mjs", action.rawValue], pauseToken: pauseToken)
         #endif
         return try JSONDecoder().decode(ProcessStatus.self, from: bytes)
     }

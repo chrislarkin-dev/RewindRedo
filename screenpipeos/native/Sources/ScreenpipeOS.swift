@@ -292,9 +292,11 @@ struct ScreenAccess {
                 return
             }
             #if LOCAL_RECORDING
-            guard ticket.consume() else { return }
-            #endif
+            guard !Task.isCancelled, ticket.valid else { return }
+            await self.update(.start, pauseToken: ticket.token)
+            #else
             await self.update(.start)
+            #endif
         }
     }
     #endif
@@ -316,7 +318,7 @@ struct ScreenAccess {
         return process == nil ? "Checking engine…" : "Engine stopped"
     }
 
-    func update(_ action: EngineAction = .status, forPause: Bool = false) async {
+    func update(_ action: EngineAction = .status, forPause: Bool = false, pauseToken: UUID? = nil) async {
         #if !GUEST_DEMO
         #if !LOCAL_RECORDING
         if action == .start {
@@ -374,7 +376,7 @@ struct ScreenAccess {
             #endif
             let previous = process?.pid
             if !engine.direct {
-                let result = try await engine.control(action)
+                let result = try await engine.control(action, pauseToken: pauseToken)
                 guard current == controlGeneration else { return }
                 process = result
                 #if !GUEST_DEMO

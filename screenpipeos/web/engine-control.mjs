@@ -6,6 +6,7 @@ import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import { readFile, writeFile, mkdir, open, unlink, access, statfs, lstat } from 'node:fs/promises';
 import { constants } from 'node:fs';
+import { homedir } from 'node:os';
 import { resolve } from 'node:path';
 import { createConnection } from 'node:net';
 const exec = promisify(execFile);
@@ -63,6 +64,19 @@ export async function acquireControl(dataDir, action) {
     throw error;
   }
 }
+// Consume timed resume only while holding the same guard as Stop.
+export async function consumePause(token, folder) {
+  const path = resolve(folder, 'pending-pause.id');
+  const revoked = Error('Timed resume was cancelled. Recording remains stopped.');
+  if (!/^[A-F0-9]{8}-(?:[A-F0-9]{4}-){3}[A-F0-9]{12}$/.test(token)) throw revoked;
+  try {
+    const info = await lstat(path);
+    if (!info.isFile() || info.size !== 36 || info.uid !== process.getuid() ||
+        info.nlink !== 1 || await readFile(path, 'utf8') !== token) throw revoked;
+    await unlink(path);
+  } catch { throw revoked; }
+}
+
 export function ownsCommand(command, binary, dataDir, port) {
   return command.trim().startsWith(`${binary} record --data-dir ${dataDir} --port ${port} `);
 }
@@ -142,7 +156,7 @@ export function createEngineControl({repo, dataDir, port, enabled=true, capture=
   });}
   async function status(){const current=await inspect();const safetyStop=current.running?undefined:await lastSafetyStop(dataDir);
     return {...current,enabled,data_dir:dataDir,port,...(safetyStop?{safetyStop}:{})};}
-  async function action(action){
+  async function action(action, token){
     if(!enabled)throw new Error('Process controls are disabled for this engine URL.');
     if(action==='emergency'){await emergency(port);return {running:true,managed:true,mode:'record',data_dir:dataDir,port};}
     if(action==='start'&&capture&&recordingHold)throw Error('Recording is on hold. Use Browse only.');
@@ -150,6 +164,8 @@ export function createEngineControl({repo, dataDir, port, enabled=true, capture=
     await writableStorage();
     const release=await acquireControl(dataDir,action);
     try{
+      if (action === 'start' && token !== undefined)
+        await consumePause(token, resolve(homedir(), 'Library/Application Support/RewindRedo'));
       const current=await inspect();
       if(action==='stop'){
         if(!current.managed){if(await portBusy())throw new Error('This listener was not started by RewindRedo controls. Use its terminal to stop it.');return status();}

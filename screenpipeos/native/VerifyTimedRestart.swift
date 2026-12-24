@@ -6,6 +6,22 @@ import Foundation
 
 @main struct VerifyTimedRestart {
     @MainActor static func main() async throws {
+        var display = LoginDisplay(.notRegistered)
+        display.refresh(.requiresApproval)
+        precondition(!display.enabled && display.note.contains("Approve"))
+        display.refresh(.enabled)
+        precondition(display.enabled && !display.note.contains("Approve"))
+        precondition(display.begin() && !display.begin())
+        display.refresh(.notRegistered)
+        precondition(display.enabled)
+        display.finish(.enabled, error:"Retry")
+        display.refresh(.enabled)
+        precondition(display.note == "Retry" && !display.changing)
+        display.refresh(.notRegistered)
+        precondition(!display.enabled && display.note != "Retry")
+        display.refresh(.notFound)
+        precondition(display.note.contains("unavailable"))
+        print("PASS external login changes, pending approval, duplicate edit, error retention and unavailable item")
         let fm = FileManager.default
         let folder = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try fm.createDirectory(at: folder, withIntermediateDirectories: false)

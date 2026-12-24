@@ -863,3 +863,9 @@ Both native configurations passed type-checking. Offline login failure, contenti
 Local Dev Settings now acquires the same exclusive folder lock as CLI resume approval before registering login launch. A competing change reports a retry message. Settings registration does not write recording approval.
 
 Disposable folder fixtures rejected competing Settings registration during CLI validation and unregister, verified lock release after service failure and confirmed that a fresh login registration created no recording marker. Native recording and standard type-checks and controller restart fixtures passed. The tests used simulated services and did not change Login Items.
+
+### External changes to login display
+
+Storage and login reads the registration state when shown, when the app becomes active and every five seconds while active. The toggle ignores duplicate edits during a pending change. Refreshing the same status retains an error. A changed status updates the note without reloading capture settings.
+
+Simulated pending approval, enabled, disabled and missing states passed alongside the existing controller and login coordination tests. Both native configurations passed type-checking. Live Login Items and window activation were not exercised.

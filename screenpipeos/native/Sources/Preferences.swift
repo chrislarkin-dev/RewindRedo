@@ -155,8 +155,7 @@ struct CapturePreferences: View {
     @State private var didPreview = false
     @State private var error = ""
     @State private var tab = 0
-    @State private var login = SMAppService.mainApp.status == .enabled
-    @State private var loginNote = ""
+    @State private var login = LoginDisplay(SMAppService.mainApp.status)
     @State private var reviewingSupport = false
     @State private var free = ""
     @State private var fallback = false
@@ -355,7 +354,8 @@ struct CapturePreferences: View {
             RuleBackupControls(plan:$plan).disabled(locked)
                 .onChange(of:plan) { _, _ in didPreview=false; sample=nil }
             Divider()
-            Toggle("Open RewindRedo when I log in",isOn:Binding(get:{login},set:{ enabled in
+            Toggle("Open RewindRedo when I log in",isOn:Binding(get:{login.enabled},set:{ enabled in
+                guard login.begin() else { return }
                 Task { @MainActor in
                     do {
                         if enabled {
@@ -378,18 +378,25 @@ struct CapturePreferences: View {
                             try await SMAppService.mainApp.unregister()
                             #endif
                         }
-                        login = SMAppService.mainApp.status == .enabled
-                        loginNote = SMAppService.mainApp.status == .requiresApproval ? "Approve in System Settings → General → Login Items." : ""
+                        login.finish(SMAppService.mainApp.status)
                     } catch CocoaError.fileWriteFileExists {
-                        login = SMAppService.mainApp.status == .enabled
-                        loginNote = "Another login change is in progress. Wait for it to finish and retry."
+                        login.finish(SMAppService.mainApp.status, error:"Another login change is in progress. Wait for it to finish and retry.")
                     } catch {
-                        login = SMAppService.mainApp.status == .enabled
-                        loginNote = enabled ? error.localizedDescription : "Could not confirm login is off. Check Login Items and retry."
+                        login.finish(SMAppService.mainApp.status, error:enabled ? error.localizedDescription : "Could not confirm login is off. Check Login Items and retry.")
                     }
                 }
-            })).quickHelp("This changes Login Items immediately. Opening at login needs separate approval to resume recording. Turning it off cancels future resume without stopping a running engine.")
-            Text(loginNote.isEmpty ? "Login opens the app. Automatic recording requires a separately approved resume plan." : loginNote).foregroundStyle(.secondary)
+            })).disabled(login.changing).quickHelp("This changes Login Items immediately. Opening at login needs separate approval to resume recording. Turning it off cancels future resume without stopping a running engine.")
+            Text(login.note).foregroundStyle(.secondary)
+        }
+        .onReceive(NotificationCenter.default.publisher(for:NSApplication.didBecomeActiveNotification)) { _ in
+            login.refresh(SMAppService.mainApp.status)
+        }
+        .task {
+            login.refresh(SMAppService.mainApp.status)
+            while !Task.isCancelled {
+                do { try await Task.sleep(for:.seconds(5)) } catch { return }
+                if NSApp.isActive && !login.changing { login.refresh(SMAppService.mainApp.status) }
+            }
         }
     }
     private var health: some View {

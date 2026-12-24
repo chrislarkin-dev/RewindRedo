@@ -296,6 +296,14 @@ import UniformTypeIdentifiers
         CGImageDestinationAddImage(destination, fixture(ink:0, paper:1), nil)
         precondition(CGImageDestinationFinalize(destination))
         let bytes = png as Data
+        let baseline = TimelineThumbnails.decode(bytes)!
+        print("Baseline decoded bytes",baseline.bytesPerRow * baseline.height)
+        for (scale, width) in [(1.0,94),(1.5,141),(2.0,188),(3.0,188)] {
+            let limit = TimelineThumbnails.pixelLimit(scale: CGFloat(scale))
+            let tile = try await worker.load(pixelLimit: limit) { bytes }
+            precondition(tile?.width == width)
+            print("PASS thumbnail width",width,"decoded bytes",tile!.bytesPerRow * tile!.height)
+        }
         try await verifyOverflow(bytes)
         let invalid = try await worker.load { Data() }
         precondition(invalid == nil)

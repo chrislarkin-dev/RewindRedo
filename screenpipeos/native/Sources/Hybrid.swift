@@ -19,6 +19,7 @@ private struct MomentTile: View {
     let record: HistoryRecord
     let api: EngineAPI
     let active: Bool
+    @Environment(\.displayScale) private var scale
     @State private var preview: CGImage?
     var body: some View {
         VStack(alignment:.leading,spacing:3) {
@@ -35,12 +36,13 @@ private struct MomentTile: View {
         }.font(.caption).frame(width:94,alignment:.leading).padding(5)
             .background(Color.accentColor.opacity(active ? 0.14 : 0),in:RoundedRectangle(cornerRadius:8))
             .overlay(RoundedRectangle(cornerRadius:8).stroke(Color.accentColor,lineWidth:active ? 2 : 0))
-            .task(id:record.id) {
+            .onDisappear { preview = nil }
+            .task(id:"\(record.id)-\(scale)") {
                 preview = nil
                 guard record.kind == "screen" else { return }
                 do {
                     try await Task.sleep(for:.milliseconds(140))
-                    let tile = try await TimelineThumbnails.shared.load { [api, id = record.record_id] in
+                    let tile = try await TimelineThumbnails.shared.load(pixelLimit: TimelineThumbnails.pixelLimit(scale: scale)) { [api, id = record.record_id] in
                         try await api.bytes("/frames/\(id)")
                     }
                     if !Task.isCancelled { preview=tile }

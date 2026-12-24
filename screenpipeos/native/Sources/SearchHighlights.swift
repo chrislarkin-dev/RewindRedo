@@ -18,7 +18,11 @@ actor TimelineThumbnails {
         waiting.remove(at: index).continuation.resume(returning: false)
     }
 
-    func load(_ fetch: @Sendable () async throws -> Data) async throws -> CGImage? {
+    static func pixelLimit(scale: CGFloat) -> Int {
+        Int(ceil(94 * min(2, max(1, scale))))
+    }
+
+    func load(pixelLimit: Int = 200, _ fetch: @Sendable () async throws -> Data) async throws -> CGImage? {
         try Task.checkCancellation()
         if available > 0 {
             available -= 1
@@ -45,16 +49,16 @@ actor TimelineThumbnails {
         try Task.checkCancellation()
         let data = try await fetch()
         try Task.checkCancellation()
-        return Self.decode(data)
+        return Self.decode(data, pixelLimit: pixelLimit)
     }
 
-    static func decode(_ data: Data) -> CGImage? {
+    static func decode(_ data: Data, pixelLimit: Int = 200) -> CGImage? {
         return autoreleasepool {
             guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
             return CGImageSourceCreateThumbnailAtIndex(source, 0, [
                 kCGImageSourceCreateThumbnailFromImageAlways:true,
                 kCGImageSourceCreateThumbnailWithTransform:true,
-                kCGImageSourceThumbnailMaxPixelSize:200,
+                kCGImageSourceThumbnailMaxPixelSize:min(200,max(1,pixelLimit)),
                 kCGImageSourceShouldCacheImmediately:true
             ] as CFDictionary)
         }

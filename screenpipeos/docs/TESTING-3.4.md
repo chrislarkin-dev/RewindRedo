@@ -697,3 +697,9 @@ Temporary fixtures rejected cancelled, superseded, revoked and already consumed 
 The macOS Stop action now waits up to three seconds for the advisory lock. Start and Browse still fail immediately on contention. An isolated controller test verified Stop waited through a held lock, acquired it after release and retained exclusive ownership through a second Stop timeout. Legacy marker and crash recovery checks passed, as did synthetic overload and watchdog tests.
 
 This covers contention after lock acquisition. Cancellation before startup takes the lock and live device shutdown remain unverified.
+
+### Timeline preview memory
+
+The 94-point timeline tile uses the display scale up to 2× and clears its image on disappearance. A synthetic wide image used 53,600 decoded bytes at the previous 200-pixel limit, 11,904 at 1×, 27,072 at 1.5× and 47,376 at 2×. These results measure one bitmap. Network buffers, recording memory and total process memory remain unmeasured.
+
+Native type-check, stalled queue, 24-thumbnail burst, cancellation, 144 synthetic highlights and 18 negative crops passed.

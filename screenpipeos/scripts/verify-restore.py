@@ -43,10 +43,12 @@ def browse(store, runtime=runtime):
         # The controller reports process launch before a new store necessarily
         # has its local API credential. Wait for it within the readiness budget.
         token = ""
-        def get(path):
+        def get(path, with_headers=False):
             request = urllib.request.Request(f"http://127.0.0.1:{port}"+path,
                                               headers={"Authorization":"Bearer "+token})
-            return http.open(request,timeout=5).read()
+            with http.open(request,timeout=5) as response:
+                data = response.read()
+                return (data, response.headers) if with_headers else data
         for _ in range(60):
             try:
                 if not token:
@@ -91,7 +93,13 @@ with tempfile.TemporaryDirectory(prefix="RewindRestore-") as folder:
         with contextlib.closing(sqlite3.connect(old/"db.sqlite")) as db:
             with db:
                 db.execute("INSERT INTO video_chunks(file_path,device_name,fps) VALUES(?,'Fixture',1)",(str(old/"data/fixture.mp4"),))
-                db.execute("INSERT INTO frames(timestamp,snapshot_path,full_text) VALUES(?,?,'Synthetic cover')",(stamp,str(old/"data/fixture.jpg")))
+                snapshot = str(old/"data/fixture.jpg")
+                db.execute("INSERT INTO frames(timestamp,snapshot_path,name,text_source,full_text) VALUES(?,?,?,'ocr','Synthetic cover')",
+                           (stamp,snapshot,snapshot))
+                word = dict(block_num="1",conf="1",page_num="1",level="5",text="cover",par_num="1",
+                            word_num="2",line_num="1",left="0.25",top="0.125",width="0.5",height="0.25")
+                db.execute("INSERT INTO ocr_text(frame_id,text,text_json,ocr_engine,text_length) VALUES(1,'cover',?,'AppleNative',5)",
+                           (json.dumps([word]),))
                 db.execute("INSERT INTO frames(timestamp,video_chunk_id,offset_index,full_text) VALUES(?,1,0,'Synthetic video')",(stamp,))
                 db.execute("INSERT INTO audio_chunks(file_path,timestamp) VALUES(?,?)",(str(old/media),stamp))
                 db.execute("INSERT INTO audio_transcriptions(audio_chunk_id,offset_index,timestamp,transcription,device,is_input_device) VALUES(1,0,?,'Blue cover restoration fixture','Test',0)",(stamp,))
@@ -194,6 +202,32 @@ with tempfile.TemporaryDirectory(prefix="RewindRestore-") as folder:
             pixel = Image.open(io.BytesIO(image)).convert("RGB").getpixel((10,10))
             assert len(pixel)==3 and pixel[channel]>190 and sum(pixel)-pixel[channel]<65, pixel[:3]
         assert len(json.loads(get("/history?q=restoration"))["items"])==1
+        exact = "/frames/1?verify_snapshot=true"
+        image, headers = get(exact, with_headers=True)
+        assert headers.get("x-rewind-snapshot-id") == "1"
+        assert image == (new/"data/fixture.jpg").read_bytes()
+        words = json.loads(get("/history/snapshot-words/1"))
+        assert words["frame_id"] == 1 and len(words["text_positions"]) == 1
+        position = words["text_positions"][0]
+        assert position["text"] == "cover"
+        assert position["bounds"] == dict(left=0.25,top=0.125,width=0.5,height=0.25)
+        assert json.loads(get("/history/snapshot-words/2"))["text_positions"] == []
+        # Remove the cached snapshot while another frame remains available.
+        snapshot = new/"data/fixture.jpg"
+        hidden = snapshot.with_suffix(".hidden")
+        snapshot.rename(hidden)
+        try:
+            for path in (exact, "/frames/1"):
+                try:
+                    get(path)
+                except urllib.error.HTTPError as exc:
+                    assert exc.code == 404
+                else:
+                    raise AssertionError("Missing snapshot returned substitute media")
+        finally:
+            hidden.rename(snapshot)
+        assert get(exact) == snapshot.read_bytes()
+        print("PASS relocated OCR, exact frame header, missing media and recovery")
     legacy = root / "Legacy copy"
     (legacy/"data").mkdir(parents=True)
     shutil.copyfile(new/media,legacy/media)

@@ -162,18 +162,18 @@ pub async fn get_frame_data(
                         Err(_) => {
                             // Snapshot file missing (compacted/deleted) — try nearest frame
                             debug!(
-                                "Snapshot file missing for frame {}, trying nearest frame",
+                                "Snapshot file missing for frame {}",
                                 frame_id
                             );
                             if let Some(fallback) =
-                                try_nearest_frame(&state, frame_id, query.redact_pii).await
+                                try_nearest_frame(&state, frame_id, &query).await
                             {
                                 return Ok(fallback);
                             }
                             return Err((
                                 StatusCode::NOT_FOUND,
                                 JsonResponse(json!({
-                                    "error": "Snapshot file missing and no nearby frame available",
+                                    "error": "Snapshot file missing",
                                     "error_type": "snapshot_missing",
                                     "frame_id": frame_id
                                 })),
@@ -199,11 +199,11 @@ pub async fn get_frame_data(
                     Err(e) => {
                         // Extraction failed — try the nearest valid frame as fallback
                         debug!(
-                            "Frame {} extraction failed ({}), trying nearest frame",
+                            "Frame {} extraction failed ({})",
                             frame_id, e
                         );
                         if let Some(fallback) =
-                            try_nearest_frame(&state, frame_id, query.redact_pii).await
+                            try_nearest_frame(&state, frame_id, &query).await
                         {
                             return Ok(fallback);
                         }
@@ -324,8 +324,14 @@ async fn try_extract_and_serve_frame(
 async fn try_nearest_frame(
     state: &Arc<AppState>,
     frame_id: i64,
-    redact_pii: bool,
+    query: &GetFrameQuery,
 ) -> Option<Response<Body>> {
+    // A nearby image can belong to another display or app. Never substitute
+    // it in local history, including thumbnails, or for a verified request.
+    if query.verify_snapshot || crate::routes::history::local_edition() {
+        return None;
+    }
+    let redact_pii = query.redact_pii;
     // Keep small: each miss spawns ffmpeg (~100-500ms). 3 candidates per
     // direction is enough — the bad frame is almost always at a chunk boundary
     // so the very next frame in the other chunk works.

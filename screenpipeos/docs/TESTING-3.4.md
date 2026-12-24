@@ -597,3 +597,9 @@ The unredacted capture path moves the OCR text and word JSON instead of cloning 
 ### Snapshot identity after copy repair
 
 The snapshot lookup requires the recorded name and snapshot path to agree. Copy repair previously changed only the path. Both references now move in one update when they initially match. In-memory tests passed for retained OCR eligibility, an unrelated label, a sibling directory and an older schema without a name column. A separate disposable copy passed preview, apply and backup verification. No existing store was changed.
+
+### Exact history media and restored word positions
+
+The local engine now declines nearby media substitution for missing snapshots and failed video extraction. Verified requests also decline substitution outside the local edition. This avoids presenting another display or app under the selected record.
+
+The single-job offline engine build and disposable browse-only restore suite passed in a temporary runtime with a separate home. After relocation, the test verified the direct snapshot header and bytes, word bounds and an empty legacy video word response. Hiding the cached snapshot yielded HTTP 404 for both verified and ordinary requests. Restoring the file recovered the exact bytes. The native interface and live recording were not exercised.

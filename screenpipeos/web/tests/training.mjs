@@ -24,24 +24,36 @@ try {
  await page.waitForTimeout(200);
  assert(!await page.isVisible('#hint'));
  await page.click('#help');
- for(const [i,answer] of [1,2,0,1,2,1].entries()){
+ for(const [i,answer] of [1,2,0,1,2,1,1].entries()){
     assert.equal(await page.isVisible('#warning'),i===5);
+    assert.equal(await page.locator('button:not([data-tip]),button[data-tip=""]').count(),0);
+    assert.equal(await page.isVisible('#preview'),i===6);
+    if(i===6){
+      await choices.nth(1).focus();
+      await page.waitForSelector('#hint',{timeout:1500});
+      assert.match(await page.textContent('#hint'),/saved screenshot/);
+      await snap('retry-help');
+      await page.keyboard.press('Escape');
+    }
     if(i===5)await snap('safety-stop');
     await choices.nth((answer+1)%await choices.count()).click();
     assert(await page.isVisible('.warn'));
     await choices.nth(answer).click();
     assert(await page.isVisible('.ok'));
     if(i===2)await snap('storage');
-    if(i<5)await page.click('#next');
+    if(i<6)await page.click('#next');
  }
- assert.equal(await page.textContent('#score'),'6 / 6');
+ assert.equal(await page.textContent('#score'),'7 / 7');
+ assert.equal(await page.textContent('#preview mark'),'Glacier');
  await snap('complete');
+ await page.click('#next');
+ assert(!await page.isVisible('#preview'));
  await page.click('#reset');
- assert.equal(await page.textContent('#score'),'0 / 6');
+ assert.equal(await page.textContent('#score'),'0 / 7');
  for(const width of [760,540]){
    await page.setViewportSize({width,height:520});
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  }
  assert.deepEqual(errors,[]);
- console.log('PASS six practice lessons, hints, dismissal, retry, completion, reset and responsive widths');
+ console.log('PASS seven practice lessons, hints, dismissal, retry, completion, reset and responsive widths');
 }finally{await browser.close()}

@@ -809,3 +809,9 @@ With a one-second test deadline and a full 64 KiB synthetic pool, the first simu
 A synthetic protocol delivered 15 chunks of 64 KiB at 50 ms intervals before the shortened 750 ms test deadline. The transfer allowance returned to zero. There was no automatic retry. The same request succeeded on the second attempt. The shipping source keeps its ten-second deadline.
 
 The viewer now offers Retry preview on screenshot timeout with a Help explanation. Native recording type-check, transfer and OCR regressions passed. The retry test exercises the queue and URLSession using fictional data. Native button interaction remains unverified.
+
+### Practice Studio preview recovery
+
+The seventh walkthrough simulates a timed-out screenshot. Retry preview restores the fictional result at the same timestamp. Progress and completion now follow the lesson count.
+
+Standalone headless tests passed all seven lessons, incorrect choices, retries, review, reset, hover, focus, dismissal and responsive width checks. Every practice button had a Help description. Native Help passed type-checking. No live history or capture was used.

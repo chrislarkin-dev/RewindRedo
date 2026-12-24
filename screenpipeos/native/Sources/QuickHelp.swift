@@ -24,7 +24,7 @@ struct HelpSwitch: View {
         Toggle(isOn:$help.enabled) {
             Label(help.enabled ? "Help on" : "Help",systemImage:"questionmark.circle")
         }.toggleStyle(.button).tint(.teal)
-         .quickHelp("Point to a control for an explanation. Open Guide for six practice walkthroughs.")
+         .quickHelp("Point to a control for an explanation. Open Guide for practice walkthroughs.")
     }
 }
 private struct HelpCard: View {

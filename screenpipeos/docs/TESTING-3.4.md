@@ -845,3 +845,9 @@ Standalone headless checks verified that resizing text preserved incorrect-answe
 Help descriptions are available independently of hover and stay accessible when visual hints are off. Completed choices retain contrast and the correct answer has a visible and accessible label. The result region includes the completed count and the next control references both feedback and navigation guidance.
 
 Standalone headless accessibility tree checks verified button descriptions, polite status semantics, named completed lessons, one correct answer and forward-button feedback across seven lessons. Keyboard, pointer, sizing and reset tests passed. Actual VoiceOver speech was not tested.
+
+### Practice corrections and navigation order
+
+Incorrect choices keep keyboard focus and identify the attempted action in the feedback. Continue skips completed lessons and names the destination in Help. The final correct answer offers review even when the last unfinished lesson is in the middle.
+
+The standalone headless suite started at lesson seven, corrected one incorrect answer per lesson with the keyboard, checked unchanged scores on mistakes and returned to lesson one for review. A separate run completed lessons two and one and verified that Continue opened lesson three. Accessibility, sizing, pointer and reset checks passed.

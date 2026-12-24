@@ -180,6 +180,40 @@ try {
  assert.equal(await page.textContent('#score'),'0 / 7');
  assert(await currentVisible());
  console.log('PASS compact progress, mid-lesson text resizing, navigation keys and reset');
+ await page.setViewportSize({width:1000,height:735});
+ await page.reload();
+ await page.mouse.move(1,1);
+ await key('Tab');await key('Tab');await key('Tab');await key('End');await key('Enter');
+ const answers=[1,2,0,1,2,1,1];
+ for(const [step,index] of [6,0,1,2,3,4,5].entries()){
+   assert.equal(await page.textContent('#position'),'Lesson '+(index+1)+' of 7');
+   const wrong=(answers[index]+1)%await choices.count();
+   for(let n=0;n<=wrong;n++)await key('Tab');
+   await key('Enter');
+   assert(await choices.nth(wrong).evaluate(b=>b===document.activeElement));
+   assert(await page.isDisabled('#next'));
+   assert.equal(await page.textContent('#score'),step+' / 7');
+   assert((await tree()).some(n=>n.role.value==='button'&&n.name.value.includes(', try again.')));
+   assert.match(await page.textContent('.warn'),/^Try again/);
+   if(!step){await key('Escape');await snap('retry-keyboard')}
+   for(let n=0;n<Math.abs(answers[index]-wrong);n++)await key(wrong<answers[index]?'Tab':'Shift+Tab');
+   await key('Enter');
+   assert(await focused('#next'));
+   if(step===6)assert.match(await page.textContent('#next'),/Review lessons/);
+   await key('Enter');
+ }
+ assert.equal(await page.textContent('#score'),'7 / 7');
+ assert.equal(await page.textContent('#position'),'Lesson 1 of 7');
+ await page.click('#reset');
+ await nav.nth(1).click();
+ await choices.nth(2).click();
+ await nav.first().click();
+ await choices.nth(1).click();
+ assert.match(await page.getAttribute('#next','data-tip'),/lesson 3 · Storage/);
+ await page.click('#next');
+ assert.equal(await page.textContent('#position'),'Lesson 3 of 7');
+ assert.equal(await page.textContent('#score'),'2 / 7');
+ console.log('PASS keyboard corrections, last lesson first, skip completed and review');
  assert.deepEqual(errors,[]);
  console.log('PASS seven practice lessons, hints, dismissal, retry, completion, reset and responsive widths');
 }finally{await browser.close()}

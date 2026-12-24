@@ -90,7 +90,14 @@ function describeControls(){
    else b.setAttribute('aria-description',b.dataset.tip);
  });
 }
-function draw(){
+function nextLesson(){
+ for(let step=1;step<=lessons.length;step++){
+   const candidate=(i+step)%lessons.length;
+   if(!done.has(candidate))return candidate;
+ }
+ return (i+1)%lessons.length;
+}
+function draw(justCompleted=false){
 hide();$('#warning').hidden=i!==5;let [title,heading,prompt,context,answer,why,choices]=lessons[i];
 const preview=$('#preview');preview.hidden=title!=='Preview recovery';preview.classList.toggle('loaded',done.has(i));
 $('#preview b').innerHTML=done.has(i)?'Project <mark>Glacier</mark> · Review schedule':'Screenshot took too long to load.';
@@ -103,18 +110,29 @@ revealLesson();
 $('#tag').textContent='Lesson 0'+(i+1)+'　/　'+title;$('h1').textContent=heading;$('#prompt').textContent=prompt;$('#context').textContent=context;
 $('.choices').innerHTML='';let fb=$('.feedback');fb.className='feedback';fb.textContent='Choose an option. Hover or use Tab for a hint.';
 choices.forEach(([name,sub,tip],k)=>{let b=document.createElement('button');b.dataset.tip=tip;b.innerHTML=(i===0?art(k):'')+name+'<small>'+sub+'</small>';$('.choices').append(b);
-b.onclick=()=>{hide();if(k===answer){done.add(i);draw();$("#next").focus();return}b.className='bad';fb.className='feedback warn';fb.textContent=tip+' Try again.'}});
+b.onclick=()=>{hide();if(k===answer){done.add(i);draw(true);$("#next").focus();return}b.className='bad';
+b.setAttribute('aria-label',name+', try again. '+sub);
+fb.className='feedback warn';
+const retry=document.createElement('strong');
+retry.style.display='block';
+retry.textContent='Try again · '+name;
+fb.replaceChildren(retry,tip);
+if(b.matches(':focus-visible'))fb.scrollIntoView({block:'nearest'})}});
 if(done.has(i)){document.querySelectorAll('.choices button').forEach((b,k)=>{b.disabled=true;if(k===answer){b.className='good';b.setAttribute('aria-label',choices[k][0]+', correct. '+choices[k][1])}});fb.className='feedback ok';const summary=document.createElement('strong');
 summary.style.display='block';
 summary.textContent=done.size===lessons.length?'All '+lessons.length+' lessons complete':'Lesson complete · '+done.size+' of '+lessons.length+' done';
 fb.replaceChildren(summary,why)}
-$('#next').dataset.tip=done.size===lessons.length&&i===lessons.length-1?'Return to the first walkthrough.':done.has(i)?'Move to the next walkthrough.':'Complete the current task to continue.';
-$('#back').disabled=i===0;$('#next').disabled=!done.has(i);$('#next').textContent=done.size===lessons.length&&i===lessons.length-1?'Review lessons ↺':'Continue →';
+const review=done.size===lessons.length&&(justCompleted||i===lessons.length-1);
+const destination=review?0:nextLesson();
+$('#next').dataset.tip=review?'Return to the first walkthrough.':done.has(i)?'Continue to lesson '+(destination+1)+' · '+lessons[destination][0]:'Complete the current task to continue.';
+$('#back').disabled=i===0;$('#next').disabled=!done.has(i);
+$('#next').textContent=review?'Review lessons ↺':'Continue →';
+$('#next').onclick=()=>visit(destination);
 $('progress').setAttribute('aria-valuetext',done.size+' of '+lessons.length+' lessons completed');
 document.querySelectorAll('nav button').forEach((b,k)=>b.setAttribute('aria-label',lessons[k][0]+', lesson '+(k+1)+(done.has(k)?', completed':'')));
 describeControls();
 }
-$('#next').onclick=()=>visit(i<lessons.length-1?i+1:Math.max(0,lessons.findIndex((_,k)=>!done.has(k))));
+
 $('#back').onclick=()=>visit(i-1);$('#reset').onclick=()=>{done.clear();visit(0)};
 $('#size').onclick=()=>{
  hide();const large=document.body.classList.toggle('large');

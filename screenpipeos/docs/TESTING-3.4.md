@@ -827,3 +827,9 @@ Standalone headless tests completed all seven lessons with Tab and Enter at 375 
 Compact answer hints now make room between the choices. Keyboard navigation takes priority over a stationary pointer. Sidebar hints are constrained to the sidebar width on desktop.
 
 The standalone headless test checked all three recovery answers at 320, 420, 540 and 760 CSS pixels. All twelve hints stayed in the viewport without intersecting the answer buttons. The 320-pixel layout simulates the available width at 200% zoom in a 640-pixel window. Actual system zoom was unchanged. All seven keyboard lessons, review and reset passed.
+
+### Larger practice text and stable hover
+
+Larger text enlarges practice instructions, answers and hints for this open session. Moving between the icon, label and subtitle of a button no longer restarts the Help timer.
+
+Standalone headless checks verified larger Help text on all seven lessons, pointer movement onto subtitles and a display illustration, and no page overflow at 320 CSS pixels. Default keyboard progression, review, reset, and twelve placement checks also passed. No installed settings changed.

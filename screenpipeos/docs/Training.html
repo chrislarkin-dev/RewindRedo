@@ -7,8 +7,18 @@
 #preview{padding:14px 20px;background:#fff4df;color:#694416}#preview.loaded{background:#dff4ee;color:#115446}#preview small{display:block;margin-bottom:5px}mark{background:#ffe58e;border-radius:3px;padding:0 3px}nav button{padding:7px 10px}aside p{margin-top:15px}
 h1{scroll-margin-top:40px}h1:focus{outline:none}#hint{max-height:calc(100vh - 16px);overflow:auto}@media(max-width:420px){header{padding:10px 3%}header b{font-size:16px}.choices{flex-direction:column}.choices button{min-height:64px;flex:auto;padding:8px}.choices svg{max-height:42px}}.choices #hint{position:static;width:100%;margin:0;box-shadow:none;flex:0 0 100%;pointer-events:auto;overflow-wrap:anywhere}
 @media(max-width:540px){.choices{flex-direction:column}.choices button{flex:auto;min-height:64px;padding:8px}.choices #hint{flex:auto}.choices svg{max-height:42px}}
+header{flex-wrap:wrap}.tools{display:flex;gap:8px}
+.large{font-size:20px}.large h1{font-size:clamp(29px,4vw,42px)}
+.large :is(.feedback,#hint,.bar,aside p,footer button,nav button,#reset,header button){font-size:18px}
+.large small,.large .tag{font-size:16px}.large #warning{font-size:18px!important}
+.large .choices{flex-direction:column}.large .choices button,.large .choices #hint{flex:auto}
+.large .choices button{min-height:76px;padding:10px;overflow-wrap:anywhere}
+.large .choices svg{max-height:44px}.large .line,.large footer{flex-wrap:wrap}
+.large main{grid-template-columns:240px minmax(0,1fr)}
+.large .tools{flex-wrap:wrap}.large .small{display:none}
+@media(max-width:540px){.tools{width:100%;justify-content:space-between}}
 </style></head>
-<body><header><b><span>◀◀</span>RewindRedo</b><span class="small">PRACTICE STUDIO</span><button id="help" aria-pressed="true" data-tip="Hover or focus any control to see a quick explanation. Press Escape to dismiss it.">?　Help on</button></header>
+<body><header><b><span>◀◀</span>RewindRedo</b><span class="small">PRACTICE STUDIO</span><div class="tools"><button id="size" aria-pressed="false" data-tip="Enlarge lesson text, choices and Help for this practice session.">Larger text</button><button id="help" aria-pressed="true" data-tip="Hover or focus any control to see a quick explanation. Press Escape to dismiss it.">?　Help on</button></div></header>
 <main><aside><div class="line"><h2>Walkthroughs</h2><small id="score"></small></div><progress aria-label="Completed lessons" max="7" value="0"></progress><nav aria-label="Lessons"></nav>
 <p>Practice with fictional examples. Nothing here records, accesses your history or changes your settings.</p>
 <button id="reset" data-tip="Clear lesson progress in this open practice session.">Start over</button><p class="version">v3.4.2 · Build 9BB39E88.045</p></aside>
@@ -61,6 +71,11 @@ if(done.size===lessons.length)$('#tag').textContent='All '+lessons.length+' less
 }
 $('#next').onclick=()=>visit(i<lessons.length-1?i+1:Math.max(0,lessons.findIndex((_,k)=>!done.has(k))));
 $('#back').onclick=()=>visit(i-1);$('#reset').onclick=()=>{done.clear();visit(0)};
+$('#size').onclick=()=>{
+ hide();const large=document.body.classList.toggle('large');
+ $('#size').setAttribute('aria-pressed',String(large));
+ $('#size').dataset.tip=large?'Return to the standard practice text size.':'Enlarge lesson text, choices and Help for this practice session.';
+};
 $('#help').onclick=()=>{hide();on=!on;$('#help').setAttribute('aria-pressed',String(on));$('#help').textContent='?　Help '+(on?'on':'off')};
 function hint(e){
  const b=e.target.closest('button');if(!b||!on)return;
@@ -105,8 +120,12 @@ document.addEventListener('pointermove',e=>{
  if(keyboard){keyboard=false;hint(e)}
 });
 document.addEventListener('pointerdown',()=>{keyboard=false});
-document.addEventListener('mouseover',e=>{if(!keyboard)hint(e)});
-document.addEventListener('mouseout',e=>{if(!keyboard)hide()});
+function insideButton(e){
+ const b=e.target.closest('button');
+ return b && e.relatedTarget instanceof Node && b.contains(e.relatedTarget);
+}
+document.addEventListener('mouseover',e=>{if(!keyboard&&!insideButton(e))hint(e)});
+document.addEventListener('mouseout',e=>{if(!keyboard&&!insideButton(e))hide()});
 document.addEventListener('focusin',hint);
 document.addEventListener('focusout',hide);
 draw()

@@ -59,7 +59,7 @@ try {
  await page.mouse.move(1,1);
  const key=key=>page.keyboard.press(key);
  const focused=selector=>page.evaluate(s=>document.activeElement.matches(s),selector);
- await key('Tab');await key('Tab');await key('Enter');
+ await key('Tab');await key('Tab');await key('Tab');await key('Enter');
  for(const [index,answer] of [1,2,0,1,2,1,1].entries()){
    assert(await focused('h1'));
    for(let n=0;n<=answer;n++)await key('Tab');
@@ -99,6 +99,28 @@ try {
      await key('Escape');
    }
  }
+ await page.setViewportSize({width:1040,height:860});
+ await page.click('#size');
+ assert.equal(await page.getAttribute('#size','aria-pressed'),'true');
+ for(let i=0;i<7;i++){
+   await page.locator('nav button').nth(i).click();
+   const button=choices.first();
+   await button.hover({position:{x:12,y:12}});
+   await page.waitForSelector('#hint',{timeout:1500});
+   const tip=await button.getAttribute('data-tip');
+   assert((await page.textContent('#hint')).includes(tip));
+   if(!i)await button.locator('svg').hover();
+   await button.locator('small').hover();
+   assert(await page.isVisible('#hint'),'Stable hint on label '+i);
+   assert(await page.evaluate(()=>getComputedStyle(document.querySelector('#hint')).fontSize==='18px'));
+   await key('Escape');
+   if(i===1)await snap('larger-text');
+   await page.setViewportSize({width:320,height:600});
+   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Enlarged width '+i);
+   await page.setViewportSize({width:1040,height:860});
+ }
+ await page.click('#size');
+ assert.equal(await page.getAttribute('#size','aria-pressed'),'false');
  assert.deepEqual(errors,[]);
  console.log('PASS seven practice lessons, hints, dismissal, retry, completion, reset and responsive widths');
 }finally{await browser.close()}

@@ -639,3 +639,7 @@ Six smoke processes passed. Known synthetic samples verified median aggregation.
 The watchdog and safety notice fixtures passed for CPU, RSS, missing samples, heartbeat, emergency socket, forced exit, checkpoint handling, journal rotation and privacy. The synthetic awake clock, incident summary, memory health, manual capture policy and snapshot SQL tests passed.
 
 A synthetic timing with an overflowing exponent previously passed validation. The runner now rejects nonfinite milliseconds. Four regression groups passed, including all 12 pressure boundaries, mismatched fixture sizes, incorrect counts, invalid readings and median aggregation. The beta script now includes these checks. Six small smoke processes passed. Full performance measurements remain pending.
+
+### Visual timeline sizing and timing candidate
+
+A standalone Swift policy accepted 30 saves from 6,000 simulated change signals in one minute for one source. The fixture checked portrait and landscape dimensions, square and ultrawide images, invalid input, clock regression, blocked and unchanged frames, and retry after a failed save. All 23 manual snapshot check groups passed. This simulation does not acquire pixels, compare real frames or change recording behavior. Actual load and multi-display behavior remain unmeasured.

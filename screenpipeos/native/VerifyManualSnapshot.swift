@@ -6,7 +6,33 @@ import Foundation
 
 @main struct VerifyManualSnapshot {
     typealias S = ManualSnapshot
+    static func verifyVisualTimeline() {
+        for (w,h,x,y) in [(7680,4320,1920,1080), (1440,900,1440,900),
+                          (3440,1440,1920,804), (2048,2048,1080,1080)] {
+            precondition(VisualTimeline.fit(width:w,height:h,limit:.fullHD) == .init(width:x,height:y))
+            precondition(VisualTimeline.fit(width:h,height:w,limit:.fullHD) == .init(width:y,height:x))
+        }
+        precondition(VisualTimeline.fit(width:3840,height:2160,limit:.hd) == .init(width:1280,height:720))
+        precondition(VisualTimeline.fit(width:0,height:1,limit:.hd) == nil)
+        precondition(VisualTimeline.fit(width:Int.max,height:1,limit:.hd) == nil)
+        var timeline = VisualTimeline()
+        var writes = 0
+        for tick in 0..<6000 {
+            _ = timeline.offer(at:UInt64(tick * 10), eligible:true, changed:true) {
+                writes += 1
+                return true
+            }
+        }
+        precondition(writes == 30)
+        for (time, eligible, changed) in [(0,true,true),(59999,true,true),(60000,false,true),(60000,true,false)] {
+            precondition(!timeline.offer(at:UInt64(time),eligible:eligible,changed:changed) { preconditionFailure() })
+        }
+        precondition(!timeline.offer(at:60000,eligible:true,changed:true) { false })
+        precondition(timeline.offer(at:60001,eligible:true,changed:true) { true })
+        print("PASS visual timeline dimensions, 6000 offers, 30 saves, policy, clock and failed write")
+    }
     @MainActor static func main() throws {
+        verifyVisualTimeline()
         var controls = S.Controls()
         precondition(controls.buttons.isEmpty && controls.shortcuts.isEmpty)
         let firstKey = try S.Shortcut("A", [.command, .control])

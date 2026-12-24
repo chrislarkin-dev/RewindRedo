@@ -12,9 +12,25 @@ import UniformTypeIdentifiers
 private final class FrameFixture: URLProtocol, @unchecked Sendable {
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
-    override func stopLoading() {}
+    static let stalled = OSAllocatedUnfairLock(initialState: false)
+    override func stopLoading() {
+        if request.url?.path == "/stall" { Self.stalled.withLock { $0 = false } }
+    }
     override func startLoading() {
         let url = request.url!
+        if url.path == "/chunks" || url.path == "/stall" {
+            let response = HTTPURLResponse(url:url, statusCode:200, httpVersion:nil, headerFields:[:])!
+            precondition(response.expectedContentLength == -1)
+            client?.urlProtocol(self, didReceive:response, cacheStoragePolicy:.notAllowed)
+            client?.urlProtocol(self, didLoad:Data([1,2]))
+            if url.path == "/stall" {
+                Self.stalled.withLock { $0 = true }
+                return
+            }
+            client?.urlProtocol(self, didLoad:Data([3,4]))
+            client?.urlProtocolDidFinishLoading(self)
+            return
+        }
         let length = url.path == "/large" ? FrameTransfer.limit + 1 : 3
         let response = HTTPURLResponse(url:url, statusCode:200, httpVersion:nil,
             headerFields:["Content-Length":String(length),"x-rewind-snapshot-id":"77"])!
@@ -405,6 +421,27 @@ private final class FrameFixture: URLProtocol, @unchecked Sendable {
         let session = URLSession(configuration:config)
         defer { session.invalidateAndCancel() }
         let req = URLRequest(url:URL(string:"https://fixture.invalid/frame")!)
+        let chunks = URLRequest(url:URL(string:"https://fixture.invalid/chunks")!)
+        let (exact, _) = try await FrameTransfer.fetch(chunks, session:session, maximum:4)
+        precondition(exact == Data([1,2,3,4]))
+        do {
+            _ = try await FrameTransfer.fetch(chunks, session:session, maximum:3)
+            preconditionFailure()
+        } catch URLError.dataLengthExceedsMaximum {}
+        let stalled = Task {
+            try await FrameTransfer.fetch(URLRequest(url:URL(string:"https://fixture.invalid/stall")!), session:session)
+        }
+        try await until { FrameFixture.stalled.withLock { $0 } }
+        stalled.cancel()
+        do { _ = try await stalled.value; preconditionFailure() }
+        catch URLError.cancelled {}
+        try await until { !FrameFixture.stalled.withLock { $0 } }
+        let cancelled = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try await FrameTransfer.fetch(req, session:session)
+        }
+        do { _ = try await cancelled.value; preconditionFailure() } catch is CancellationError {}
+        print("PASS unknown-length exact boundary and overflow, stalled and preflight cancellation")
         let (body, reply) = try await FrameTransfer.fetch(req, session:session)
         precondition(body == Data([1,2,3]) && (reply as? HTTPURLResponse)?.value(forHTTPHeaderField:"x-rewind-snapshot-id") == "77")
         do {

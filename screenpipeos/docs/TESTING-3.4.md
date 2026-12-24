@@ -779,3 +779,9 @@ A synthetic 4096 × 1024 source bitmap used 16 MiB. Its 3072 × 768 preview used
 The native frame loader rejects declared sizes over 32 MiB and checks each delivered chunk before appending. This limits accumulated body length per request. It does not cap URLSession internal allocations or combined process memory. An in-memory protocol verified response identity and oversized declared length rejection. Arithmetic checks covered the exact boundary and overflow.
 
 On one synthetic JPEG reduced from 4096 × 1024 to 3072 × 768, Vision aligned three of four text centers. Supplementing with normalized positions from the original synthetic crop aligned all four. Frames without saved positions can still miss small text. The previous 144 targets and 18 negative crops passed, along with the recording configuration type-check.
+
+### Unknown-length frames and cancellation
+
+A temporary in-memory protocol sent two two-byte chunks without Content-Length. The native loader accepted the exact four-byte test limit and rejected the same response with a three-byte test limit. Test overrides cannot increase the 32 MiB production maximum. Overflow drops the partial buffer immediately and completion releases the delegate’s reference.
+
+A stalled request was cancelled after the first chunk. The protocol confirmed shutdown, a pre-cancelled task exited before creating a request and a subsequent request preserved its frame identity. The native recording type-check, 144 OCR targets and 18 negative crops passed. Aggregate memory across requests remains unmeasured.

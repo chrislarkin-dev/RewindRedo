@@ -86,18 +86,24 @@ actor TimelineThumbnails {
 // serially. Enforce the limit on actual chunks even without Content-Length.
 final class FrameTransfer: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     static let limit = 32 * 1024 * 1024
+    private let maximum: Int
+    private init(maximum: Int) {
+        self.maximum = min(Self.limit, max(0, maximum))
+        super.init()
+    }
     private var buffer = Data()
     private var exceeded = false
     private var started = false
     private var completion: CheckedContinuation<(Data, URLResponse), Error>?
 
-    static func fits(_ count: Int, adding: Int) -> Bool {
+    static func fits(_ count: Int, adding: Int, limit: Int = FrameTransfer.limit) -> Bool {
         count >= 0 && count <= limit && adding >= 0 && adding <= limit - count
     }
 
-    static func fetch(_ request: URLRequest, session: URLSession) async throws -> (Data, URLResponse) {
+    static func fetch(_ request: URLRequest, session: URLSession, maximum: Int = FrameTransfer.limit) async throws -> (Data, URLResponse) {
+        try Task.checkCancellation()
         let task = session.dataTask(with: request)
-        let receiver = FrameTransfer()
+        let receiver = FrameTransfer(maximum: maximum)
         task.delegate = receiver
         let gate = NSLock()
 
@@ -119,13 +125,14 @@ final class FrameTransfer: NSObject, URLSessionDataDelegate, @unchecked Sendable
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask,
                     didReceive response: URLResponse, completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
-        exceeded = response.expectedContentLength > Int64(Self.limit)
+        exceeded = response.expectedContentLength > Int64(maximum)
         completionHandler(exceeded ? .cancel : .allow)
     }
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
-        guard !exceeded, Self.fits(buffer.count, adding:data.count) else {
+        guard !exceeded, Self.fits(buffer.count, adding:data.count, limit:maximum) else {
             exceeded = true
+            buffer = Data()
             dataTask.cancel()
             return
         }
@@ -133,7 +140,7 @@ final class FrameTransfer: NSObject, URLSessionDataDelegate, @unchecked Sendable
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-        defer { completion = nil }
+        defer { completion = nil; buffer = Data() }
         if exceeded { completion?.resume(throwing: URLError(.dataLengthExceedsMaximum)) }
         else if let error { completion?.resume(throwing: error) }
         else if let response = task.response { completion?.resume(returning: (buffer, response)) }

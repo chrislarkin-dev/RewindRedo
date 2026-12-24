@@ -460,6 +460,28 @@ private final class FrameFixture: URLProtocol, @unchecked Sendable {
         defer { session.invalidateAndCancel() }
         let req = URLRequest(url:URL(string:"https://fixture.invalid/frame")!)
         let chunks = URLRequest(url:URL(string:"https://fixture.invalid/chunks")!)
+        // Simulate separate viewers using one queue and a full transfer pool.
+        let viewers = SelectedFrameQueue()
+        let pool = FrameBudget(limit: 65536)
+        let slow = Task {
+            try await viewers.load {
+                let request = URLRequest(url: URL(string:"https://fixture.invalid/stall?viewer=1")!)
+                return try await FrameTransfer.fetch(request, session:session, budget:pool, timeout:.seconds(1)).0
+            }
+        }
+        try await until { pool.usage.current == 65536 }
+        let next = Task {
+            try await viewers.load {
+                precondition(pool.usage.current == 0)
+                return try await FrameTransfer.fetch(req, session:session, budget:pool).0
+            }
+        }
+        try await until { await viewers.pendingCount == 1 }
+        do { _ = try await slow.value; preconditionFailure() }
+        catch URLError.timedOut {}
+        let recovered = try await next.value
+        precondition(recovered == Data([1,2,3]) && pool.usage.current == 0)
+        print("PASS stalled viewer deadline, release before handoff and second viewer recovery")
         // Scaled byte ceilings keep the fixture lightweight. Two stalled tiles
         // fill their pool, while the selected frame can still complete.
         let timeline = FrameBudget(limit: 131072), selected = FrameBudget(limit: 4)
@@ -477,7 +499,7 @@ private final class FrameFixture: URLProtocol, @unchecked Sendable {
         precondition(timeline.usage.peak + selected.usage.peak == 131076)
         for tile in tiles {
             tile.cancel()
-            do { _ = try await tile.value; preconditionFailure() } catch URLError.cancelled {}
+            do { _ = try await tile.value; preconditionFailure() } catch is CancellationError {}
         }
         try await until { timeline.usage.current == 0 && selected.usage.current == 0 }
         let (retry, _) = try await FrameTransfer.fetch(chunks, session:session, budget:timeline)
@@ -495,7 +517,7 @@ private final class FrameFixture: URLProtocol, @unchecked Sendable {
         try await until { FrameFixture.stalled.withLock { $0 } }
         stalled.cancel()
         do { _ = try await stalled.value; preconditionFailure() }
-        catch URLError.cancelled {}
+        catch is CancellationError {}
         try await until { !FrameFixture.stalled.withLock { $0 } }
         let cancelled = Task {
             withUnsafeCurrentTask { $0?.cancel() }

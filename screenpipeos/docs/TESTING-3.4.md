@@ -797,3 +797,9 @@ In a scaled in-memory test, two stalled 64 KiB transfers filled the timeline all
 One shared slot now covers selected screenshot download through decoding. A waiting selection retains its request closure without a downloaded body. Cancellation removes waiters during a stall and suppresses obsolete results. Timeline and audio requests stay outside this queue.
 
 With a synthetic 64 KiB body stalled before return, 64 canceled waiters exited without starting their fetches. Canceling the active request and releasing the stall let the final selection complete. An injected error also released the slot for retry. Transfer and OCR fixtures and native recording type-check passed. This tests request ordering, not whole-app memory. A stalled active request can delay another viewer.
+
+### Stalled frame download and viewer handoff
+
+A ten-second deadline covers each native frame transfer independently of the inactivity timer. The transfer returns its buffer allowance before notifying the waiting viewer. Parent cancellation produces a consistent cancellation error regardless of which child exits first.
+
+With a one-second test deadline and a full 64 KiB synthetic pool, the first simulated viewer timed out. The second saw zero reserved bytes on admission and completed normally. Cancellation, overflow, OCR fixtures and native recording type-check passed. This test used the shared queue and in-memory protocol. It did not open windows or exercise live capture. Queue wait and image decoding are outside the transfer deadline.

@@ -124,7 +124,32 @@ final class FrameTransfer: NSObject, URLSessionDataDelegate, @unchecked Sendable
         count >= 0 && count <= limit && adding >= 0 && adding <= limit - count
     }
 
-    static func fetch(_ request: URLRequest, session: URLSession, maximum: Int = FrameTransfer.limit, budget: FrameBudget = .selected) async throws -> (Data, URLResponse) {
+    static func fetch(_ request: URLRequest, session: URLSession, maximum: Int = FrameTransfer.limit, budget: FrameBudget = .selected,
+                      timeout: Duration = .seconds(10)) async throws -> (Data, URLResponse) {
+        // URLSession's inactivity timeout resets with every chunk. Bound the
+        // whole frame transfer so a trickle cannot monopolize a viewer slot.
+        try Task.checkCancellation()
+        return try await withThrowingTaskGroup(of: (Data, URLResponse).self) { group in
+            group.addTask { try await receive(request, session: session, maximum: maximum, budget: budget) }
+            group.addTask {
+                try await Task.sleep(for: timeout)
+                throw URLError(.timedOut)
+            }
+            defer { group.cancelAll() }
+            do {
+                guard let result = try await group.next() else { throw CancellationError() }
+                try Task.checkCancellation()
+                return result
+            } catch {
+                // Parent cancellation can surface through either child first.
+                try Task.checkCancellation()
+                throw error
+            }
+        }
+    }
+
+    private static func receive(_ request: URLRequest, session: URLSession, maximum: Int,
+                                budget: FrameBudget) async throws -> (Data, URLResponse) {
         try Task.checkCancellation()
         let task = session.dataTask(with: request)
         let receiver = FrameTransfer(maximum: maximum, budget: budget)
@@ -171,10 +196,12 @@ final class FrameTransfer: NSObject, URLSessionDataDelegate, @unchecked Sendable
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-        defer { completion = nil; discard() }
+        let body = buffer
+        discard()
+        defer { completion = nil }
         if exceeded { completion?.resume(throwing: URLError(.dataLengthExceedsMaximum)) }
         else if let error { completion?.resume(throwing: error) }
-        else if let response = task.response { completion?.resume(returning: (buffer, response)) }
+        else if let response = task.response { completion?.resume(returning: (body, response)) }
         else { completion?.resume(throwing: URLError(.badServerResponse)) }
     }
 }

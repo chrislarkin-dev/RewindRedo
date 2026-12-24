@@ -833,3 +833,9 @@ The standalone headless test checked all three recovery answers at 320, 420, 540
 Larger text enlarges practice instructions, answers and hints for this open session. Moving between the icon, label and subtitle of a button no longer restarts the Help timer.
 
 Standalone headless checks verified larger Help text on all seven lessons, pointer movement onto subtitles and a display illustration, and no page overflow at 320 CSS pixels. Default keyboard progression, review, reset, and twelve placement checks also passed. No installed settings changed.
+
+### Compact progress and lesson navigation
+
+The lesson strip reveals the active walkthrough on selection, resize and text size changes. Left and Right arrows move keyboard focus, Home and End jump to the ends and Enter opens the focused lesson. The compact view distinguishes lesson position from completed count.
+
+Standalone headless checks verified that resizing text preserved incorrect-answer feedback, completion and Continue availability. Two completed lessons remained marked while jumping to the seventh lesson and shrinking the viewport to 320 CSS pixels. Reset returned to zero. The seven-lesson suite passed.

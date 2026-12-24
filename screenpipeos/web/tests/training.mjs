@@ -121,6 +121,45 @@ try {
  }
  await page.click('#size');
  assert.equal(await page.getAttribute('#size','aria-pressed'),'false');
+ await page.setViewportSize({width:375,height:840});
+ await page.click('#reset');
+ await choices.nth(1).click();
+ await page.click('#next');
+ await choices.first().click();
+ const feedback=await page.textContent('.warn');
+ await page.click('#size');
+ assert.equal(await page.textContent('.warn'),feedback);
+ assert.equal(await page.textContent('#score'),'1 / 7');
+ assert(await page.isDisabled('#next'));
+ await choices.nth(2).click();
+ await page.click('#size');
+ assert.equal(await page.textContent('#score'),'2 / 7');
+ assert(await page.isEnabled('#next'));
+ const nav=page.locator('nav button');
+ await nav.nth(1).focus();
+ await key('End');assert(await focused('nav button:last-child'));
+ await key('Home');assert(await focused('nav button:first-child'));
+ await key('ArrowRight');await key('ArrowLeft');assert(await focused('nav button:first-child'));
+ await key('End');await key('Enter');
+ assert.equal(await page.textContent('#position'),'Lesson 7 of 7');
+ const currentVisible=()=>page.evaluate(()=>{
+   const r=document.querySelector('nav [aria-current=true]').getBoundingClientRect();
+   const n=document.querySelector('nav').getBoundingClientRect();
+   return r.left>=n.left-1 && r.right<=n.right+1;
+ });
+ await page.click('#size');
+ assert(await currentVisible());
+ await page.mouse.move(1,1);await key('Escape');
+ await snap('progress');
+ await page.setViewportSize({width:320,height:600});
+ await page.waitForFunction(()=>innerWidth===320);
+ await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+ assert(await currentVisible());
+ assert.equal(await page.textContent('#score'),'2 / 7');
+ await page.click('#reset');
+ assert.equal(await page.textContent('#score'),'0 / 7');
+ assert(await currentVisible());
+ console.log('PASS compact progress, mid-lesson text resizing, navigation keys and reset');
  assert.deepEqual(errors,[]);
  console.log('PASS seven practice lessons, hints, dismissal, retry, completion, reset and responsive widths');
 }finally{await browser.close()}

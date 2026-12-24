@@ -4,7 +4,7 @@
 
 For setup see the [offline guide](Guide.html) and [release roadmap](ROADMAP.md).
 
-v3.4.2 · Build 9BB37974.043
+v3.4.2 · Build 9BB37FBC.044
 
 **First goal** — Find the moment someone made a decision, hear the original words, and see why a particular name was suggested. Keep everything local until a person explicitly opts into an integration.
 

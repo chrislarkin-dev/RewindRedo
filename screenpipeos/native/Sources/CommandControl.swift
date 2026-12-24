@@ -1,0 +1,217 @@
+#if LOCAL_RECORDING && !GUEST_DEMO
+import AppKit
+import ServiceManagement
+
+@MainActor enum CommandControl {
+    static let help = """
+    RewindRedo cli displays | status | settings | check | start | browse | stop | emergency
+    RewindRedo cli plan | configure [options]
+      --history /absolute/folder   --fallback on|off
+      --display dock|main|all|UUID[,UUID]
+      --audio off|both|mic-only|playback-only   --model standard|turbo
+      --block "App,Other"   --hours off|09:00-17:00   --days 2,3,4,5,6 (Sunday is 1)
+    RewindRedo cli resume on|off
+    plan previews without writing. configure requires a stopped engine.
+    resume on registers login and pins the current plan and drive. Stop cancels resume.
+    """
+    struct Display: Codable {
+        var id: String
+        var main: Bool
+        var dock: Bool
+        var width: Int
+        var height: Int
+    }
+    static func displays() -> [Display] {
+        NSScreen.screens.compactMap { screen in
+            guard let n = screen.deviceDescription[.init("NSScreenNumber")] as? NSNumber,
+                  let id = CapturePlan.key(n.uint32Value) else { return nil }
+            let f = screen.frame, v = screen.visibleFrame
+            let dock = max(v.minY-f.minY, v.minX-f.minX, f.maxX-v.maxX) > 4
+            return Display(id:id,main:n.uint32Value == CGMainDisplayID(),dock:dock,
+                           width:Int(f.width),height:Int(f.height))
+        }
+    }
+    static func error(_ s: String) -> ClientError { ClientError(message:s) }
+    static func printJSON<T:Encodable>(_ value:T) throws {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys,.withoutEscapingSlashes]
+        print(String(decoding:try encoder.encode(value),as:UTF8.self))
+    }
+    static func options(_ args:[String]) throws -> [String:String] {
+        var result:[String:String] = [:]
+        guard args.count % 2 == 0 else { throw error("Expected option and value pairs.") }
+        for i in stride(from:0,to:args.count,by:2) {
+            let key = args[i]
+            guard ["--history","--fallback","--display","--audio","--model","--block","--hours","--days"].contains(key),
+                  result[key] == nil, !args[i+1].hasPrefix("--") else { throw error("Invalid or repeated option.") }
+            result[key] = args[i+1]
+        }
+        return result
+    }
+    static func apply(_ opts:[String:String], to base:CapturePlan, screens:[Display]) throws -> CapturePlan {
+        var p = base
+        if let value = opts["--display"] {
+            guard !p.isolated else { throw error("Review isolated app settings before changing displays.") }
+            let ids:[String]
+            switch value {
+            case "all": ids = []
+            case "main","dock":
+                ids = screens.filter { value == "main" ? $0.main : $0.dock }.map(\.id)
+                guard ids.count == 1 else { throw error("Cannot identify one display. Use displays and select a UUID.") }
+            default: ids = value.uppercased().components(separatedBy:",")
+            }
+            guard Set(ids).count == ids.count, Set(ids).isSubset(of:Set(screens.map(\.id))) else {
+                throw error("Unknown or duplicate display.")
+            }
+            p.displays = Set(ids)
+            p.selectDisplays(value != "all")
+        }
+        if let value = opts["--audio"] {
+            let supported:[String:CapturePlan.AudioSource] = ["off":.off,"both":.both,"mic-only":.micOnly,"playback-only":.playbackOnly]
+            guard let choice = supported[value] else { throw error("Unsupported audio option.") }
+            p.audioSource = choice
+            p.audioBundleID = nil
+            p.audio = false
+            if choice == .both || choice == .off { p.turbo = false }
+        }
+        if let model = opts["--model"] {
+            guard ["standard","turbo"].contains(model) else { throw error("Unknown model.") }
+            p.turbo = model == "turbo"
+        }
+        if let block = opts["--block"] { p.blocked = block }
+        if let hours = opts["--hours"] {
+            p.hours = hours != "off"
+            if p.hours {
+                let values = hours.components(separatedBy:"-")
+                func time(_ value:String) throws -> Int {
+                    let t = value.components(separatedBy:":")
+                    guard t.count == 2, t[0].count == 2, t[1].count == 2,
+                          let h = Int(t[0]), let m = Int(t[1]), (0..<24).contains(h), (0..<60).contains(m)
+                    else { throw error("Use 24-hour HH:MM times.") }
+                    return h*60+m
+                }
+                guard values.count == 2 else { throw error("Use HH:MM-HH:MM.") }
+                p.start = try time(values[0]); p.end = try time(values[1])
+            }
+        }
+        if let days = opts["--days"] {
+            p.weekdays = try Set(days.components(separatedBy:",").map {
+                guard let n = Int($0), (1...7).contains(n) else { throw error("Days must be 1 through 7.") }
+                return n
+            })
+        }
+        if let reason = p.invalid { throw error(reason) }
+        guard !p.isolated, [16,18,21,23,145,148,153,156].contains(p.flags),
+              !p.audio, p.audioSource == nil || p.source == p.audioSource,
+              p.turbo != true || p.audioOnly else {
+            throw error("Unsupported recording combination. Use audio off with schedules or blocks.")
+        }
+        if p.someDisplays && !p.displays.isSubset(of:Set(screens.map(\.id))) { throw error("Selected display disconnected.") }
+        return p
+    }
+
+    struct Pin: Codable, Equatable {
+        let folder: String
+        let volume: String
+        let plan: CapturePlan
+    }
+    static var marker: URL { HistoryStorage.support.appendingPathComponent("resume-recording.json") }
+    static func pin() throws -> Pin {
+        let choice = try HistoryStorage.choice()
+        guard choice.fallback != true, !HistoryStorage.overridden else { throw error("Resume needs a fixed drive with fallback off.") }
+        let folder = try HistoryStorage.current()
+        guard HistoryStorage.mounted(folder), folder.resolvingSymlinksInPath().path == folder.path,
+              FileManager.default.fileExists(atPath:folder.appendingPathComponent(CapturePlan.filename).path),
+              let volume = try folder.resourceValues(forKeys:[.volumeUUIDStringKey]).volumeUUIDString
+        else { throw error("History drive or rules unavailable.") }
+        let plan = try apply([:],to:HistoryStorage.readPlan(folder),screens:displays())
+        return Pin(folder:folder.path,volume:volume,plan:plan)
+    }
+    static func disarm() throws {
+        if FileManager.default.fileExists(atPath:marker.path) { try FileManager.default.removeItem(at:marker) }
+    }
+    static func resume(_ model: HistoryModel) async {
+        guard FileManager.default.fileExists(atPath:marker.path), !model.external else { return }
+        do {
+            let approved = try JSONDecoder().decode(Pin.self,from:Data(contentsOf:marker))
+            guard approved == (try pin()), model.planReady, model.plan == approved.plan else {
+                throw error("Automatic resume skipped. Check the selected display, drive and capture rules.")
+            }
+            let state = try await model.engine.control(.status)
+            guard !state.running, state.safetyStop == nil, !Task.isCancelled,
+                  (try? JSONDecoder().decode(Pin.self,from:Data(contentsOf:marker))) == approved,
+                  approved == (try pin()) else { return }
+            await model.update(.start)
+        } catch { model.actionError = error.localizedDescription }
+    }
+
+    static func run(_ args:[String]) async throws {
+        let verb = args.first ?? "help"
+        let rest = Array(args.dropFirst())
+        guard ["configure","plan","resume"].contains(verb) || rest.isEmpty else { throw error("Unexpected arguments.") }
+        if ["help","--help"].contains(verb) { print(appBuildLabel); print(help); return }
+        if verb == "displays" { try printJSON(displays()); return }
+        let engine = LocalEngine()
+        guard !engine.direct, !HistoryStorage.overridden else { throw error("Use the installed app without engine or history overrides.") }
+        if verb == "resume" {
+            if rest == ["off"] {
+                try disarm()
+                if SMAppService.mainApp.status == .enabled { try await SMAppService.mainApp.unregister() }
+                print("Automatic resume off")
+                return
+            }
+            guard rest == ["on"] else { throw error("Use resume on or off.") }
+            let value = try pin()
+            let state = try await engine.control(.status)
+            guard state.running, state.mode == "record", state.safetyStop == nil else { throw error("Start recording before enabling resume.") }
+            if SMAppService.mainApp.status != .enabled { try SMAppService.mainApp.register() }
+            guard SMAppService.mainApp.status == .enabled else { throw error("Approve RewindRedo in Login Items.") }
+            try JSONEncoder().encode(value).write(to:marker,options:.atomic)
+            try FileManager.default.setAttributes([.posixPermissions:0o600],ofItemAtPath:marker.path)
+            print("Automatic resume enabled for the saved drive and plan")
+            return
+        }
+        if verb == "settings" { try printJSON(HistoryStorage.readPlan(HistoryStorage.current())); return }
+        if ["plan","configure","check"].contains(verb) {
+            let opts = try options(rest)
+            let choice = try HistoryStorage.choice()
+            let path = opts["--history"] ?? choice.path
+            guard path.hasPrefix("/"), !path.contains("/../"), !path.contains("/./") else { throw error("Use an absolute history path.") }
+            let target = URL(fileURLWithPath:path).standardizedFileURL
+            guard target.pathComponents.count > 2, target.resolvingSymlinksInPath().path == target.path,
+                  HistoryStorage.mounted(target) else { throw error("Select a mounted, dedicated history folder.") }
+            let fallback = opts["--fallback"] ?? (choice.fallback == true ? "on" : "off")
+            guard ["on","off"].contains(fallback) else { throw error("Use fallback on or off.") }
+            let plan = try apply(opts,to:HistoryStorage.readPlan(target),screens:displays())
+            if verb == "configure" {
+                guard !opts.isEmpty, !(try await engine.control(.status)).running,
+                      !FileManager.default.fileExists(atPath:marker.path) else { throw error("Stop recording and disable resume before configuring.") }
+                try HistoryStorage.save(plan,to:target,fallback:fallback == "on")
+            }
+            try printJSON(plan)
+            print("History",target.path,"fallback",fallback)
+            return
+        }
+        guard let action = EngineAction(rawValue:verb) else { throw error(help) }
+        if action == .start {
+            let folder = try HistoryStorage.current()
+            guard !HistoryStorage.usingFallback, FileManager.default.fileExists(atPath:folder.appendingPathComponent(CapturePlan.filename).path)
+            else { throw error("Configure the mounted history folder first.") }
+            let plan = try apply([:],to:HistoryStorage.readPlan(folder),screens:displays())
+            guard plan.audioOnly || CGPreflightScreenCaptureAccess() else { throw error("Screen recording permission required for the signed app.") }
+        }
+        if action == .stop || action == .emergency || action == .browse { try disarm() }
+        let result = try await engine.control(action)
+        var fields = ["mode":result.mode ?? "stopped","running":String(result.running),
+                      "history":result.data_dir,"resume":String(FileManager.default.fileExists(atPath:marker.path)),
+                      "login":String(SMAppService.mainApp.status == .enabled)]
+        if let reason = result.safetyStop { fields["safetyStop"] = reason }
+        if result.running, action == .status, let api = try? await engine.connect(),
+           let status:EngineStatus = try? await api.get("/history/status") {
+            fields["screen"] = status.health.frame_status
+            fields["audio"] = status.health.audio_status
+        }
+        try printJSON(fields)
+    }
+}
+#endif

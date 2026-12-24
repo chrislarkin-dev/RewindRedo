@@ -6,7 +6,7 @@ import SwiftUI
 import AppKit
 import AVKit
 
-let appBuildLabel = "v3.4.2 · Build 9BB37974.043"
+let appBuildLabel = "v3.4.2 · Build 9BB37FBC.044"
 
 struct HistoryRecord: Codable, Identifiable, Hashable {
     let id: String
@@ -298,6 +298,9 @@ struct ScreenAccess {
         do {
             #if !GUEST_DEMO
             if action != .status { cancelTimer() }
+            #if LOCAL_RECORDING
+            if action == .stop || action == .browse || action == .emergency { try? CommandControl.disarm() }
+            #endif
             if action == .start {
                 let location = try HistoryStorage.current()
                 guard try HistoryStorage.readPlan(location) == plan else {
@@ -540,7 +543,7 @@ struct RecordDetail: View {
                         .frame(width:width)
                         .clipShape(RoundedRectangle(cornerRadius:10))
                         .frame(maxWidth:.infinity)
-                        .accessibilityLabel("Screenshot from \(record.date.formatted())")
+                        .accessibilityLabel("Screenshot from \(record.date.formatted())").quickHelp("Zoom or pan the saved screenshot. Yellow boxes mark matching words.")
                 }
                 if !review,let hit=model.evidence[record.id], !model.showPins {
                     VStack(alignment:.leading,spacing:7) {
@@ -556,7 +559,7 @@ struct RecordDetail: View {
                         let added = model.draft.steps.contains { $0.id == record.id }
                         Button(added ? "Added to steps" : "Add step") {
                             model.draft.add(record, matching: model.searchTerm)
-                        }.disabled(added)
+                        }.disabled(added).quickHelp("Include this moment in an ordered draft. Review the evidence before sharing.")
                     }
                 }
                 if !review {
@@ -564,7 +567,7 @@ struct RecordDetail: View {
                         Task { await model.reconstruct(endingAt: record) }
                     } label: {
                         Label("Draft the preceding 10 minutes", systemImage: "clock.arrow.circlepath")
-                    }.disabled(model.reconstructing)
+                    }.disabled(model.reconstructing).quickHelp("Collect up to 100 nearby moments from the preceding ten minutes.")
                     .help("Add up to 100 nearby screens and transcripts across all apps, including this moment. Review before sharing.")
                 }
                 if let player {
@@ -686,23 +689,24 @@ struct HistoryWindow: View {
         VStack(spacing: 0) {
             HStack(spacing: 9) {
                 Text("RewindRedo").font(.title2.bold())
+                HelpSwitch()
                 #if !GUEST_DEMO
                 if model.api == nil { Button("Capture settings",systemImage:"slider.horizontal.3") { model.settingsOpen=true }.keyboardShortcut(",").disabled(model.checkingAccess) }
-                Button("Meetings",systemImage:"calendar"){meetingsOpen=true}.disabled(model.api==nil)
+                Button("Meetings",systemImage:"calendar"){meetingsOpen=true}.disabled(model.api==nil).quickHelp("Review meeting evidence and match calls to the right time range.")
                     .sheet(isPresented:$meetingsOpen){MeetingInbox(model:model)}
                 if model.api == nil { Button("Guide",systemImage:"book") { model.guideOpen=true } }
                 #endif
                 Button("Steps (\(model.draft.steps.count))") { model.editing = true }
-                    .keyboardShortcut("d", modifiers: [.command,.shift])
+                    .keyboardShortcut("d", modifiers: [.command,.shift]).quickHelp("Review and reorder collected moments before exporting a walkthrough.")
                 Spacer()
                 TextField(model.ask ? "What did Robin say about pricing?" : "Search screen text and transcripts", text: $model.query)
                     .textFieldStyle(.roundedBorder).frame(maxWidth: 420).focused($searchFocused)
-                    .onSubmit { Task { await model.reload() } }.accessibilityIdentifier("history-search")
-                Button(model.ask ? "Ask" : "Search") { Task { await model.reload() } }
+                    .onSubmit { Task { await model.reload() } }.accessibilityIdentifier("history-search").quickHelp("Search locally recognized screen text and transcripts. Press Return to run the search.")
+                Button(model.ask ? "Ask" : "Search") { Task { await model.reload() } }.quickHelp("Run the current query against local history. Ask can combine a speaker, app and date.")
                 Button(model.allTime && model.kind.isEmpty && !model.ascending && model.speakerID == nil ? "Filters" : "Filtered",systemImage:"line.3.horizontal.decrease.circle") { showFilters.toggle() }
-                    .popover(isPresented:$showFilters){ filters }
+                    .popover(isPresented:$showFilters){ filters }.quickHelp("Narrow results by source, speaker or date and change their order.")
                 if model.api != nil {
-                    Toggle("Intelligence",systemImage:"sparkles",isOn:$expanded).toggleStyle(.button).keyboardShortcut("i",modifiers:[.command,.option])
+                    Toggle("Intelligence",systemImage:"sparkles",isOn:$expanded).toggleStyle(.button).keyboardShortcut("i",modifiers:[.command,.option]).quickHelp("Open the question and evidence tools. Check answers against the original source.")
                 }
                 Button { Task { await model.update(); await model.reload() } } label: { Image(systemName: "arrow.clockwise") }.help("Refresh (⌘R)").keyboardShortcut("r")
             }.padding(10)
@@ -713,11 +717,14 @@ struct HistoryWindow: View {
                 Spacer()
                 #if !GUEST_DEMO
                 if model.resumeAt != nil {
-                    Button("Stay stopped"){model.cancelTimer()}
+                    Button("Stay stopped"){model.cancelTimer()}.quickHelp("Cancel the timed restart and leave the engine off.")
                 } else if model.process?.mode == "record" {
                     Button("Emergency stop",role:.destructive) {
                         model.cancelTimer()
                         Task {
+                            #if LOCAL_RECORDING
+                            try? CommandControl.disarm()
+                            #endif
                             do { _ = try await model.engine.control(.emergency) }
                             catch { model.actionError = "Emergency signal failed. Check the local watchdog." }
                         }
@@ -730,12 +737,12 @@ struct HistoryWindow: View {
                         Button("Explore Apple.com") { exploring = true }.disabled(model.status == nil)
                         #endif
                         Text("Quitting leaves the engine running.").foregroundStyle(.secondary).lineLimit(1)
-                        Button("Stop engine") { Task { await model.update(.stop) } }
+                        Button("Stop engine") { Task { await model.update(.stop) } }.quickHelp("Stop capture and release devices. Saved history remains available. This also disarms automatic resume.")
                     } else if !model.external {
-                        Button("Browse only") { Task { await model.update(.browse) } }
+                        Button("Browse only") { Task { await model.update(.browse) } }.quickHelp("Search existing history without recording the screen or audio.")
                         #if !GUEST_DEMO
                         #if LOCAL_RECORDING
-                        Button("Start recording") { confirmCapture = true }.disabled(!model.planReady)
+                        Button("Start recording") { confirmCapture = true }.disabled(!model.planReady).quickHelp("Review the selected display and audio sources before recording.")
                         #else
                         Text("Recording on hold").foregroundStyle(.secondary)
                         #endif
@@ -845,10 +852,14 @@ struct HistoryWindow: View {
             Text((model.planReady && HistoryStorage.usingFallback ? "Using local Application Support and its capture rules.\n" : "") + model.plan.summary + "\n" + (model.plan.audioBundleID.map { $0 + "\n" } ?? "") + model.plan.recordingNotice + " Recording continues after you quit. Choose Stop engine to end it.")
             #endif
         }
+        .helpLayer()
         .task {
             guard observeEngine else { return }
             #if !GUEST_DEMO
             await model.preparePlan()
+            #if LOCAL_RECORDING
+            await CommandControl.resume(model)
+            #endif
             #endif
             while !Task.isCancelled {
                 await model.update()
@@ -859,7 +870,23 @@ struct HistoryWindow: View {
 }
 
 #if !HISTORY_PROBE
-@main struct RewindRedoApp: App {
+@main enum RewindEntry {
+    @MainActor static func main() async {
+        #if LOCAL_RECORDING && !GUEST_DEMO
+        if CommandLine.arguments.dropFirst().first == "cli" {
+            do { try await CommandControl.run(Array(CommandLine.arguments.dropFirst(2))) }
+            catch {
+                FileHandle.standardError.write(Data((error.localizedDescription + "\n").utf8))
+                exit(1)
+            }
+            return
+        }
+        #endif
+        RewindRedoApp.main()
+    }
+}
+
+struct RewindRedoApp: App {
     @StateObject private var model = HistoryModel()
     #if !GUEST_DEMO
     @NSApplicationDelegateAdaptor(QuitDelegate.self) private var quitDelegate

@@ -9,11 +9,12 @@ import WebKit
 import AVFoundation
 
 struct LocalGuide: NSViewRepresentable {
+    let page: String
     func makeNSView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
         let view = WKWebView(frame: .zero, configuration: config)
-        if let url = Bundle.main.url(forResource:"Guide",withExtension:"html") {
+        if let url = Bundle.main.url(forResource:page,withExtension:"html") {
             view.loadFileURL(url,allowingReadAccessTo:url)
         }
         return view
@@ -22,12 +23,17 @@ struct LocalGuide: NSViewRepresentable {
 }
 
 struct GuideSheet: View {
+    @State private var page = "Training"
     @Environment(\.dismiss) var dismiss
     var body: some View {
         VStack(spacing:0) {
             HStack { Text("RewindRedo guide").font(.headline); Spacer(); Button("Done"){dismiss()}.keyboardShortcut(.cancelAction) }.padding()
             Divider()
-            LocalGuide()
+            Picker("Guide section",selection:$page) {
+                Text("Practice studio").tag("Training")
+                Text("Reference guide").tag("Guide")
+            }.pickerStyle(.segmented).labelsHidden().padding(8)
+            LocalGuide(page:page).id(page)
         }.frame(minWidth:760,idealWidth:880,minHeight:520,idealHeight:630)
     }
 }
@@ -215,7 +221,7 @@ struct CapturePreferences: View {
                 Text(plan.tracks ? "Separate playback tracks · Microphone off" : "Audio off · App tracks suspended.")
                     .foregroundStyle(.secondary)
             }
-            Toggle("Only the frontmost matching window on the Mac",isOn:$plan.topOnly)
+            Toggle("Only the frontmost matching window on the Mac",isOn:$plan.topOnly).quickHelp("Skip capture when the selected app is not the frontmost matching window.")
         }.onAppear { refreshApps() }
     }
     private var displays: some View {
@@ -223,8 +229,8 @@ struct CapturePreferences: View {
             if plan.source == .training { Text("Training Mode keeps all screens off. Change the audio source in Hours & audio to record displays.").bold() }
             Picker("Displays",selection:Binding(get:{plan.someDisplays},set:{plan.selectDisplays($0)})) {
                 Text("All displays").tag(false)
-                Text("Selected displays").tag(true)
-            }.pickerStyle(.segmented).labelsHidden().disabled(locked || plan.scope == .matching)
+                Text("Selected displays").tag(true).quickHelp("Choose a subset of displays. Unselected displays are excluded.")
+            }.pickerStyle(.segmented).labelsHidden().disabled(locked || plan.scope == .matching).quickHelp("Choose every display or explicitly select the screens to capture.")
             Toggle("Only capture windows from selected apps",isOn:Binding(get:{plan.isolated},set:{plan.restrictApps($0)}))
                 .disabled(locked)
             if plan.isolated { windowChoices.disabled(locked) }
@@ -264,7 +270,7 @@ struct CapturePreferences: View {
     }
     private var timing: some View {
         VStack(alignment:.leading,spacing:16) {
-            Toggle("Limit recording to these hours",isOn:$plan.hours).font(.headline)
+            Toggle("Limit recording to these hours",isOn:$plan.hours).font(.headline).quickHelp("Restrict recording to chosen weekdays and times. Scheduled capture disables whole-Mac audio.")
             HStack {
                 ForEach([2,3,4,5,6,7,1],id:\.self) { day in
                     Toggle(Calendar.current.shortWeekdaySymbols[day-1],isOn:Binding(get:{plan.weekdays.contains(day)},set:{ on in
@@ -280,7 +286,7 @@ struct CapturePreferences: View {
             Text("Local time. An end time earlier than the start rolls into the next day.").foregroundStyle(.secondary)
             Divider()
             #if LOCAL_RECORDING
-            Text("Both records all displays, microphone and Mac playback. Use the standard model for this mode.").font(.callout)
+            Text("Both records eligible displays, microphone and Mac playback. Use the standard model for this mode.").font(.callout)
             let combinedAvailable = true
             #else
             let combinedAvailable = false
@@ -292,14 +298,14 @@ struct CapturePreferences: View {
                 if !choice.appScoped { plan.audioBundleID=nil }
             })) {
                 ForEach(CapturePlan.AudioSource.allCases.filter { $0 == .off || $0 == .micOnly || $0 == .playbackOnly || (combinedAvailable && $0 == .both) || $0 == plan.source },id:\.self) { choice in
-                    Text(choice.rawValue).tag(choice).disabled(choice != .off && (plan.guarded || plan.scope != .all || (choice != .micOnly && choice != .playbackOnly && !(combinedAvailable && choice == .both))))
+                    Text(choice.rawValue).tag(choice).disabled(choice != .off && (plan.guarded || (plan.scope != .all && choice != .both) || (choice != .micOnly && choice != .playbackOnly && !(combinedAvailable && choice == .both))))
                 }
             }
             if plan.audioOnly { Text(plan.recordingNotice) }
             Picker("Local speech model",selection:Binding(get:{plan.turbo ?? false},set:{plan.turbo=$0})) {
                 Text("Whisper Tiny · efficient").tag(false)
                 Text("Whisper Large v3 Turbo · quantized").tag(true)
-            }.disabled(!plan.sound || (combinedAvailable && plan.source == .both))
+            }.disabled(!plan.sound || (combinedAvailable && plan.source == .both)).quickHelp("The standard speech model uses fewer resources. Combined audio requires it.")
             Text(plan.isolated ? "Separate tracks are experimental. Keep audio off until hardware testing is complete." : plan.guarded ? "Schedules and blocked apps keep audio off." : (plan.source.appScoped ? "Only the selected app supplies playback. Use headphones with App + mic." : "Mac playback includes all apps regardless of display. Local transcription may need a model download.")).foregroundStyle(.secondary)
         }.disabled(locked)
     }
@@ -321,7 +327,7 @@ struct CapturePreferences: View {
                 Button("Use Application Support"){choose(HistoryStorage.defaultURL)}
             }.disabled(locked || model.webActive || HistoryStorage.overridden)
             if folder.path.hasPrefix("/Volumes/") {
-                Toggle("Use Application Support if the drive is missing at launch", isOn:$fallback)
+                Toggle("Use Application Support if the drive is missing at launch", isOn:$fallback).quickHelp("When enabled, a missing external drive can switch history to the internal disk at startup.")
                     .disabled(locked || model.webActive || HistoryStorage.overridden)
             }
             if keepPreferred, let saved = try? HistoryStorage.choice() {
@@ -336,13 +342,18 @@ struct CapturePreferences: View {
                 Task { @MainActor in
                     do {
                         if enabled { try SMAppService.mainApp.register() }
-                        else { try await SMAppService.mainApp.unregister() }
+                        else {
+                            #if LOCAL_RECORDING
+                            try CommandControl.disarm()
+                            #endif
+                            try await SMAppService.mainApp.unregister()
+                        }
                         login = SMAppService.mainApp.status == .enabled
                         loginNote = SMAppService.mainApp.status == .requiresApproval ? "Approve in System Settings → General → Login Items." : ""
                     } catch { loginNote=error.localizedDescription }
                 }
             }))
-            Text(loginNote.isEmpty ? "Changes immediately. Opening the app never starts a recording." : loginNote).foregroundStyle(.secondary)
+            Text(loginNote.isEmpty ? "Login opens the app. Automatic recording requires a separately approved resume plan." : loginNote).foregroundStyle(.secondary)
         }
     }
     private var health: some View {
@@ -352,7 +363,7 @@ struct CapturePreferences: View {
             LabeledContent("Screen Recording permission", value: allowed ? "Allowed" : "Not granted")
             if !allowed {
                 if !model.screenAccess.requested {
-                    Button("Request screen access…") { model.requestScreenAccess() }
+                    Button("Request screen access…") { model.requestScreenAccess() }.quickHelp("Request macOS permission. Granting access does not begin recording.")
                 }
                 Text("Check System Settings → Privacy & Security → Screen & System Audio Recording for this copy. If it’s already enabled, save your work, quit and reopen the app. Recording stays off until you start it.")
                     .font(.callout).fixedSize(horizontal: false, vertical: true)
@@ -396,8 +407,8 @@ struct CapturePreferences: View {
                 MissingAudio(model:model,api:api)
             } else { Text("To retry missing transcripts, switch to Browse only.").font(.caption) }
             HStack {
-                Button("Refresh status"){free=HistoryStorage.capacity(folder);Task{await model.update()}}
-                Button("Check setup & review report…"){reviewingSupport = true}
+                Button("Refresh status"){free=HistoryStorage.capacity(folder);Task{await model.update()}}.quickHelp("Refresh drive space and check whether display and audio sources are healthy.")
+                Button("Check setup & review report…"){reviewingSupport = true}.quickHelp("Inspect a filtered support report before deciding what to share.")
                     .sheet(isPresented:$reviewingSupport) {
                         SupportReview(report:SupportReport(process:model.process,status:model.status,plan:model.plan,
                             screenAllowed:CGPreflightScreenCaptureAccess(),micAllowed:mic == .authorized,
@@ -411,6 +422,7 @@ struct CapturePreferences: View {
         VStack(alignment:.leading,spacing:14) {
             HStack {
                 Text("Capture settings").font(.title2.bold())
+                HelpSwitch()
                 Spacer()
                 Text(plan.summary).font(.callout).foregroundStyle(.secondary)
             }
@@ -439,10 +451,10 @@ struct CapturePreferences: View {
                             Task { await model.update() }
                             dismiss()
                         } catch { self.error=error.localizedDescription }
-                    }.keyboardShortcut(.defaultAction).disabled(plan.invalid != nil)
+                    }.keyboardShortcut(.defaultAction).disabled(plan.invalid != nil).quickHelp("Save this plan for the next recording. Saving does not start capture.")
                 }
             }
-        }.padding(22).frame(width:690,height:590)
+        }.padding(22).frame(width:690,height:590).helpLayer()
         .onAppear {
             screens = DisplayChoice.connected()
             do {

@@ -57,13 +57,13 @@ private struct TimelineStrip: View {
         let strip=model.strip
         VStack(spacing:4) {
             HStack {
-                Button { playing=false; model.move(-1) } label:{Image(systemName:"backward.end.fill")}.help("Previous capture")
+                Button { playing=false; model.move(-1) } label:{Image(systemName:"backward.end.fill")}.help("Previous capture").quickHelp("Move one moment backward.")
                 Button {
                     if !playing && strip.index == strip.rows.count-1 {model.selection=strip.id(at:0)}
                     playing.toggle()
                 } label:{Image(systemName:playing ? "pause.fill":"play.fill")}
                 .help("Step through loaded captures in the selected order")
-                Button { playing=false; model.move(1) } label:{Image(systemName:"forward.end.fill")}.help("Next capture")
+                Button { playing=false; model.move(1) } label:{Image(systemName:"forward.end.fill")}.help("Next capture").quickHelp("Move one moment forward through the current results.")
                 Slider(value:Binding(get:{ Double(model.strip.index) }, set:{ playing=false; model.selection=model.strip.id(at:Int($0.rounded())) }),
                        in:0...Double(max(1,strip.rows.count-1)),step:1)
                     .accessibilityLabel("Scrub loaded history")
@@ -112,11 +112,11 @@ struct HybridDesk: View {
     private var library:some View {
         VStack(alignment:.leading,spacing:10) {
             Text("LIBRARY").font(.caption.bold()).foregroundStyle(.secondary)
-            Button("All history",systemImage:"clock") { model.allTime=true;search("") }
+            Button("All history",systemImage:"clock") { model.allTime=true;search("") }.quickHelp("Return to all dates and clear the current search.")
             Button("Today",systemImage:"calendar") {
                 model.start=Date();model.end=model.start;model.allTime=false;search("")
             }
-            Button("Pinned (\(model.pins.count))",systemImage:"pin") {model.togglePins()}
+            Button("Pinned (\(model.pins.count))",systemImage:"pin") {model.togglePins()}.quickHelp("Review bookmarks from this session. They clear when you disconnect or quit.")
                 .foregroundStyle(model.showPins ? Color.accentColor : Color.primary)
                 .help("Pins last until you disconnect or quit. Select again to return to results.")
             Divider()
@@ -131,15 +131,15 @@ struct HybridDesk: View {
             }
             if model.loading { ProgressView().controlSize(.small) }
             if model.nextCursor != nil && !model.showPins {
-                Button("Load more",systemImage:"plus.circle"){ Task { await model.more() } }.disabled(model.loading)
+                Button("Load more",systemImage:"plus.circle"){ Task { await model.more() } }.disabled(model.loading).quickHelp("Fetch another page of results without clearing the current filters.")
             }
             Divider()
             if let path=model.process?.data_dir {
                 Label(URL(fileURLWithPath:path).lastPathComponent,systemImage:"externaldrive").font(.caption.bold()).help(path)
             }
             #if !GUEST_DEMO
-            Button("Capture settings",systemImage:"gearshape"){ model.settingsOpen=true }.keyboardShortcut(",")
-            Button("Guide",systemImage:"book"){ model.guideOpen=true }
+            Button("Capture settings",systemImage:"gearshape"){ model.settingsOpen=true }.keyboardShortcut(",").quickHelp("Choose screens, audio, hours and storage. Stop the engine before editing.")
+            Button("Guide",systemImage:"book"){ model.guideOpen=true }.quickHelp("Practice six tasks with fictional data or browse the full reference.")
             #endif
         }.buttonStyle(.plain).padding(14).frame(width:176).background(.quaternary.opacity(0.5))
     }
@@ -156,7 +156,7 @@ struct HybridDesk: View {
             HStack {
                 TextField("Ask your history",text:$prompt).textFieldStyle(.roundedBorder)
                     .onSubmit { search(prompt,ask:true) }
-                Button("Ask"){search(prompt,ask:true)}.disabled(prompt.isEmpty)
+                Button("Ask"){search(prompt,ask:true)}.disabled(prompt.isEmpty).quickHelp("Find matching evidence using local text, app, speaker and time filters.")
             }
             Text("Local evidence · Try a topic, person:Robin or yesterday. Searches the selected dates.")
                 .font(.caption).foregroundStyle(.secondary)

@@ -67,10 +67,13 @@ pub fn load(dir: &std::path::Path) -> anyhow::Result<Option<(bool, bool, bool, b
         )
     };
     let flags = unsafe { decide(data.as_ptr(), data.len(), 0, 0) };
-    let selected = if !RECORDING_HOLD && flags == 21 {
+    let selected = if !RECORDING_HOLD && matches!(flags, 21 | 23) {
         let rules: serde_json::Value = serde_json::from_slice(&data)?;
         anyhow::ensure!(rules["audioSource"] == "Both" && rules["audio"] == false
-            && rules["scope"] == "all", "Select both audio sources explicitly");
+            && ((flags == 21 && rules["scope"] == "all")
+                || (flags == 23 && rules["scope"] == "selected"
+                    && rules["displays"].as_array().is_some_and(|ids| !ids.is_empty()))),
+            "Select both audio sources explicitly");
         (true, true, false, false)
     } else {
         sources(flags)?

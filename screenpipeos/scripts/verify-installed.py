@@ -21,9 +21,9 @@ import urllib.error
 runtime = Path(sys.argv[1]).resolve() / "Contents/Resources/runtime"
 metadata = plistlib.loads((runtime.parents[1] / "Info.plist").read_bytes())
 assert metadata["CFBundleShortVersionString"] == "3.4.2"
-assert metadata["CFBundleVersion"] == "43"
+assert metadata["CFBundleVersion"] == "44"
 for page in (runtime.parent / "Guide.html", runtime / "screenpipeos/web/dist/index.html"):
-    assert "v3.4.2 · Build 9BB37974.043" in page.read_text(), page.name
+    assert "v3.4.2 · Build 9BB37FBC.044" in page.read_text(), page.name
 print("PASS bundle metadata, guide and web interface match the candidate build")
 fixture = runtime.parent / "example-playbook.json"
 assert fixture.read_bytes() == (Path(__file__).resolve().parents[1] / "docs/example-playbook.json").read_bytes()
@@ -62,7 +62,7 @@ with tempfile.TemporaryDirectory(prefix="RewindRedo test ",dir="/private/tmp") a
                 time.sleep(.4)
         assert status["data_dir"]==str(store)
         assert status["health"]["frame_status"]==status["health"]["audio_status"]=="disabled"
-        assert status["version"]=="3.4.2" and status["build"]=="9BB37974.043"
+        assert status["version"]=="3.4.2" and status["build"]=="9BB37FBC.044"
         assert "v3.4.2" in get("/").decode() and not json.loads(get("/api/history"))["items"]
         assert json.loads(get("/control/status"))["pid"]==control("status")["pid"]
         print("PASS installed runtime, isolated empty history, browser and engine agree, no audio or screen capture")
@@ -186,7 +186,7 @@ with tempfile.TemporaryDirectory(prefix="RewindRedo test ",dir="/private/tmp") a
     journal = store / "rewind-health.log"
     assert journal.stat().st_size <= 65536 and journal.stat().st_mode & 0o077 == 0
     lines = journal.read_text().splitlines()
-    assert lines and all(re.fullmatch(r"\d{13} 9BB37974\.043 (BrowseStart|ServerStarting|StopRequested|Stopped)",line) for line in lines)
+    assert lines and all(re.fullmatch(r"\d{13} 9BB37FBC\.044 (BrowseStart|ServerStarting|StopRequested|Stopped)",line) for line in lines)
     assert lines[0].endswith(" BrowseStart") and lines[-1].endswith(" Stopped")
     assert not (store / "logs/engine-launch.log").exists()
     assert not list(store.glob("screenpipe.*.log")) and not list(store.glob("last-panic*"))

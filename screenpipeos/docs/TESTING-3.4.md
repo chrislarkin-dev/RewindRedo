@@ -649,3 +649,9 @@ A standalone Swift policy accepted 30 saves from 6,000 simulated change signals 
 The offline shared budget rotated 30 successful writes equally across three continuously changing eligible displays during 6,000 simulated scans in one minute. It excluded blocked and unchanged sources. Failed and throwing writes advanced rotation without consuming a successful save. All 24 manual check groups passed. The candidate remains disconnected from capture.
 
 Three alternating process pairs at normal pressure completed the 24-request synthetic benchmark. Median process peak RSS was 39.19 MiB without the limit and 18.11 MiB with it. Median batch elapsed time rose from 30.74 ms to 270.75 ms. The simulated fetch delay is paid in successive waves. This measures neither live recording memory nor how soon the first tile appears.
+
+### Local controls and practice · v3.4.2 · Build 9BB37FBC.044
+
+The local signed Dev package passed identity checks and the disposable browse-only suite. The command probe covered different Dock and main displays, explicit dual audio, schedules, 11 invalid configurations and changes to the pinned volume, path and recording plan. Six fictional walkthroughs passed with hover hints, Escape, retry, completion, reset and narrow layout checks.
+
+Selected display policy passed selection and capture eligibility checks. A supervised run reported initial screen and audio health before a sustained memory warning stopped recording. Audio cleanup reported failure. Audio persistence was not confirmed. Login registration was accepted and the safety stop blocked automatic restart. Actual reboot recovery and live reliability remain pending. Standard release remains held.

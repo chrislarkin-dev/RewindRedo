@@ -803,3 +803,9 @@ With a synthetic 64 KiB body stalled before return, 64 canceled waiters exited w
 A ten-second deadline covers each native frame transfer independently of the inactivity timer. The transfer returns its buffer allowance before notifying the waiting viewer. Parent cancellation produces a consistent cancellation error regardless of which child exits first.
 
 With a one-second test deadline and a full 64 KiB synthetic pool, the first simulated viewer timed out. The second saw zero reserved bytes on admission and completed normally. Cancellation, overflow, OCR fixtures and native recording type-check passed. This test used the shared queue and in-memory protocol. It did not open windows or exercise live capture. Queue wait and image decoding are outside the transfer deadline.
+
+### Slow screenshot transfers and manual retry
+
+A synthetic protocol delivered 15 chunks of 64 KiB at 50 ms intervals before the shortened 750 ms test deadline. The transfer allowance returned to zero. There was no automatic retry. The same request succeeded on the second attempt. The shipping source keeps its ten-second deadline.
+
+The viewer now offers Retry preview on screenshot timeout with a Help explanation. Native recording type-check, transfer and OCR regressions passed. The retry test exercises the queue and URLSession using fictional data. Native button interaction remains unverified.

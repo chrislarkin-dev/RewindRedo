@@ -13,11 +13,26 @@ private final class FrameFixture: URLProtocol, @unchecked Sendable {
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     static let stalled = OSAllocatedUnfairLock(initialState: false)
+    static let requests = OSAllocatedUnfairLock(initialState: 0)
+    static let chunksSent = OSAllocatedUnfairLock(initialState: 0)
+    private var timer: Timer?
     override func stopLoading() {
+        timer?.invalidate()
+        timer = nil
         if request.url?.path == "/stall" && request.url?.query == nil { Self.stalled.withLock { $0 = false } }
     }
     override func startLoading() {
         let url = request.url!
+        if url.path == "/trickle" && Self.requests.withLock({ $0 += 1; return $0 == 1 }) {
+            let response = HTTPURLResponse(url:url, statusCode:200, httpVersion:nil, headerFields:[:])!
+            client?.urlProtocol(self, didReceive:response, cacheStoragePolicy:.notAllowed)
+            timer = Timer.scheduledTimer(withTimeInterval:0.05, repeats:true) { [weak self] _ in
+                guard let self else { return }
+                Self.chunksSent.withLock { $0 += 1 }
+                self.client?.urlProtocol(self, didLoad:Data(repeating:1,count:65536))
+            }
+            return
+        }
         if url.path == "/chunks" || url.path == "/stall" {
             let response = HTTPURLResponse(url:url, statusCode:200, httpVersion:nil, headerFields:[:])!
             precondition(response.expectedContentLength == -1)
@@ -482,6 +497,22 @@ private final class FrameFixture: URLProtocol, @unchecked Sendable {
         let recovered = try await next.value
         precondition(recovered == Data([1,2,3]) && pool.usage.current == 0)
         print("PASS stalled viewer deadline, release before handoff and second viewer recovery")
+        let trickle = URLRequest(url:URL(string:"https://fixture.invalid/trickle")!)
+        let slowPool = FrameBudget(limit: 4 * 1024 * 1024)
+        do {
+            _ = try await viewers.load {
+                try await FrameTransfer.fetch(trickle, session:session, budget:slowPool, timeout:.milliseconds(750)).0
+            }
+            preconditionFailure()
+        } catch URLError.timedOut {}
+        let chunkCount = FrameFixture.chunksSent.withLock { $0 }
+        precondition(chunkCount >= 2 && slowPool.usage.peak >= 131072 && slowPool.usage.current == 0)
+        precondition(FrameFixture.requests.withLock { $0 } == 1)
+        let retried = try await viewers.load {
+            try await FrameTransfer.fetch(trickle, session:session, budget:slowPool).0
+        }
+        precondition(retried == Data([1,2,3]) && FrameFixture.requests.withLock { $0 } == 2)
+        print("PASS trickle deadline after", chunkCount, "chunks, zero retained bytes and same-frame retry")
         // Scaled byte ceilings keep the fixture lightweight. Two stalled tiles
         // fill their pool, while the selected frame can still complete.
         let timeline = FrameBudget(limit: 131072), selected = FrameBudget(limit: 4)

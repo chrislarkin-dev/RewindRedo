@@ -612,6 +612,8 @@ struct RecordDetail: View {
     @State private var player: AVPlayer?
     @State private var mediaError: String?
     @State private var mediaLoading = false
+    @State private var previewAttempt = UUID()
+    @State private var timedOutFrame: String?
     @State private var temporaryAudio: URL?
     private var highlights: SearchHighlights { review ? SearchHighlights([]) : model.highlights }
     @State private var zoomOpen=false
@@ -709,15 +711,24 @@ struct RecordDetail: View {
                     #endif
                     SpeakerReview(record: record, model: model)
                 }
-                if let mediaError { Label(mediaError, systemImage: "exclamationmark.triangle").foregroundStyle(.orange) }
+                if timedOutFrame == record.id {
+                    HStack {
+                        Label("Screenshot took too long to load.", systemImage: "clock.arrow.circlepath")
+                        Spacer()
+                        Button("Retry preview") {
+                            timedOutFrame = nil
+                            previewAttempt = UUID()
+                        }.quickHelp("Load this saved screenshot again without changing your selection or starting a recording.")
+                    }.padding(12).background(.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 10))
+                } else if let mediaError { Label(mediaError, systemImage: "exclamationmark.triangle").foregroundStyle(.orange) }
                 Divider()
                 Text(record.kind == "screen" ? "Screen text" : "Transcript").font(.headline)
                 Text(record.text.isEmpty ? AttributedString("No text was indexed for this capture.") : highlights.styled(record.text)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
                 Text("\(record.id) · \(TimeZone.current.identifier)").font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
             }.padding(16)
         }
-        .task(id: record.id) {
-            clearMedia(); mediaLoading = true; mediaError = nil
+        .task(id: "\(record.id)-\(previewAttempt)") {
+            clearMedia(); mediaLoading = true; mediaError = nil; timedOutFrame = nil
             do {
                 if record.kind == "screen" {
                     let (pixels, header) = try await SelectedFrameQueue.shared.load { [api, review, id = record.record_id] in
@@ -746,6 +757,9 @@ struct RecordDetail: View {
                     if let seconds = record.start_time { await audio.seek(to: CMTime(seconds: seconds, preferredTimescale: 600)) }
                 }
             } catch is CancellationError { }
+            catch URLError.timedOut where record.kind == "screen" {
+                if !Task.isCancelled { timedOutFrame = record.id }
+            }
             catch { if !Task.isCancelled { mediaError = error.localizedDescription } }
             if !Task.isCancelled { mediaLoading = false }
         }

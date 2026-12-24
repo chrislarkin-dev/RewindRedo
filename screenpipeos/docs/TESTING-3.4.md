@@ -889,3 +889,9 @@ A disposable child process exited immediately after writing rules while holding 
 A paired save writes an empty marker before changing rules and removes it only after both writes succeed. Even a failed save with successful rollback requires a fresh paired save. Native and CLI start checks and resume approval reject pending saves. Stop and emergency controls remain available. Isolated data overrides bypass the real settings marker.
 
 The child exit fixture verified detection after interruption, stale draft rejection and clearance after explicit retry. Rollback and conflict checks and both native type checks passed. No live start was tested. This does not reconcile files automatically or guarantee recovery from power loss.
+
+### Failed retries and marker cleanup
+
+After an abrupt exit, destination failures with unchanged and changed rules both preserved the recording block. The fixture also removed the marker or replaced it with a directory before cleanup. Both cases reported incomplete saves and blocked the start check. A fresh paired save passed once any directory obstruction was removed. Missing marker restoration is best effort and requires a writable support folder.
+
+Revision and rollback fixtures and both native type checks passed. No live recorder was involved.

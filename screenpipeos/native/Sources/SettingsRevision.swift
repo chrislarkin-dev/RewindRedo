@@ -42,7 +42,11 @@ struct SettingsRevision {
         let marker = pending(in:folder)
         try Data().write(to:marker,options:.atomic)
         try writeRules(rules,to:url,saveDestination:saveDestination)
-        guard unlink(marker.path) == 0 else { throw PendingSave() }
+        guard unlink(marker.path) == 0 else {
+            // If cleanup found the marker missing, restore the block without replacing another file.
+            if errno == ENOENT { try? Data().write(to:marker,options:.withoutOverwriting) }
+            throw PendingSave()
+        }
     }
 
     struct PartialSave: LocalizedError {

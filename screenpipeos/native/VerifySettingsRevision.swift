@@ -90,12 +90,29 @@ import Foundation
         child.waitUntilExit()
         precondition(child.terminationReason == .exit && child.terminationStatus == 73)
         let partial = try read()
-        do {
-            try SettingsRevision.requireComplete(in:root)
-            preconditionFailure()
-        } catch is SettingsRevision.PendingSave {}
+        func expectBlocked() throws {
+            do {
+                try SettingsRevision.requireComplete(in:root)
+                preconditionFailure()
+            } catch is SettingsRevision.PendingSave {}
+        }
+        try expectBlocked()
         precondition(partial[0].bytes == proposed && partial[1].bytes == interrupted)
         try reject(retry)
+        for next in [interrupted, newer] {
+            var attemptedRetry = false
+            do {
+                try SettingsRevision.commit(in:root,checking:partial) {
+                    try SettingsRevision.savePair(in:root,rules:next,to:rules) {
+                        attemptedRetry = true
+                        try next.write(to:missing,options:.atomic)
+                    }
+                }
+                preconditionFailure()
+            } catch is CocoaError {}
+            precondition(attemptedRetry)
+            try expectBlocked()
+        }
         try SettingsRevision.commit(in:root,checking:partial) {
             try SettingsRevision.savePair(in:root,rules:interrupted,to:rules) {
                 try interrupted.write(to:storage,options:.atomic)
@@ -104,6 +121,28 @@ import Foundation
         let reconciled = try read()
         precondition(reconciled.allSatisfy { $0.bytes == interrupted })
         try SettingsRevision.requireComplete(in:root)
+        let marker = SettingsRevision.pending(in:root)
+        for obstruction in [false,true] {
+            do {
+                try SettingsRevision.commit(in:root,checking:reconciled) {
+                    try SettingsRevision.savePair(in:root,rules:interrupted,to:rules) {
+                        try interrupted.write(to:storage,options:.atomic)
+                        try fm.removeItem(at:marker)
+                        if obstruction { try fm.createDirectory(at:marker,withIntermediateDirectories:false) }
+                    }
+                }
+                preconditionFailure()
+            } catch is SettingsRevision.PendingSave {}
+            try expectBlocked()
+            if obstruction { try fm.removeItem(at:marker) }
+            try SettingsRevision.commit(in:root,checking:reconciled) {
+                try SettingsRevision.savePair(in:root,rules:interrupted,to:rules) {
+                    try interrupted.write(to:storage,options:.atomic)
+                }
+            }
+            try SettingsRevision.requireComplete(in:root)
+        }
+        print("PASS failed retries, missing and obstructed marker cleanup, fresh save")
         print("PASS interrupted save detected, stale draft rejected and explicit retry cleared block")
         print("PASS destination failure rollback, absent rules, intervening edit and retry")
         print("PASS new, modified, removed and redirected rules, changed destination, competing writer and fresh retry")

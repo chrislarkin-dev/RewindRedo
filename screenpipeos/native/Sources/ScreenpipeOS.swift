@@ -186,7 +186,7 @@ struct ScreenAccess {
     @Published var process: ProcessStatus?
     @Published var busy = false
     @Published private(set) var resuming = false
-    private var stopAfterResume = false
+    private let timedRestart = TimedRestart()
     @Published var actionError: String?
     @Published var kind = ""
     @Published var speakerID: Int?
@@ -295,9 +295,9 @@ struct ScreenAccess {
             }
             #if LOCAL_RECORDING
             guard !Task.isCancelled, ticket.valid else { return }
-            await self.update(.start, pauseToken: ticket.token)
-            if self.stopAfterResume {
-                self.stopAfterResume = false
+            await self.timedRestart.run {
+                await self.update(.start, pauseToken: ticket.token)
+            } stop: {
                 await self.update(.stop)
             }
             #else
@@ -342,7 +342,7 @@ struct ScreenAccess {
         if busy && action == .stop && !forPause {
             cancelTimer()
             if resuming {
-                stopAfterResume = true
+                timedRestart.requestStop()
                 do { try CommandControl.disarm() }
                 catch { actionError = error.localizedDescription }
             }
@@ -399,7 +399,7 @@ struct ScreenAccess {
                 let result = try await engine.control(action, pauseToken: pauseToken)
                 guard current == controlGeneration else { return }
                 process = result
-                if stopAfterResume { return }
+                if resuming && timedRestart.stopRequested { return }
                 #if !GUEST_DEMO
                 if (result.running || result.safetyStop != nil) && resumeAt != nil { cancelTimer() }
                 #if LOCAL_RECORDING

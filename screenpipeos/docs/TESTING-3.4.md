@@ -731,3 +731,9 @@ Three isolated runs per mode with 24 synthetic 1280×720 JPEG requests gave medi
 The native timer keeps Stay stopped available while the controller is busy. A cancellation disarms pending approvals and requests Stop after the startup call returns in case the approval was already consumed. The local recording configuration passed Swift type-checking.
 
 A disposable home and browse-only child controller with no engine executable rejected deleted and superseded approvals and preserved the newer marker. Lock contention, timeout, replay and crash recovery passed. The native post-approval branch still needs a delayed-response fixture. No live recording was exercised.
+
+### Cancellation after timed restart approval
+
+A Swift fixture suspends the production restart coordinator after simulated approval. Repeated cancellation requests produced exactly one Stop after a delayed success or ambiguous response. A concurrent timer was ignored and the next independent restart had no stale cancellation. The fixture now runs in the offline beta suite.
+
+The recording configuration passed type-checking and the isolated controller restart tests passed. This checks the order of requests. Successful live device teardown and failed Stop recovery remain unverified.

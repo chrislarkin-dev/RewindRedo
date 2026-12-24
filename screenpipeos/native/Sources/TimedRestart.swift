@@ -56,12 +56,31 @@ enum StopRecovery {
     }
 }
 
-// Serialize enable commands only. Stop never waits for the status lookup.
+// Serialize login changes. Stop never waits for the status lookup.
 // Removing the staging name revokes a pending rename without a check/write gap.
 @MainActor enum ResumeApproval {
     nonisolated static let markers = ["pending-resume.json", "resume-recording.json", "pending-pause.id"]
 
-    static func publish(_ data: Data, in folder: URL, validate: () async throws -> Void) async throws {
+    static func disable(in folder: URL, revoke: () throws -> Void,
+                        unregister: () async throws -> Void) async throws {
+        // Invalidate delayed approvals immediately, even if the other CLI hangs.
+        try revoke()
+        let fd = open(folder.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+        guard fd >= 0 else { throw CocoaError(.fileReadNoPermission) }
+        defer { close(fd) }
+        let deadline = ContinuousClock.now + .seconds(3)
+        while flock(fd, LOCK_EX | LOCK_NB) != 0 {
+            guard errno == EWOULDBLOCK, ContinuousClock.now < deadline else {
+                throw CocoaError(.fileWriteFileExists)
+            }
+            try await Task.sleep(for: .milliseconds(25))
+        }
+        try revoke()
+        try await unregister()
+    }
+
+    static func publish(_ data: Data, in folder: URL, register: () throws -> Void = {},
+                        validate: () async throws -> Void) async throws {
         let fd = open(folder.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
         guard fd >= 0 else { throw CocoaError(.fileReadNoPermission) }
         defer { close(fd) }
@@ -73,6 +92,8 @@ enum StopRecovery {
         try FileManager.default.setAttributes([.posixPermissions:0o600], ofItemAtPath:pending.path)
         try await validate()
         try Task.checkCancellation()
+        guard FileManager.default.fileExists(atPath: pending.path) else { throw CocoaError(.fileWriteUnknown) }
+        try register()
         guard rename(pending.path, active.path) == 0 else { throw CocoaError(.fileWriteUnknown) }
     }
 }

@@ -755,3 +755,9 @@ Temporary fixtures verified that recreated files and dangling links block confir
 The CLI stages its recording approval before checking engine status and publishes by atomic rename. Stop removes the staged name before removing active approval. An exclusive folder lock serializes enable requests without making Stop wait for them.
 
 A disposable folder test rejected an overlapping enable, removed pending approval before validation returned, verified the delayed command could not restore it and accepted a fresh request. Recovery, controller restart and native recording type-check passed. Actual login registration and recording were untouched. Registration ordering remains to be tested separately.
+
+### Interrupted approval and simulated login ordering
+
+Resume off revokes pending approvals before waiting for the enable lock. It revokes again under that lock and holds it through unregister. An interrupted enable checks that its staging file still exists before calling the login service.
+
+A temporary fixture replaced an abandoned stage and verified cleanup after validation cancellation. A simulated disable interrupted validation, blocked registration and refused a competing enable during unregister. Controller restart fixtures and the recording configuration type-check passed. Actual Login Items, recording and installed settings were untouched.

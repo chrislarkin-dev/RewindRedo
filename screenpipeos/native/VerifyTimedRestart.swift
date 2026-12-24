@@ -22,6 +22,41 @@ import Foundation
         }
         let payload = Data("approved".utf8)
         let active = folder.appendingPathComponent("resume-recording.json")
+        let staged = folder.appendingPathComponent("pending-resume.json")
+        try Data("abandoned".utf8).write(to: staged)
+        do {
+            try await ResumeApproval.publish(payload, in: folder, register: { preconditionFailure() }) {
+                throw CancellationError()
+            }
+        } catch is CancellationError {}
+        precondition(StopRecovery.markersAbsent(in: folder))
+        var login = true
+        var off: Task<Void, Error>?
+        do {
+            try await ResumeApproval.publish(payload, in: folder, register: { preconditionFailure() }) {
+                off = Task { @MainActor in
+                    try await ResumeApproval.disable(in: folder, revoke: {
+                        if fm.fileExists(atPath: staged.path) { try fm.removeItem(at: staged) }
+                    }) {
+                        login = false
+                        do {
+                            try await ResumeApproval.publish(payload, in: folder) { preconditionFailure() }
+                            preconditionFailure()
+                        } catch CocoaError.fileWriteFileExists {}
+                    }
+                }
+                let deadline = ContinuousClock.now + .seconds(2)
+                while fm.fileExists(atPath: staged.path) {
+                    precondition(ContinuousClock.now < deadline)
+                    await Task.yield()
+                }
+                precondition(login)
+            }
+            preconditionFailure()
+        } catch CocoaError.fileWriteUnknown {}
+        try await off!.value
+        precondition(!login && StopRecovery.markersAbsent(in: folder))
+        print("PASS interrupted staging cleanup, revocation before registration and exclusive unregister")
         do {
             try await ResumeApproval.publish(payload, in: folder) {
                 precondition(!StopRecovery.markersAbsent(in: folder))

@@ -236,20 +236,26 @@ import ServiceManagement
         guard !engine.direct, !HistoryStorage.overridden else { throw error("Use the installed app without engine or history overrides.") }
         if verb == "resume" {
             if rest == ["off"] {
-                try disarm()
-                if SMAppService.mainApp.status == .enabled { try await SMAppService.mainApp.unregister() }
+                try HistoryStorage.prepare(HistoryStorage.support)
+                do {
+                    try await ResumeApproval.disable(in: HistoryStorage.support, revoke: { try disarm() }) {
+                        if SMAppService.mainApp.status == .enabled { try await SMAppService.mainApp.unregister() }
+                        guard SMAppService.mainApp.status != .enabled else { throw Self.error("Login remains enabled.") }
+                    }
+                } catch { throw Self.error("Could not confirm resume and login are off. Check cli status and retry cli resume off.") }
                 print("Automatic resume off")
                 return
             }
             guard rest == ["on"] else { throw error("Use resume on or off.") }
             let value = try pin()
             do {
-                try await ResumeApproval.publish(JSONEncoder().encode(value), in: HistoryStorage.support) {
+                try await ResumeApproval.publish(JSONEncoder().encode(value), in: HistoryStorage.support, register: {
+                    if SMAppService.mainApp.status != .enabled { try SMAppService.mainApp.register() }
+                    guard SMAppService.mainApp.status == .enabled else { throw error("Approve RewindRedo in Login Items.") }
+                }) {
                     let state = try await engine.control(.status)
                     guard state.running, state.managed, state.mode == "record", state.safetyStop == nil,
                           state.data_dir == value.folder, try pin() == value else { throw error("Start recording before enabling resume.") }
-                    if SMAppService.mainApp.status != .enabled { try SMAppService.mainApp.register() }
-                    guard SMAppService.mainApp.status == .enabled else { throw error("Approve RewindRedo in Login Items.") }
                 }
             } catch let failure as ClientError { throw failure }
             catch { throw Self.error("Could not confirm automatic resume. Check cli status before retrying.") }

@@ -43,6 +43,24 @@ import SwiftUI
             let offline = try renderedHeight(320, scheme)
             precondition(cleared == legacy && offline == legacy)
         }
+        let reason = "Sustained memory pressure. Recording stopped. Audio cleanup failed. Some audio may be missing."
+        let details = " Audio remained queued. An audio write was still active. An earlier audio write was unconfirmed. Review Health before a manual restart."
+        for scheme in [ColorScheme.light, .dark] {
+            func height(_ width: CGFloat, _ text: String?) throws -> Int {
+                let view = VStack(spacing:0) {
+                    SafetyStopNotice(message:text)
+                    Color.clear.frame(height:1)
+                }.frame(width:width).environment(\.colorScheme,scheme)
+                guard let image = ImageRenderer(content:view).cgImage else { throw ClientError(message:"Missing safety notice render") }
+                return image.height
+            }
+            let narrow = try height(320,reason + details)
+            let wide = try height(620,reason + details)
+            let short = try height(320,reason)
+            let cleared = try height(320,nil)
+            precondition(narrow > wide && narrow > short && cleared == 1)
+        }
+        print("PASS multiline safety stop, narrow and wide, light and dark, cleared")
         print("PASS native cleanup warning, narrow and wide layouts, light and dark, cleared, legacy and offline states")
     }
 
@@ -77,6 +95,7 @@ import SwiftUI
     }
 
     @MainActor static func main() async throws {
+        if CommandLine.arguments.contains("--health-only") { try verifyCleanupNotice(); return }
         let idle = QuitReview(recording:false,draft:false,paused:false,busy:false)
         precondition(idle.warnings.isEmpty)
         let active = QuitReview(recording:true,draft:true,paused:false,busy:false)

@@ -25,6 +25,8 @@ try {
  assert(!await page.isVisible('#hint'));
  await page.click('#help');
  for(const [i,answer] of [1,2,0,1,2,1].entries()){
+    assert.equal(await page.isVisible('#warning'),i===5);
+    if(i===5)await snap('safety-stop');
     await choices.nth((answer+1)%await choices.count()).click();
     assert(await page.isVisible('.warn'));
     await choices.nth(answer).click();

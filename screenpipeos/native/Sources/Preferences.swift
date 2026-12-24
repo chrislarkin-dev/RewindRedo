@@ -107,6 +107,22 @@ struct MissingAudio: View {
     }
 }
 
+struct SafetyStopNotice: View {
+    let message: String?
+    var body: some View {
+        if let message, !message.isEmpty {
+            VStack(alignment:.leading,spacing:7) {
+                Label("Recording stopped for safety", systemImage:"exclamationmark.shield")
+                    .font(.headline)
+                Text(message).lineLimit(nil).fixedSize(horizontal:false,vertical:true)
+                    .textSelection(.enabled)
+            }.padding(14).frame(maxWidth:.infinity,alignment:.leading)
+             .background(.orange.opacity(0.12),in:RoundedRectangle(cornerRadius:12))
+             .quickHelp("The first reason explains why recording stopped. Later warnings describe cleanup. Verify saved audio before relying on the last segment.")
+        }
+    }
+}
+
 struct AudioCleanupNotice: View {
     let status: EngineStatus?
 
@@ -360,6 +376,7 @@ struct CapturePreferences: View {
         VStack(alignment:.leading,spacing:14) {
             LabeledContent("Engine",value:model.modeTitle)
             let allowed = model.screenAccess.allowed()
+            SafetyStopNotice(message:model.process?.safetyStop)
             LabeledContent("Screen Recording permission", value: allowed ? "Allowed" : "Not granted")
             if !allowed {
                 if !model.screenAccess.requested {
@@ -375,9 +392,9 @@ struct CapturePreferences: View {
             if plan.source.appScoped { LabeledContent("Selected audio app",value:plan.audioBundleID ?? "Choose an app") }
             LabeledContent("Screen capture",value:model.status?.health.frame_status ?? "Offline")
             if let health = model.status?.health, let engine = health.engineMemory {
-                LabeledContent("Engine memory", value: engine)
+                LabeledContent("Engine memory", value: engine).quickHelp("Memory used by the recording engine. System pressure also includes other apps.")
                 if let images = health.imageMemory {
-                    LabeledContent("Screen images in use", value: images)
+                    LabeledContent("Screen images in use", value: images).quickHelp("Pixel buffers are already included in engine memory. Do not add the two readings.")
                     Text("Screen images count toward engine memory. Peaks cover this engine run and may occur at different times.")
                         .font(.caption).foregroundStyle(.secondary)
                 }

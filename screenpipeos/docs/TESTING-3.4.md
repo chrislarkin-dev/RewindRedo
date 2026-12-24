@@ -663,3 +663,7 @@ The source now preserves a snapshot of pending queue entries, active writes and 
 ### Audio shutdown notices
 
 Synthetic journals passed all eight write-state combinations in both single-file and rotated sessions. The status reader keeps the primary pressure warning, reports each pending condition once and excludes unrecognized text. An interrupted session containing only a write marker now blocks automatic resume. A later session starts without stale details. Synthetic watchdog process tests passed including checkpoints and forced exit. Installed builds have not been updated with these changes.
+
+### Health warning layouts and guided safety review
+
+The Health pane now shows the complete safety reason and cleanup details even when engine health is unavailable. The long warning expanded at 320 and 620 points in offscreen tests with light and dark appearances. Clearing the warning removed the card. All six practice lessons passed with the simulated warning limited to the final lesson. This was a source-only change.

@@ -667,3 +667,7 @@ Synthetic journals passed all eight write-state combinations in both single-file
 ### Health warning layouts and guided safety review
 
 The Health pane now shows the complete safety reason and cleanup details even when engine health is unavailable. The long warning expanded at 320 and 620 points in offscreen tests with light and dark appearances. Clearing the warning removed the card. All six practice lessons passed with the simulated warning limited to the final lesson. This was a source-only change.
+
+### Restart identity after controller status
+
+The native resume decision now compares the controller directory with the approved folder, checks the current volume and marker again, and verifies the loaded plan after the asynchronous status request. Enabling resume requires the matching managed recorder. The offline fixture accepted the matching idle case and rejected 14 mismatches including a different volume at the same path, a removed marker, changed plan, missing state, safety warning and stale process identity. Existing display and CLI validation checks passed. No live login, reboot or recording was performed.

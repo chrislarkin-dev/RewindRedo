@@ -29,6 +29,27 @@ import Foundation
         precondition(restored != C.Pin(folder:"/fixture",volume:"two",plan:selected))
         precondition(restored != C.Pin(folder:"/fixture",volume:"one",plan:main))
         precondition(restored != C.Pin(folder:"/moved",volume:"one",plan:selected))
+        let idle = ProcessStatus(running:false, managed:false, mode:nil, data_dir:pin.folder, pid:nil)
+        precondition(pin.permitsResume(state:idle,marker:restored,current:pin,loaded:selected))
+        let replaced = C.Pin(folder:pin.folder, volume:"two", plan:selected)
+        let moved = C.Pin(folder:"/moved", volume:pin.volume, plan:selected)
+        let changed = C.Pin(folder:pin.folder, volume:pin.volume, plan:main)
+        for stale: C.Pin? in [nil, replaced, moved, changed] {
+            precondition(!pin.permitsResume(state:idle,marker:stale,current:pin,loaded:selected))
+            precondition(!pin.permitsResume(state:idle,marker:pin,current:stale,loaded:selected))
+        }
+        for loaded: CapturePlan? in [nil, main] {
+            precondition(!pin.permitsResume(state:idle,marker:pin,current:pin,loaded:loaded))
+        }
+        for status in [
+            ProcessStatus(running:false,managed:false,mode:nil,data_dir:moved.folder,pid:nil),
+            ProcessStatus(running:false,managed:false,mode:nil,data_dir:pin.folder,pid:nil,safetyStop:"pressure"),
+            ProcessStatus(running:true,managed:true,mode:"browse",data_dir:pin.folder,pid:123),
+            ProcessStatus(running:false,managed:false,mode:nil,data_dir:pin.folder,pid:123)
+        ] {
+            precondition(!pin.permitsResume(state:status,marker:pin,current:pin,loaded:selected))
+        }
+        print("PASS matching restart and 14 unsafe resume cases")
         print("PASS distinct Dock and main displays, dual audio scope, schedule, 11 rejections and restart identity")
     }
 }

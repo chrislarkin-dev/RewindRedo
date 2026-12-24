@@ -114,6 +114,15 @@ import ServiceManagement
         let folder: String
         let volume: String
         let plan: CapturePlan
+
+        // The status request suspends the caller. Revalidate every identity
+        // after it returns, including the directory the controller inspected.
+        func permitsResume(state: ProcessStatus, marker: Pin?, current: Pin?,
+                           loaded: CapturePlan?) -> Bool {
+            !folder.isEmpty && !volume.isEmpty && !state.running && !state.managed &&
+            state.mode == nil && state.pid == nil && state.safetyStop == nil &&
+            state.data_dir == folder && marker == self && current == self && loaded == plan
+        }
     }
     static var marker: URL { HistoryStorage.support.appendingPathComponent("resume-recording.json") }
     static func pin() throws -> Pin {
@@ -138,9 +147,13 @@ import ServiceManagement
                 throw error("Automatic resume skipped. Check the selected display, drive and capture rules.")
             }
             let state = try await model.engine.control(.status)
-            guard !state.running, state.safetyStop == nil, !Task.isCancelled,
-                  (try? JSONDecoder().decode(Pin.self,from:Data(contentsOf:marker))) == approved,
-                  approved == (try pin()) else { return }
+            guard !Task.isCancelled, !state.running, state.safetyStop == nil else { return }
+            let latest = try? JSONDecoder().decode(Pin.self,from:Data(contentsOf:marker))
+            guard latest != nil else { return }
+            guard approved.permitsResume(state:state, marker:latest, current:try pin(),
+                                         loaded:model.planReady ? model.plan : nil) else {
+                throw error("Automatic resume skipped. Storage or rules changed during the status check.")
+            }
             await model.update(.start)
         } catch { model.actionError = error.localizedDescription }
     }
@@ -163,7 +176,8 @@ import ServiceManagement
             guard rest == ["on"] else { throw error("Use resume on or off.") }
             let value = try pin()
             let state = try await engine.control(.status)
-            guard state.running, state.mode == "record", state.safetyStop == nil else { throw error("Start recording before enabling resume.") }
+            guard state.running, state.managed, state.mode == "record", state.safetyStop == nil,
+                  state.data_dir == value.folder, try pin() == value else { throw error("Start recording before enabling resume.") }
             if SMAppService.mainApp.status != .enabled { try SMAppService.mainApp.register() }
             guard SMAppService.mainApp.status == .enabled else { throw error("Approve RewindRedo in Login Items.") }
             try JSONEncoder().encode(value).write(to:marker,options:.atomic)

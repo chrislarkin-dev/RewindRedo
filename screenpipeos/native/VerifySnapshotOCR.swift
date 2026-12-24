@@ -4,6 +4,7 @@
 
 // Synthetic text crops only. Never enumerate or capture real displays.
 import AppKit
+import os
 import CoreText
 import ImageIO
 import UniformTypeIdentifiers
@@ -257,6 +258,49 @@ import UniformTypeIdentifiers
         }
     }
 
+    static func verifyPressureTransition(_ bytes: Data) async throws {
+        let pressure = OSAllocatedUnfairLock(initialState: false)
+        let worker = TimelineThumbnails { pressure.withLock { $0 } }
+        let gates = (0..<5).map { _ in Stall() }
+        func submit(_ index: Int) -> Task<CGImage?, Error> {
+            Task { try await worker.load { await gates[index].hold(); return bytes } }
+        }
+        func finish(_ index: Int, _ task: Task<CGImage?, Error>) async throws {
+            await gates[index].release()
+            let tile = try await task.value
+            precondition(tile != nil)
+        }
+
+        let first = submit(0), second = submit(1)
+        for gate in gates.prefix(2) { try await until { await gate.count == 1 } }
+        let third = submit(2)
+        try await until { await worker.pendingCount == 1 }
+        pressure.withLock { $0 = true }
+        let fourth = submit(3)
+        try await until { await worker.pendingCount == 2 }
+        try await finish(0, first)
+        let pending = await worker.pendingCount
+        precondition(pending == 2)
+        try await finish(1, second)
+        try await until { await gates[2].count == 1 }
+        let remaining = await worker.pendingCount
+        precondition(remaining == 1)
+
+        // New work must reopen the second slot for the oldest waiter first.
+        pressure.withLock { $0 = false }
+        let fifth = submit(4)
+        try await until { await gates[3].count == 1 }
+        let queued = await worker.pendingCount
+        precondition(queued == 1)
+        try await finish(2, third)
+        try await until { await gates[4].count == 1 }
+        try await finish(3, fourth)
+        try await finish(4, fifth)
+        let drained = await worker.pendingCount
+        precondition(drained == 0)
+        print("PASS mid-fetch pressure change, ordered recovery and queue drain")
+    }
+
     static func verifyOverflow(_ bytes: Data) async throws {
         let worker = TimelineThumbnails()
         let stall = Stall()
@@ -318,6 +362,7 @@ import UniformTypeIdentifiers
         let pressurePeak = await serialProbe.peak
         precondition(pressurePeak == 1)
         print("PASS one concurrent frame fetch under simulated pressure")
+        try await verifyPressureTransition(bytes)
         try await verifyOverflow(bytes)
         let invalid = try await worker.load { Data() }
         precondition(invalid == nil)

@@ -709,3 +709,9 @@ Native type-check, stalled queue, 24-thumbnail burst, cancellation, 144 syntheti
 The shared timeline loader checks macOS pressure before admitting work. Elevated or unavailable pressure readings limit it to one active request after existing work drains. Normal pressure permits two. A synthetic eight-request burst peaked at one fetch under simulated pressure and a 24-request burst peaked at two under normal simulated conditions.
 
 Native recording type-check, cancellation, queue overflow, OCR fixtures and six small benchmark processes passed. The larger comparison deferred on memory pressure. Peak memory savings and transitions during active requests remain unverified.
+
+### Pressure changes during timeline fetches
+
+Five independently stalled synthetic requests verified the change from two active fetches to one. After pressure rose, completing the first fetch left both waiters queued. Completing the second admitted the oldest waiter alone. Once pressure cleared, a new arrival reopened the second slot for the older waiter. All five produced previews and the queue drained.
+
+Queue cancellation, overflow, the 24-request burst, 144 highlight targets and 18 negative crops passed. The larger peak memory comparison deferred on host pressure. This test measures scheduling only.

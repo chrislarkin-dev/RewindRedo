@@ -249,19 +249,19 @@ struct ScreenAccess {
         #if LOCAL_RECORDING
         let approvedPin = try? CommandControl.pin()
         #endif
-        await update(.stop)
-        guard process?.running == false && process?.safetyStop == nil && actionError == nil else { return }
+        await update(.stop, forPause:true)
+        guard !Task.isCancelled, process?.running == false && process?.safetyStop == nil && actionError == nil else {
+            cancelTimer()
+            return
+        }
         #if LOCAL_RECORDING
-        let ticket = CommandControl.PauseTicket(folder:HistoryStorage.support)
+        guard let ticket = pauseTicket, ticket.valid else { cancelTimer(); return }
         do {
             guard let approvedPin, approvedPin.plan == approved,
                   approvedPin == (try CommandControl.pin()) else {
                 throw ClientError(message:"Recording stopped. Timed resume needs a fixed, verified drive and plan.")
             }
-            try HistoryStorage.prepare(HistoryStorage.support)
-            try ticket.issue()
-            pauseTicket = ticket
-        } catch { actionError = error.localizedDescription; return }
+        } catch { cancelTimer(); actionError = error.localizedDescription; return }
         #endif
         resumeAt = Date().addingTimeInterval(Double(minutes * 60))
         timer = Task { [weak self] in
@@ -304,7 +304,7 @@ struct ScreenAccess {
         return process == nil ? "Checking engine…" : "Engine stopped"
     }
 
-    func update(_ action: EngineAction = .status) async {
+    func update(_ action: EngineAction = .status, forPause: Bool = false) async {
         #if !GUEST_DEMO
         #if !LOCAL_RECORDING
         if action == .start {
@@ -318,6 +318,9 @@ struct ScreenAccess {
             return
         }
         #endif
+        #if LOCAL_RECORDING && !GUEST_DEMO
+        if busy && action == .stop && !forPause { cancelTimer() }
+        #endif
         if busy || (checking && action == .status) { return }
         controlGeneration += 1
         let current = controlGeneration
@@ -328,7 +331,20 @@ struct ScreenAccess {
             #if !GUEST_DEMO
             if action != .status { cancelTimer() }
             #if LOCAL_RECORDING
-            if action == .stop || action == .browse || action == .emergency { try? CommandControl.disarm() }
+            // Publish the ticket before the stop suspends. Never recreate it
+            // after a concurrent CLI or native stop has revoked it.
+            if action == .stop || action == .browse || action == .emergency {
+                do {
+                    if forPause && action == .stop {
+                        try HistoryStorage.prepare(HistoryStorage.support)
+                        pauseTicket = try CommandControl.preparePause(in:HistoryStorage.support)
+                    } else {
+                        try CommandControl.disarm()
+                    }
+                } catch {
+                    actionError = "Automatic resume settings could not be updated. Check Application Support permissions."
+                }
+            }
             #endif
             if action == .start {
                 let location = try HistoryStorage.current()
@@ -755,7 +771,8 @@ struct HistoryWindow: View {
                         model.cancelTimer()
                         Task {
                             #if LOCAL_RECORDING
-                            try? CommandControl.disarm()
+                            do { try CommandControl.disarm() }
+                            catch { model.actionError = error.localizedDescription }
                             #endif
                             do { _ = try await model.engine.control(.emergency) }
                             catch { model.actionError = "Emergency signal failed. Check the local watchdog." }

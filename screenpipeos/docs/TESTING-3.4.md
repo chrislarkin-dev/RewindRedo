@@ -679,3 +679,9 @@ A missing external mount no longer produces a default capture plan. Login resume
 ### Timed pause cancellation
 
 The source checks a unique pause ticket and the approved volume before a timed restart. CLI stop, emergency, browse and resume off clear both the pending ticket and login approval. An error clearing settings no longer prevents the CLI from sending an emergency signal. Temporary fixtures passed ticket replacement, stale cancellation and repeated disarm. Existing drive discovery, restart identity and option checks passed. Actual timed recording and concurrent stop during pause setup remain untested.
+
+### Stop during pause setup
+
+The source issues the timer ticket before awaiting engine shutdown and checks it after the response. An explicit stop during this wait can now revoke the ticket without a replacement being created on completion. Native disarm errors are reported without suppressing the stop command. Marker cleanup uses nonrecursive unlink.
+
+A synthetic interleaving revoked the pending ticket. A directory substituted for a marker produced an error, preserved its contents and still allowed the other marker to be cleared. Native command and restart checks passed, and the standard held configuration type-checked. No live recording or real login settings were used.

@@ -18,6 +18,19 @@ import Foundation
         try C.disarm(in:temp)
         try C.disarm(in:temp)
         precondition(!latest.valid && !FileManager.default.fileExists(atPath:login.path))
+        try Data("fixture".utf8).write(to:login)
+        let pending = try C.preparePause(in:temp)
+        precondition(pending.valid && !FileManager.default.fileExists(atPath:login.path))
+        // Simulate a separate CLI stop while the engine response is pending.
+        try await Task.detached { try await C.disarm(in:temp) }.value
+        precondition(!pending.valid)
+        try FileManager.default.createDirectory(at:login,withIntermediateDirectories:false)
+        let keep = login.appendingPathComponent("keep")
+        try Data("fixture".utf8).write(to:keep)
+        try latest.issue()
+        do { try C.disarm(in:temp); preconditionFailure() } catch is ClientError {}
+        precondition(!latest.valid && FileManager.default.fileExists(atPath:keep.path))
+        print("PASS stop during setup and nonrecursive disarm failure")
         print("PASS replacement pause, stale cancellation and repeated disarm of login and timer")
         let left = C.Display(id:"A", main:true, dock:false, width:1920, height:1080)
         let right = C.Display(id:"B", main:false, dock:true, width:2560, height:1440)

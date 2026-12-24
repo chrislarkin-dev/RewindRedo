@@ -145,19 +145,26 @@ import ServiceManagement
         }
         var valid: Bool { (try? Data(contentsOf:file)) == Data(token.uuidString.utf8) }
         func cancel() {
-            if valid { try? FileManager.default.removeItem(at:file) }
+            if valid { _ = unlink(file.path) }
         }
     }
 
     static func disarm(in folder: URL = HistoryStorage.support) throws {
         var failure: Error?
         for name in ["pending-pause.id", "resume-recording.json"] {
-            do { try FileManager.default.removeItem(at:folder.appendingPathComponent(name)) }
-            catch CocoaError.fileNoSuchFile { continue }
-            catch { failure = error }
+            if unlink(folder.appendingPathComponent(name).path) != 0 && errno != ENOENT {
+                failure = error("Could not clear automatic resume. Check permissions in Application Support.")
+            }
         }
         if let failure { throw failure }
     }
+    static func preparePause(in folder: URL) throws -> PauseTicket {
+        try disarm(in:folder)
+        let ticket = PauseTicket(folder:folder)
+        try ticket.issue()
+        return ticket
+    }
+
     // Retry discovery only. A missing drive must never cause a local recording
     // or repeated start attempts. Recheck consent after each suspension.
     static func awaitMount(approved: Pin, readMarker: () -> Pin?, mounted: () -> Bool,

@@ -287,7 +287,19 @@ import ServiceManagement
             do { try disarm() } catch { disarmFailed = true }
         }
         // A settings error must never prevent an emergency signal.
-        let result = try await engine.control(action)
+        let result: ProcessStatus
+        do { result = try await engine.control(action) }
+        catch {
+            if action == .stop {
+                throw Self.error("Stop unconfirmed. Recording may still be active. Retry cli stop. " + error.localizedDescription)
+            }
+            throw error
+        }
+        if action == .stop {
+            let recovery = StopRecovery.result(running: result.running,
+                disarmed: !disarmFailed && StopRecovery.markersAbsent(in: HistoryStorage.support))
+            if let warning = recovery.warning { throw error(warning + " Retry cli stop.") }
+        }
         if disarmFailed { throw error("Engine command sent. Check automatic resume because its settings could not be cleared.") }
         var fields = ["mode":result.mode ?? "stopped","running":String(result.running),
                       "history":result.data_dir,"resume":String(FileManager.default.fileExists(atPath:marker.path)),

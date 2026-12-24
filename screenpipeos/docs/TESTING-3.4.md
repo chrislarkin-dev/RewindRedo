@@ -743,3 +743,9 @@ The recording configuration passed type-checking and the isolated controller res
 The native session keeps Retry stop available after a missing reply, a running result or a failure to clear automatic resume. While unresolved, the main controls withhold new recording and browsing. A successful Stop with a confirmed idle response and successful disarm clears the warning.
 
 Six simulated outcomes, delayed startup cancellation, controller lock and revocation checks and the recording configuration type-check passed. UI interaction, persistence across process exit and live device teardown remain unverified.
+
+### Stop verification across status refreshes
+
+Ordinary Stop rechecks both timed and login resume markers after the engine replies. Pause retains its intentional ticket. The CLI reports an error for an unconfirmed stop, a running result or remaining resume settings.
+
+Temporary fixtures verified that recreated files and dangling links block confirmation, six status refresh cases preserve the recovery state and a confirmed retry clears it. Delayed replies, child controller checks and native recording type-check passed. A concurrent writer after the final check remains possible. No installed settings were changed.

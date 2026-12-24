@@ -404,9 +404,14 @@ struct ScreenAccess {
                 let result = try await engine.control(action, pauseToken: pauseToken)
                 guard current == controlGeneration else { return }
                 process = result
-                if action == .stop {
-                    stopRecovery = .result(running: result.running, disarmed: disarmed)
+                #if LOCAL_RECORDING && !GUEST_DEMO
+                if action == .stop && !forPause {
+                    disarmed = disarmed && StopRecovery.markersAbsent(in: HistoryStorage.support)
                 }
+                #endif
+                let recovery = stopRecovery.afterReply(isStop: action == .stop,
+                    running: result.running, disarmed: disarmed)
+                if recovery != stopRecovery { stopRecovery = recovery }
                 if resuming && timedRestart.stopRequested { return }
                 #if !GUEST_DEMO
                 if (result.running || result.safetyStop != nil) && resumeAt != nil { cancelTimer() }

@@ -85,22 +85,59 @@ import UniformTypeIdentifiers
         return CGPoint(x: x, y: y)
     }
 
-    static func originalMatches(_ image: CGImage, expected: Int) throws -> (errors: Int, lines: Set<Int>) {
+    // Model a selected history record and the independently loaded image.
+    // Only full-frame OCR with the same identity and dimensions is eligible.
+    struct Frame: Equatable {
+        let id, width, height: Int
+        var record: String { "screen:\(id)" }
+        var path: String { "/frames/\(id)" }
+    }
+
+    static func combine(_ saved: [CGRect], original: [CGRect], source: Frame,
+                        selected: String, path: String, decoded: Frame) -> [CGRect] {
+        guard source == decoded, source.id > 0, selected == source.record,
+              path == source.path, source.width > 0, source.height > 0 else { return saved }
+        var result = saved
+        for rect in original where !result.contains(where: { $0.intersects(rect) }) {
+            result.append(rect)
+        }
+        return result
+    }
+
+    static func verifyIdentity() {
+        let a = Frame(id: 7, width: 960, height: 320)
+        let b = Frame(id: 8, width: 960, height: 320)
+        let box = CGRect(x: 0.2, y: 0.1, width: 0.1, height: 0.05)
+        let saved = [CGRect(x: 0.2, y: 0.8, width: 0.1, height: 0.05)]
+        for (record, path, decoded) in [(b.record, a.path, a), ("audio:7", a.path, a),
+                                        (a.record, b.path, a), (a.record, a.path, b),
+                                        (a.record, a.path, Frame(id: 7, width: 320, height: 960))] {
+            precondition(combine(saved, original: [box], source: a, selected: record,
+                                 path: path, decoded: decoded) == saved)
+        }
+        precondition(combine(saved, original: [box, box], source: a, selected: a.record,
+                             path: a.path, decoded: a) == saved + [box])
+        print("PASS five identity or dimension mismatches and duplicate suppression")
+    }
+
+    static func originalMatches(_ image: CGImage, expected: Int) throws -> (errors: Int, rectangles: [CGRect]) {
         guard let writer else { return (0, []) }
         let bytes = try runWriter(writer, image: image, quality: 0)
         let original = try JSONDecoder().decode(Original.self, from: bytes)
         var lines = Set<Int>()
+        var rectangles = [CGRect]()
         for box in original.boxes {
             guard box.count == 4, box.allSatisfy({ $0.isFinite && $0 >= 0 && $0 <= 1 }),
                   box[2] > 0, box[3] > 0, box[0] + box[2] <= 1, box[1] + box[3] <= 1 else {
                 throw CocoaError(.fileReadCorruptFile)
             }
             let rect = CGRect(x: box[0], y: box[1], width: box[2], height: box[3])
+            rectangles.append(rect)
             let covered = sizes.indices.filter { rect.contains(markerCenter($0)) }
             if covered.count == 1 { lines.insert(covered[0]) }
         }
         return (abs(expected - original.count) + abs(expected - original.boxes.count)
-                + abs(expected - lines.count), lines)
+                + abs(expected - lines.count), rectangles)
     }
 
     static func jpeg(_ image: CGImage, quality: Double) throws -> CGImage {
@@ -123,7 +160,7 @@ import UniformTypeIdentifiers
     static let qualities: [Double?] = writer == nil ? [nil, 0.80, 0.60] :
         [nil, 0.92, 0.85, 0.80, 0.60]
 
-    static func verify(_ label: String, ink: CGFloat, paper: CGFloat, originalErrors: inout Int) throws -> Int {
+    static func verify(_ label: String, ink: CGFloat, paper: CGFloat, originalErrors: inout Int, recovered: inout Int) throws -> Int {
         var missed = 0
         let source = fixture(ink: ink, paper: paper)
         for width in [3840, 5120, 7680] {
@@ -139,14 +176,23 @@ import UniformTypeIdentifiers
                 let (delta, originals) = try originalMatches(image, expected: sizes.count)
                 if delta != 0 { print("Pre-compression OCR count difference", label, width, delta) }
                 originalErrors += delta
+                let frame = Frame(id: width, width: w, height: h)
                 for quality in qualities {
                     let input = try quality.map { try jpeg(image, quality: $0) } ?? image
                     let boxes = try SearchHighlights(["Glacier"]).boxes(in: input)
+                    if writer != nil {
+                        let decoded = Frame(id: width, width: input.width, height: input.height)
+                        let merged = combine(boxes, original: originals, source: frame,
+                                             selected: frame.record, path: frame.path, decoded: decoded)
+                        recovered += sizes.indices.filter { index in
+                            merged.contains { $0.contains(markerCenter(index)) }
+                        }.count
+                    }
                     let matched = Set(boxes.map { Int($0.midY * 4) })
                     if matched != Set(sizes.indices) {
                         let missing = sizes.indices.filter { !matched.contains($0) }.map { sizes[$0] }
                         missed += missing.count
-                        print("MISS", label, width, quality ?? 1, missing, "original covers missing lines", Set(sizes.indices).subtracting(matched).isSubset(of: originals))
+                        print("MISS", label, width, quality ?? 1, missing)
                     }
                 }
             }
@@ -155,12 +201,14 @@ import UniformTypeIdentifiers
     }
 
     static func main() throws {
+        verifyIdentity()
+        var recovered = 0
         var originalErrors = 0
         var missed = 0
-        missed += try verify("Light", ink: 0, paper: 1, originalErrors: &originalErrors)
-        missed += try verify("Dark", ink: 0.95, paper: 0.08, originalErrors: &originalErrors)
-        missed += try verify("Muted light", ink: 0.55, paper: 0.95, originalErrors: &originalErrors)
-        missed += try verify("Muted dark", ink: 0.60, paper: 0.20, originalErrors: &originalErrors)
+        missed += try verify("Light", ink: 0, paper: 1, originalErrors: &originalErrors, recovered: &recovered)
+        missed += try verify("Dark", ink: 0.95, paper: 0.08, originalErrors: &originalErrors, recovered: &recovered)
+        missed += try verify("Muted light", ink: 0.55, paper: 0.95, originalErrors: &originalErrors, recovered: &recovered)
+        missed += try verify("Muted dark", ink: 0.60, paper: 0.20, originalErrors: &originalErrors, recovered: &recovered)
         var negativeCount = 0
         var falseMatches = 0
         for word in ["Harbor", "Glider", "Glazier"] {
@@ -189,10 +237,11 @@ import UniformTypeIdentifiers
         print("False highlights", falseMatches, "across", negativeCount, "negative crops")
         print(writer == nil ? "ImageIO" : "Rust SnapshotWriter")
         if writer != nil {
+            print("Merged marker centers covered", recovered, "of", qualities.count * 48)
             print("Pre-compression count and position errors across 48 expected words and 6 negative crops", originalErrors)
         }
         print("Missing highlight lines", missed, "of", qualities.count * 48)
-        if originalErrors != 0 || missed != 0 || falseMatches != 0 { exit(1) }
+        if (writer != nil && recovered != qualities.count * 48) || originalErrors != 0 || missed != 0 || falseMatches != 0 { exit(1) }
         print("PASS synthetic highlights on original and JPEG crops across four contrast settings and three scales")
     }
 }

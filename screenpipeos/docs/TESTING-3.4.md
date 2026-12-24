@@ -879,3 +879,7 @@ The disposable revision fixture rejected new, changed, removed and symlinked rul
 ### Recovering from destination write errors
 
 An offline fixture forced a destination write into a missing directory after confirming the proposed capture rules were on disk. The previous rules were restored byte for byte or removed if previously absent. An intervening edit was preserved and reported as an incomplete save. A fresh retry wrote both files. Revision checks and both native type checks passed. Process termination between writes and drive removal remain unverified.
+
+### Abrupt termination during settings save
+
+A disposable child process exited immediately after writing rules while holding the settings lock. The parent confirmed new rules and the prior destination. The lock was released, the stale draft was rejected and an explicit fresh retry reconciled both files. This test documents a known gap. Automatic reconciliation is still pending. No recorder or physical drive was involved.

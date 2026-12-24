@@ -7,6 +7,16 @@ import Foundation
 @main struct VerifySettingsRevision {
     static func main() throws {
         let fm = FileManager.default
+        let interrupted = Data("interrupted".utf8)
+        if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "--interrupt",
+           let id = UUID(uuidString:CommandLine.arguments[2]) {
+            let folder = fm.temporaryDirectory.appendingPathComponent(id.uuidString)
+            let target = folder.appendingPathComponent("rules.json")
+            try SettingsRevision.commit(in:folder,checking:[SettingsRevision(target)]) {
+                try SettingsRevision.writeRules(interrupted,to:target) { _exit(73) }
+            }
+            preconditionFailure()
+        }
         let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try fm.createDirectory(at:root,withIntermediateDirectories:false)
         defer { try? fm.removeItem(at:root) }
@@ -72,6 +82,23 @@ import Foundation
         }
         let retry = try read()
         precondition(retry.allSatisfy { $0.bytes == proposed })
+        let child = Process()
+        child.executableURL = URL(fileURLWithPath:CommandLine.arguments[0])
+        child.arguments = ["--interrupt",root.lastPathComponent]
+        try child.run()
+        child.waitUntilExit()
+        precondition(child.terminationReason == .exit && child.terminationStatus == 73)
+        let partial = try read()
+        precondition(partial[0].bytes == proposed && partial[1].bytes == interrupted)
+        try reject(retry)
+        try SettingsRevision.commit(in:root,checking:partial) {
+            try SettingsRevision.writeRules(interrupted,to:rules) {
+                try interrupted.write(to:storage,options:.atomic)
+            }
+        }
+        let reconciled = try read()
+        precondition(reconciled.allSatisfy { $0.bytes == interrupted })
+        print("REPRO interrupted save leaves mixed settings. PASS stale draft rejection and explicit retry")
         print("PASS destination failure rollback, absent rules, intervening edit and retry")
         print("PASS new, modified, removed and redirected rules, changed destination, competing writer and fresh retry")
     }

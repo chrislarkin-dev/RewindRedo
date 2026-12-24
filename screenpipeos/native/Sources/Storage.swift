@@ -79,7 +79,7 @@ enum HistoryStorage {
             try prepare(support)
             let saved = Choice(path:folder.path, fallback:folder.path.hasPrefix("/Volumes/") && fallback)
             let destination = try JSONEncoder().encode(saved)
-            try SettingsRevision.writeRules(data,to:rules) {
+            try SettingsRevision.savePair(in:support,rules:data,to:rules) {
                 try destination.write(to:preference,options:.atomic)
             }
         } else {

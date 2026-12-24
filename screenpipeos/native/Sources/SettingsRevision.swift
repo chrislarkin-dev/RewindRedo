@@ -26,6 +26,25 @@ struct SettingsRevision {
         bytes = data
     }
 
+    struct PendingSave: LocalizedError {
+        var errorDescription: String? { "Recording blocked because a settings save may be incomplete. Review and save the history destination and capture rules together before starting." }
+    }
+    static func pending(in folder: URL) -> URL {
+        folder.appendingPathComponent("capture-save.pending")
+    }
+    static func requireComplete(in folder: URL) throws {
+        var info = stat()
+        guard lstat(pending(in:folder).path, &info) == -1, errno == ENOENT else { throw PendingSave() }
+    }
+
+    // Under the settings lock, leave a content-free marker until both writes succeed.
+    static func savePair(in folder: URL, rules: Data, to url: URL, saveDestination: () throws -> Void) throws {
+        let marker = pending(in:folder)
+        try Data().write(to:marker,options:.atomic)
+        try writeRules(rules,to:url,saveDestination:saveDestination)
+        guard unlink(marker.path) == 0 else { throw PendingSave() }
+    }
+
     struct PartialSave: LocalizedError {
         var errorDescription: String? { "Could not confirm restoration of the previous rules. Review the history folder and capture settings before recording." }
     }

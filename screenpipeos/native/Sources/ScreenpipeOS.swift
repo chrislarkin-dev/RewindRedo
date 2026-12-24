@@ -389,6 +389,7 @@ struct ScreenAccess {
             }
             #endif
             if action == .start {
+                if !HistoryStorage.overridden { try SettingsRevision.requireComplete(in:HistoryStorage.support) }
                 let location = try HistoryStorage.current()
                 guard try HistoryStorage.readPlan(location) == plan else {
                     throw ClientError(message:"Rules changed. Open Capture settings and review before recording.")

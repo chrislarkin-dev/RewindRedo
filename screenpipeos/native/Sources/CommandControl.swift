@@ -129,6 +129,7 @@ import ServiceManagement
     }
     static var marker: URL { HistoryStorage.support.appendingPathComponent("resume-recording.json") }
     static func pin() throws -> Pin {
+        if !HistoryStorage.overridden { try SettingsRevision.requireComplete(in:HistoryStorage.support) }
         let choice = try HistoryStorage.choice()
         guard choice.fallback != true, !HistoryStorage.overridden else { throw error("Resume needs a fixed drive with fallback off.") }
         let folder = try HistoryStorage.current()
@@ -293,6 +294,7 @@ import ServiceManagement
         }
         guard let action = EngineAction(rawValue:verb) else { throw error(help) }
         if action == .start {
+            if !HistoryStorage.overridden { try SettingsRevision.requireComplete(in:HistoryStorage.support) }
             let folder = try HistoryStorage.current()
             guard !HistoryStorage.usingFallback, FileManager.default.fileExists(atPath:folder.appendingPathComponent(CapturePlan.filename).path)
             else { throw error("Configure the mounted history folder first.") }

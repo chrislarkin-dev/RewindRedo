@@ -227,7 +227,48 @@ import UniformTypeIdentifiers
         print("PASS 64 superseded selections and canceled recognition and supplement")
     }
 
+    actor FetchProbe {
+        var active = 0
+        var peak = 0
+        func fetch(_ data: Data) async throws -> Data {
+            active += 1
+            peak = max(peak, active)
+            defer { active -= 1 }
+            try await Task.sleep(for: .milliseconds(10))
+            return data
+        }
+    }
+
+    static func verifyThumbnails() async throws {
+        let worker = TimelineThumbnails()
+        let probe = FetchProbe()
+        let png = NSMutableData()
+        let destination = CGImageDestinationCreateWithData(png, UTType.png.identifier as CFString, 1, nil)!
+        CGImageDestinationAddImage(destination, fixture(ink:0, paper:1), nil)
+        precondition(CGImageDestinationFinalize(destination))
+        let bytes = png as Data
+        let invalid = try await worker.load { Data() }
+        precondition(invalid == nil)
+        do {
+            _ = try await worker.load { throw CocoaError(.fileReadNoSuchFile) }
+            preconditionFailure()
+        } catch CocoaError.fileReadNoSuchFile {}
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            for _ in 0..<24 {
+                group.addTask {
+                    let tile = try await worker.load { try await probe.fetch(bytes) }
+                    precondition(tile?.width == 200 && (66...67).contains(tile?.height ?? 0))
+                }
+            }
+            try await group.waitForAll()
+        }
+        let peak = await probe.peak
+        precondition(peak == 2)
+        print("PASS 24 thumbnails, two concurrent fetches, corrupt and missing media recovery")
+    }
+
     static func main() async throws {
+        try await verifyThumbnails()
         await verifySwitching()
         try verifyIdentity()
         var recovered = 0

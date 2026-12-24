@@ -4,6 +4,42 @@
 
 import SwiftUI
 import Vision
+import ImageIO
+
+// Reserve capacity before fetching full frames. Waiting tiles hold no image data.
+actor TimelineThumbnails {
+    static let shared = TimelineThumbnails()
+    private var available = 2
+    private var waiting: [CheckedContinuation<Bool, Never>] = []
+
+    func load(_ fetch: @Sendable () async throws -> Data) async throws -> CGImage? {
+        try Task.checkCancellation()
+        if available > 0 {
+            available -= 1
+        } else {
+            // Keep recent tiles when fast scrolling outruns a stalled request.
+            if waiting.count == 64 { waiting.removeFirst().resume(returning: false) }
+            let admitted = await withCheckedContinuation { waiting.append($0) }
+            guard admitted else { return nil }
+        }
+        defer {
+            if waiting.isEmpty { available += 1 }
+            else { waiting.removeFirst().resume(returning: true) }
+        }
+        try Task.checkCancellation()
+        let data = try await fetch()
+        try Task.checkCancellation()
+        return autoreleasepool {
+            guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+            return CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                kCGImageSourceCreateThumbnailFromImageAlways:true,
+                kCGImageSourceCreateThumbnailWithTransform:true,
+                kCGImageSourceThumbnailMaxPixelSize:200,
+                kCGImageSourceShouldCacheImmediately:true
+            ] as CFDictionary)
+        }
+    }
+}
 
 // Only a directly served snapshot
 // carries the header that permits loading its own full-image word positions.

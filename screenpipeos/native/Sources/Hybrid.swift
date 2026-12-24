@@ -36,19 +36,13 @@ private struct MomentTile: View {
             .background(Color.accentColor.opacity(active ? 0.14 : 0),in:RoundedRectangle(cornerRadius:8))
             .overlay(RoundedRectangle(cornerRadius:8).stroke(Color.accentColor,lineWidth:active ? 2 : 0))
             .task(id:record.id) {
+                preview = nil
                 guard record.kind == "screen" else { return }
                 do {
                     try await Task.sleep(for:.milliseconds(140))
-                    let data = try await api.bytes("/frames/\(record.record_id)")
-                    try Task.checkCancellation()
-                    let tile = await Task.detached(priority:.utility) { () -> CGImage? in
-                        guard let source = CGImageSourceCreateWithData(data as CFData,nil) else { return nil }
-                        return CGImageSourceCreateThumbnailAtIndex(source,0,[
-                            kCGImageSourceCreateThumbnailFromImageAlways:true,
-                            kCGImageSourceCreateThumbnailWithTransform:true,
-                            kCGImageSourceThumbnailMaxPixelSize:200
-                        ] as CFDictionary)
-                    }.value
+                    let tile = try await TimelineThumbnails.shared.load { [api, id = record.record_id] in
+                        try await api.bytes("/frames/\(id)")
+                    }
                     if !Task.isCancelled { preview=tile }
                 } catch { /* Keep the timestamp and icon for missing media. */ }
             }

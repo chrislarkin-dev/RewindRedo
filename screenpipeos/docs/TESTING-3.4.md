@@ -609,3 +609,9 @@ The single-job offline engine build and disposable browse-only restore suite pas
 The image remains available immediately while highlight recognition waits 120 ms for the selection to settle. A native fixture superseded 64 selections before recognition. Only the final selection reached the injected recognizer. Cancellation during recognition prevented publication. Cancellation during the supplemental lookup kept the initial result and discarded the late update.
 
 The recording configuration passed Swift type-checking. ImageIO passed 144 target lines and 18 negative crops. The test exercised the selection logic with synthetic callbacks, without measuring live UI latency or process memory.
+
+### Timeline thumbnail memory
+
+Timeline tiles reserve capacity before fetching full frames. Two loads may be active and a single actor decodes thumbnails up to 200 pixels. At 64 waiting requests, a newer request displaces the oldest waiting tile. Cancellation is checked before fetching and before decoding.
+
+The native recording configuration passed type-checking. A 24-request synthetic burst reached two concurrent fetches and produced the expected thumbnail sizes after invalid data and a missing file. The selection checks and 144 ImageIO targets passed with 18 negative crops clear. Queue overflow and actual memory savings remain unmeasured.

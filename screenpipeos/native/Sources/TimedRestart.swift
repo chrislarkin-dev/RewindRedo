@@ -35,7 +35,7 @@ enum StopRecovery {
 
     // A concurrent resume command can recreate either marker during shutdown.
     static func markersAbsent(in folder: URL) -> Bool {
-        for name in ["pending-pause.id", "resume-recording.json"] {
+        for name in ResumeApproval.markers {
             var info = stat()
             guard lstat(folder.appendingPathComponent(name).path, &info) == -1,
                   errno == ENOENT else { return false }
@@ -53,5 +53,26 @@ enum StopRecovery {
         case .unconfirmed: return "Stop unconfirmed. Recording may still be active."
         case .resumeArmed: return "Engine stopped. Automatic resume may still be enabled."
         }
+    }
+}
+
+// Serialize enable commands only. Stop never waits for the status lookup.
+// Removing the staging name revokes a pending rename without a check/write gap.
+@MainActor enum ResumeApproval {
+    nonisolated static let markers = ["pending-resume.json", "resume-recording.json", "pending-pause.id"]
+
+    static func publish(_ data: Data, in folder: URL, validate: () async throws -> Void) async throws {
+        let fd = open(folder.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+        guard fd >= 0 else { throw CocoaError(.fileReadNoPermission) }
+        defer { close(fd) }
+        guard flock(fd, LOCK_EX | LOCK_NB) == 0 else { throw CocoaError(.fileWriteFileExists) }
+        let pending = folder.appendingPathComponent(markers[0])
+        let active = folder.appendingPathComponent(markers[1])
+        try data.write(to: pending, options: .atomic)
+        defer { _ = unlink(pending.path) }
+        try FileManager.default.setAttributes([.posixPermissions:0o600], ofItemAtPath:pending.path)
+        try await validate()
+        try Task.checkCancellation()
+        guard rename(pending.path, active.path) == 0 else { throw CocoaError(.fileWriteUnknown) }
     }
 }

@@ -60,3 +60,5 @@ return do shell script (quoted form of rr) & " cli status"
 Choose Guide → Practice studio to work through six fictional tasks. The reference guide remains in the second tab. Help in the main window or capture settings enables short explanations on covered controls. The practice studio has its own Help toggle and keyboard hints.
 
 If `cli stop` cannot confirm shutdown or finds a resume setting still present when the engine replies, it exits with an error. Retry `cli stop` and check `cli status`. A status refresh alone leaves the app’s Retry stop warning in place. Use Retry stop in the app to confirm shutdown and clear that warning.
+
+Only one `cli resume on` request can validate at a time. Stop or `cli resume off` can cancel pending approval. If an enable request fails, check `cli status` before retrying. Login registration and approval to record are separate settings.

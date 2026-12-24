@@ -749,3 +749,9 @@ Six simulated outcomes, delayed startup cancellation, controller lock and revoca
 Ordinary Stop rechecks both timed and login resume markers after the engine replies. Pause retains its intentional ticket. The CLI reports an error for an unconfirmed stop, a running result or remaining resume settings.
 
 Temporary fixtures verified that recreated files and dangling links block confirmation, six status refresh cases preserve the recovery state and a confirmed retry clears it. Delayed replies, child controller checks and native recording type-check passed. A concurrent writer after the final check remains possible. No installed settings were changed.
+
+### Revoking a delayed resume command
+
+The CLI stages its recording approval before checking engine status and publishes by atomic rename. Stop removes the staged name before removing active approval. An exclusive folder lock serializes enable requests without making Stop wait for them.
+
+A disposable folder test rejected an overlapping enable, removed pending approval before validation returned, verified the delayed command could not restore it and accepted a fresh request. Recovery, controller restart and native recording type-check passed. Actual login registration and recording were untouched. Registration ordering remains to be tested separately.

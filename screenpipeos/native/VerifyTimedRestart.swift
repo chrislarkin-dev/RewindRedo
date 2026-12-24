@@ -10,7 +10,7 @@ import Foundation
         let folder = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try fm.createDirectory(at: folder, withIntermediateDirectories: false)
         defer { try? fm.removeItem(at: folder) }
-        for name in ["pending-pause.id", "resume-recording.json"] {
+        for name in ResumeApproval.markers {
             let file = folder.appendingPathComponent(name)
             try Data("fixture".utf8).write(to: file)
             let state = StopRecovery.result(running: false, disarmed: StopRecovery.markersAbsent(in: folder))
@@ -20,6 +20,27 @@ import Foundation
             precondition(!StopRecovery.markersAbsent(in: folder))
             try fm.removeItem(at: file)
         }
+        let payload = Data("approved".utf8)
+        let active = folder.appendingPathComponent("resume-recording.json")
+        do {
+            try await ResumeApproval.publish(payload, in: folder) {
+                precondition(!StopRecovery.markersAbsent(in: folder))
+                do {
+                    try await ResumeApproval.publish(Data(), in: folder) { preconditionFailure() }
+                    preconditionFailure()
+                } catch CocoaError.fileWriteFileExists {}
+                // Stop finishes and verifies absence before the delayed approval returns.
+                try fm.removeItem(at: folder.appendingPathComponent("pending-resume.json"))
+                precondition(StopRecovery.markersAbsent(in: folder))
+            }
+            preconditionFailure()
+        } catch CocoaError.fileWriteUnknown {}
+        precondition(StopRecovery.markersAbsent(in: folder))
+        try await ResumeApproval.publish(payload, in: folder) {}
+        let published = try Data(contentsOf: active)
+        precondition(published == payload)
+        try fm.removeItem(at: active)
+        print("PASS concurrent enable refusal, Stop revocation before publish and fresh approval")
         for state in [StopRecovery.unconfirmed, .resumeArmed] {
             for running in [nil, true, false] as [Bool?] {
                 precondition(state.afterReply(isStop: false, running: running, disarmed: true) == state)

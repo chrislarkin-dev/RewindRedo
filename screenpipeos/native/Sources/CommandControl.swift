@@ -159,7 +159,7 @@ import ServiceManagement
 
     static func disarm(in folder: URL = HistoryStorage.support) throws {
         var failure: Error?
-        for name in ["pending-pause.id", "resume-recording.json"] {
+        for name in ResumeApproval.markers {
             if unlink(folder.appendingPathComponent(name).path) != 0 && errno != ENOENT {
                 failure = error("Could not clear automatic resume. Check permissions in Application Support.")
             }
@@ -243,13 +243,16 @@ import ServiceManagement
             }
             guard rest == ["on"] else { throw error("Use resume on or off.") }
             let value = try pin()
-            let state = try await engine.control(.status)
-            guard state.running, state.managed, state.mode == "record", state.safetyStop == nil,
-                  state.data_dir == value.folder, try pin() == value else { throw error("Start recording before enabling resume.") }
-            if SMAppService.mainApp.status != .enabled { try SMAppService.mainApp.register() }
-            guard SMAppService.mainApp.status == .enabled else { throw error("Approve RewindRedo in Login Items.") }
-            try JSONEncoder().encode(value).write(to:marker,options:.atomic)
-            try FileManager.default.setAttributes([.posixPermissions:0o600],ofItemAtPath:marker.path)
+            do {
+                try await ResumeApproval.publish(JSONEncoder().encode(value), in: HistoryStorage.support) {
+                    let state = try await engine.control(.status)
+                    guard state.running, state.managed, state.mode == "record", state.safetyStop == nil,
+                          state.data_dir == value.folder, try pin() == value else { throw error("Start recording before enabling resume.") }
+                    if SMAppService.mainApp.status != .enabled { try SMAppService.mainApp.register() }
+                    guard SMAppService.mainApp.status == .enabled else { throw error("Approve RewindRedo in Login Items.") }
+                }
+            } catch let failure as ClientError { throw failure }
+            catch { throw Self.error("Could not confirm automatic resume. Check cli status before retrying.") }
             print("Automatic resume enabled for the saved drive and plan")
             return
         }

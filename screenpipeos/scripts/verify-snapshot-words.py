@@ -38,3 +38,31 @@ for change in [
     db.execute("ROLLBACK TO invalid")
     db.execute("RELEASE invalid")
 print("PASS exact OCR and hybrid snapshots, missing frame and nine exclusions")
+
+# Verify the actual copy repair helper preserves paired OCR eligibility.
+from relocate import move_media_paths
+
+db.executescript("""
+CREATE TABLE video_chunks(file_path);
+CREATE TABLE audio_chunks(file_path);
+UPDATE frames SET name='/old/seven.jpg', snapshot_path='/old/seven.jpg';
+INSERT INTO frames VALUES(9,NULL,'/old/nine.jpg','User label',NULL,'ocr');
+INSERT INTO frames VALUES(10,NULL,'/older/ten.jpg','/older/ten.jpg',NULL,'ocr');
+INSERT INTO ocr_text VALUES(9,'AppleNative','[]');
+""")
+assert move_media_paths(db, "/old/", "/new folder/") == 2
+assert matches() == [('[{"text":"Glacier"}]',)]
+assert not matches(9)
+assert db.execute("SELECT name,snapshot_path FROM frames ORDER BY id").fetchall() == [
+    ("/new folder/seven.jpg", "/new folder/seven.jpg"),
+    ("User label", "/new folder/nine.jpg"),
+    ("/older/ten.jpg", "/older/ten.jpg"),
+]
+db.executescript("""
+DROP TABLE frames;
+CREATE TABLE frames(snapshot_path);
+INSERT INTO frames VALUES('/old/legacy.jpg');
+""")
+assert move_media_paths(db, "/old/", "/new/") == 1
+assert db.execute("SELECT snapshot_path FROM frames").fetchone() == ("/new/legacy.jpg",)
+print("PASS paired snapshot relocation, custom label, sibling path and legacy schema")

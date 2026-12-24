@@ -593,3 +593,7 @@ Rust engine check and native recording type-check passed offline. SQLite fixture
 The production Swift merge covered 240 of 240 synthetic marker centers. Missing or incorrect identity, malformed and oversized payloads, invalid rectangles, partial words and duplicates were checked. ImageIO passed 144 of 144 with 18 negative crops clear. The standalone Rust writer probe still exits with failure because the independent JPEG-only result remains 239 of 240 with 30 negative crops clear.
 
 The unredacted capture path moves the OCR text and word JSON instead of cloning both. Native search serializes Vision passes and checks cancellation. Memory savings, packaged client-to-engine behavior and live continuity remain unmeasured. No distribution change.
+
+### Snapshot identity after copy repair
+
+The snapshot lookup requires the recorded name and snapshot path to agree. Copy repair previously changed only the path. Both references now move in one update when they initially match. In-memory tests passed for retained OCR eligibility, an unrelated label, a sibling directory and an older schema without a name column. A separate disposable copy passed preview, apply and backup verification. No existing store was changed.

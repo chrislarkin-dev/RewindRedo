@@ -147,6 +147,22 @@ def media_integrity(conn):
                for table, _ in targets)
 
 
+def move_media_paths(writer, source, destination):
+    # Paired snapshots store the identical path in both columns. SQLite
+    # evaluates both assignments against the original row. Preserve labels.
+    has_name = any(row[1] == "name" for row in writer.execute("PRAGMA table_info(frames)"))
+    changed = 0
+    for table, column in targets:
+        assignment = f"{column}=?1 || substr({column},?2)"
+        if table == "frames" and has_name:
+            assignment += (", name=CASE WHEN name=snapshot_path THEN "
+                           "?1 || substr(snapshot_path,?2) ELSE name END")
+        changed += writer.execute(
+            f"UPDATE {table} SET {assignment} WHERE substr({column},1,?3)=?4",
+            (destination, len(source)+1, len(source), source)).rowcount
+    return changed
+
+
 def relocate(old, new, apply):
     db = validate(old,new)
     with contextlib.closing(sqlite3.connect(db.as_uri()+"?mode=ro",uri=True)) as reader:
@@ -169,11 +185,7 @@ def relocate(old, new, apply):
             writer.execute("BEGIN IMMEDIATE")
             if preview(writer,old,new,update=True) != expected:
                 raise SystemExit("The media list changed. Try a fresh copy.")
-            changed = 0
-            for table,column in targets:
-                changed += writer.execute(
-                    f"UPDATE {table} SET {column}=? || substr({column},?) WHERE substr({column},1,?)=?",
-                    (str(new)+"/",len(source)+1,len(source),source)).rowcount
+            changed = move_media_paths(writer, source, str(new)+"/")
             # Evicted rows have no live file. Preserve that state while moving
             # their history lookup keys to the copied location.
             columns = {row[1] for row in writer.execute("PRAGMA table_info(audio_chunks)")}

@@ -208,7 +208,9 @@ struct ScreenAccess {
     // An external volume can block open() until a macOS prompt is answered.
     // Present the window first. Never record with placeholder settings.
     func preparePlan(read: @escaping @Sendable () throws -> CapturePlan = {
-        try HistoryStorage.readPlan(HistoryStorage.current())
+        let folder = try HistoryStorage.current()
+        guard HistoryStorage.mounted(folder) else { throw ClientError(message:"Reconnect the history drive.") }
+        return try HistoryStorage.readPlan(folder)
     }) async {
         guard !planReady, !checkingAccess else { return }
         checkingAccess = true

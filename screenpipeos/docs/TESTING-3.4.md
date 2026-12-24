@@ -671,3 +671,7 @@ The Health pane now shows the complete safety reason and cleanup details even wh
 ### Restart identity after controller status
 
 The native resume decision now compares the controller directory with the approved folder, checks the current volume and marker again, and verifies the loaded plan after the asynchronous status request. Enabling resume requires the matching managed recorder. The offline fixture accepted the matching idle case and rejected 14 mismatches including a different volume at the same path, a removed marker, changed plan, missing state, safety warning and stale process identity. Existing display and CLI validation checks passed. No live login, reboot or recording was performed.
+
+### Delayed drive discovery
+
+A missing external mount no longer produces a default capture plan. Login resume allows 15 two-second waits for discovery, rechecks approval each time and revalidates the drive and saved rules before proceeding. It never retries recording. Synthetic clocks covered immediate arrival, late arrival, the deadline, timeout, cancellation and four marker changes. The prior 14 restart exclusions and command checks passed. No physical drive or login session was changed.

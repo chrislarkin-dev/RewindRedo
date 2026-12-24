@@ -1,7 +1,7 @@
 import Foundation
 
 @main struct VerifyCommand {
-    @MainActor static func main() throws {
+    @MainActor static func main() async throws {
         typealias C = CommandControl
         let left = C.Display(id:"A", main:true, dock:false, width:1920, height:1080)
         let right = C.Display(id:"B", main:false, dock:true, width:2560, height:1440)
@@ -49,6 +49,25 @@ import Foundation
         ] {
             precondition(!pin.permitsResume(state:status,marker:pin,current:pin,loaded:selected))
         }
+        for arrival in [0, 3, 15, 16] {
+            var sleeps = 0
+            let ok = try await C.awaitMount(approved:pin,readMarker:{pin},
+                mounted:{sleeps >= arrival},pause:{sleeps += 1})
+            precondition(ok == (arrival <= 15) && sleeps == min(arrival,15))
+        }
+        for change: C.Pin? in [nil, moved, changed, replaced] {
+            var sleeps = 0
+            let ok = try await C.awaitMount(approved:pin,readMarker:{sleeps == 0 ? pin : change},
+                mounted:{sleeps > 0},pause:{sleeps += 1})
+            precondition(!ok && sleeps == 1)
+        }
+        let canceled = Task { @MainActor in
+            try await C.awaitMount(approved:pin,readMarker:{pin},mounted:{false},pause:{
+                withUnsafeCurrentTask { $0?.cancel() }
+            })
+        }
+        do { _ = try await canceled.value; preconditionFailure() } catch is CancellationError {}
+        print("PASS immediate, late and absent drive, deadline, cancellation and marker changes")
         print("PASS matching restart and 14 unsafe resume cases")
         print("PASS distinct Dock and main displays, dual audio scope, schedule, 11 rejections and restart identity")
     }

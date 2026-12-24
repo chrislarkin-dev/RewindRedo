@@ -139,10 +139,43 @@ import ServiceManagement
     static func disarm() throws {
         if FileManager.default.fileExists(atPath:marker.path) { try FileManager.default.removeItem(at:marker) }
     }
+    // Retry discovery only. A missing drive must never cause a local recording
+    // or repeated start attempts. Recheck consent after each suspension.
+    static func awaitMount(approved: Pin, readMarker: () -> Pin?, mounted: () -> Bool,
+                           pause: () async throws -> Void) async throws -> Bool {
+        for attempt in 0...15 {
+            try Task.checkCancellation()
+            guard readMarker() == approved else { return false }
+            if mounted() { return true }
+            guard attempt < 15 else { break }
+            try await pause()
+        }
+        return false
+    }
+
     static func resume(_ model: HistoryModel) async {
         guard FileManager.default.fileExists(atPath:marker.path), !model.external else { return }
         do {
             let approved = try JSONDecoder().decode(Pin.self,from:Data(contentsOf:marker))
+            let folder = URL(fileURLWithPath:approved.folder)
+            if !model.planReady || !HistoryStorage.mounted(folder) {
+                let ready = try await awaitMount(approved:approved, readMarker:{
+                    guard let choice = try? HistoryStorage.choice(), choice.path == approved.folder,
+                          choice.fallback != true, !HistoryStorage.overridden else { return nil }
+                    return try? JSONDecoder().decode(Pin.self,from:Data(contentsOf:marker))
+                }, mounted:{ HistoryStorage.mounted(folder) }, pause:{
+                    try await Task.sleep(for:.seconds(2))
+                })
+                guard ready else {
+                    if FileManager.default.fileExists(atPath:marker.path) {
+                        model.actionError = "Automatic resume skipped. Check the approved drive and restart manually."
+                    }
+                    return
+                }
+                guard try pin() == approved else { throw error("The connected drive or plan changed.") }
+                await model.preparePlan()
+            }
+            try Task.checkCancellation()
             guard approved == (try pin()), model.planReady, model.plan == approved.plan else {
                 throw error("Automatic resume skipped. Check the selected display, drive and capture rules.")
             }
@@ -155,7 +188,8 @@ import ServiceManagement
                 throw error("Automatic resume skipped. Storage or rules changed during the status check.")
             }
             await model.update(.start)
-        } catch { model.actionError = error.localizedDescription }
+        } catch is CancellationError { return }
+        catch { model.actionError = error.localizedDescription }
     }
 
     static func run(_ args:[String]) async throws {

@@ -24,6 +24,20 @@ import Foundation
         // Simulate a separate CLI stop while the engine response is pending.
         try await Task.detached { try await C.disarm(in:temp) }.value
         precondition(!pending.valid)
+        let expiring = try C.preparePause(in:temp)
+        let canceledExpiry = Task { @MainActor in
+            withUnsafeCurrentTask { $0?.cancel() }
+            return expiring.consume()
+        }
+        let accepted = await canceledExpiry.value
+        precondition(!accepted && expiring.valid)
+        let replacement = try C.preparePause(in:temp)
+        precondition(!expiring.consume() && replacement.valid)
+        precondition(replacement.consume() && !replacement.consume())
+        let interrupted = try C.preparePause(in:temp)
+        try await Task.detached { try await C.disarm(in:temp) }.value
+        precondition(!interrupted.consume())
+        print("PASS timer expiry cancellation, replacement, single use and concurrent stop")
         try FileManager.default.createDirectory(at:login,withIntermediateDirectories:false)
         let keep = login.appendingPathComponent("keep")
         try Data("fixture".utf8).write(to:keep)

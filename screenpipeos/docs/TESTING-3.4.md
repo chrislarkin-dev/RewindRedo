@@ -685,3 +685,9 @@ The source checks a unique pause ticket and the approved volume before a timed r
 The source issues the timer ticket before awaiting engine shutdown and checks it after the response. An explicit stop during this wait can now revoke the ticket without a replacement being created on completion. Native disarm errors are reported without suppressing the stop command. Marker cleanup uses nonrecursive unlink.
 
 A synthetic interleaving revoked the pending ticket. A directory substituted for a marker produced an error, preserved its contents and still allowed the other marker to be cleared. Native command and restart checks passed, and the standard held configuration type-checked. No live recording or real login settings were used.
+
+### Timer expiry and cancellation
+
+Stay stopped remains available during the final engine status request. The native timer checks ownership after the wait, clears its task reference before starting and requires successful consumption of its own ticket. Login and timed restart share the idle-session and storage checks.
+
+Temporary fixtures rejected cancelled, superseded, revoked and already consumed tickets. The matching ticket succeeded once. Existing command, delayed drive and restart identity tests passed. Live timing and concurrent changes after ticket consumption remain unverified.

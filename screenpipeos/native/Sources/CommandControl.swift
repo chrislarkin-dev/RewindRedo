@@ -119,9 +119,12 @@ import ServiceManagement
         // after it returns, including the directory the controller inspected.
         func permitsResume(state: ProcessStatus, marker: Pin?, current: Pin?,
                            loaded: CapturePlan?) -> Bool {
+            marker == self && matchesIdleSession(state:state, current:current, loaded:loaded)
+        }
+        func matchesIdleSession(state: ProcessStatus, current: Pin?, loaded: CapturePlan?) -> Bool {
             !folder.isEmpty && !volume.isEmpty && !state.running && !state.managed &&
             state.mode == nil && state.pid == nil && state.safetyStop == nil &&
-            state.data_dir == folder && marker == self && current == self && loaded == plan
+            state.data_dir == folder && current == self && loaded == plan
         }
     }
     static var marker: URL { HistoryStorage.support.appendingPathComponent("resume-recording.json") }
@@ -144,6 +147,11 @@ import ServiceManagement
             try Data(token.uuidString.utf8).write(to:file,options:.atomic)
         }
         var valid: Bool { (try? Data(contentsOf:file)) == Data(token.uuidString.utf8) }
+        // A stop that removes the marker during the status lookup wins.
+        // Require successful removal so an expired timer cannot be replayed.
+        func consume() -> Bool {
+            !Task.isCancelled && valid && unlink(file.path) == 0
+        }
         func cancel() {
             if valid { _ = unlink(file.path) }
         }

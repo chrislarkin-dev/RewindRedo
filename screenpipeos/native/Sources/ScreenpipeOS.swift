@@ -267,12 +267,21 @@ struct ScreenAccess {
         timer = Task { [weak self] in
             do { try await Task.sleep(for:.seconds(minutes * 60)) } catch { return }
             guard let self, !Task.isCancelled else { return }
-            self.resumeAt=nil
+            // Keep Stay stopped available while the status request is suspended.
             let latest = try? await self.engine.control(.status)
+            guard !Task.isCancelled else { return }
             #if LOCAL_RECORDING
+            guard self.pauseTicket?.token == ticket.token else { return }
+            self.pauseTicket = nil
             defer { ticket.cancel() }
-            guard !Task.isCancelled, ticket.valid, latest?.data_dir == approvedPin?.folder,
-                  let approvedPin, (try? CommandControl.pin()) == approvedPin else { return }
+            #endif
+            // Detach this timer before update(.start) calls cancelTimer().
+            self.timer = nil
+            self.resumeAt = nil
+            #if LOCAL_RECORDING
+            guard ticket.valid, let approvedPin, let state = latest,
+                  approvedPin.matchesIdleSession(state:state,
+                                            current:try? CommandControl.pin(), loaded:self.plan) else { return }
             #endif
             guard !Task.isCancelled, latest?.running == false, latest?.safetyStop == nil,
                   let saved = try? HistoryStorage.readPlan(location), saved == approved,
@@ -282,6 +291,9 @@ struct ScreenAccess {
                 self.actionError="History location or rules changed. Automatic resume cancelled."
                 return
             }
+            #if LOCAL_RECORDING
+            guard ticket.consume() else { return }
+            #endif
             await self.update(.start)
         }
     }

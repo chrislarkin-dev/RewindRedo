@@ -852,7 +852,7 @@ struct HistoryWindow: View {
                             do { _ = try await model.engine.control(.emergency) }
                             catch { model.actionError = "Emergency signal failed. Check the local watchdog." }
                         }
-                    }
+                    }.quickHelp("Signal the independent watchdog to stop recording. Check Health afterward because the last audio segment may be incomplete.")
                 }
                 #endif
                 if !model.engine.direct && !model.resuming {

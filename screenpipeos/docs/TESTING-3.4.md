@@ -851,3 +851,9 @@ Standalone headless accessibility tree checks verified button descriptions, poli
 Incorrect choices keep keyboard focus and identify the attempted action in the feedback. Continue skips completed lessons and names the destination in Help. The final correct answer offers review even when the last unfinished lesson is in the middle.
 
 The standalone headless suite started at lesson seven, corrected one incorrect answer per lesson with the keyboard, checked unchanged scores on mistakes and returned to lesson one for review. A separate run completed lessons two and one and verified that Continue opened lesson three. Accessibility, sizing, pointer and reset checks passed.
+
+### Native storage and restart guidance
+
+Added Quick Help to folder choices, rules backup and review, login and emergency shutdown. Menu bar actions use system help and accessibility hints. Disabling login in local Dev now uses the same approval revocation and unregister lock as the CLI. Failure refreshes the displayed login state.
+
+Both native configurations passed type-checking. Offline login failure, contention, timeout, retry and restart fixtures passed. System menus, assistive speech and actual login registration remain untested. No installed settings changed.

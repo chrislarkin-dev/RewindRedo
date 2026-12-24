@@ -339,11 +339,12 @@ struct CapturePreferences: View {
                         let existing = FileManager.default.fileExists(atPath:url.appendingPathComponent("db.sqlite").path)
                         choose(existing || url.lastPathComponent == "RewindHistory" ? url : url.appendingPathComponent("RewindHistory"))
                     }
-                }
+                }.quickHelp("Select a history folder or a parent for RewindHistory. Review its rules before saving. Existing recordings stay where they are.")
                 Button("Use Application Support"){choose(HistoryStorage.defaultURL)}
+                    .quickHelp("Choose the internal disk for future recordings. Save settings to switch. Your external history stays on its drive.")
             }.disabled(locked || model.webActive || HistoryStorage.overridden)
             if folder.path.hasPrefix("/Volumes/") {
-                Toggle("Use Application Support if the drive is missing at launch", isOn:$fallback).quickHelp("When enabled, a missing external drive can switch history to the internal disk at startup.")
+                Toggle("Use Application Support if the drive is missing at launch", isOn:$fallback).quickHelp("Turn this off for external storage only. If enabled, a missing drive can open a separate local history with different rules.")
                     .disabled(locked || model.webActive || HistoryStorage.overridden)
             }
             if keepPreferred, let saved = try? HistoryStorage.choice() {
@@ -360,15 +361,23 @@ struct CapturePreferences: View {
                         if enabled { try SMAppService.mainApp.register() }
                         else {
                             #if LOCAL_RECORDING
-                            try CommandControl.disarm()
-                            #endif
+                            try HistoryStorage.prepare(HistoryStorage.support)
+                            try await ResumeApproval.disable(in: HistoryStorage.support, revoke: { try CommandControl.disarm() }) {
+                                if SMAppService.mainApp.status == .enabled { try await SMAppService.mainApp.unregister() }
+                                guard SMAppService.mainApp.status != .enabled else { throw ClientError(message:"Login remains enabled.") }
+                            }
+                            #else
                             try await SMAppService.mainApp.unregister()
+                            #endif
                         }
                         login = SMAppService.mainApp.status == .enabled
                         loginNote = SMAppService.mainApp.status == .requiresApproval ? "Approve in System Settings → General → Login Items." : ""
-                    } catch { loginNote=error.localizedDescription }
+                    } catch {
+                        login = SMAppService.mainApp.status == .enabled
+                        loginNote = enabled ? error.localizedDescription : "Could not confirm login is off. Check Login Items and retry."
+                    }
                 }
-            }))
+            })).quickHelp("This changes Login Items immediately. Opening at login needs separate approval to resume recording. Turning it off cancels future resume without stopping a running engine.")
             Text(loginNote.isEmpty ? "Login opens the app. Automatic recording requires a separately approved resume plan." : loginNote).foregroundStyle(.secondary)
         }
     }
@@ -488,14 +497,21 @@ struct CapturePreferences: View {
 #endif
 
 #if !GUEST_DEMO
+private extension View {
+    func menuHint(_ text: String) -> some View {
+        help(Text(text)).accessibilityHint(Text(text))
+    }
+}
+
 struct PauseMenu: View {
     @ObservedObject var model: HistoryModel
     var body: some View {
         Menu("Pause") {
             ForEach([5,15,60],id:\.self) { minutes in
                 Button("Resume in \(minutes) minutes") { Task { await model.pause(minutes:minutes) } }
+                    .menuHint("Stop now and try to resume after this interval if the drive and capture rules still match. Keep the app open.")
             }
-        }.fixedSize()
+        }.fixedSize().menuHint("Choose a timed recording break. A safety stop prevents automatic restart.")
     }
 }
 
@@ -505,12 +521,12 @@ struct TrayControls: View {
     var body: some View {
         Text(model.modeTitle)
         Text(model.planReady ? model.plan.summary : "Checking history access…")
-        Button("Show RewindRedo"){ show(id:"history"); NSApplication.shared.activate(ignoringOtherApps:true) }
+        Button("Show RewindRedo"){ show(id:"history"); NSApplication.shared.activate(ignoringOtherApps:true) }.menuHint("Bring the history window to the front.")
         if model.process?.mode == "record" { PauseMenu(model:model) }
-        if model.resumeAt != nil { Button("Cancel resume and stay stopped") { model.cancelTimer() } }
-        if model.process?.managed == true { Button("Stop engine") { Task { await model.update(.stop) } } }
+        if model.resumeAt != nil { Button("Cancel resume and stay stopped") { model.cancelTimer() }.menuHint("Cancel the pending timer and leave recording off.") }
+        if model.process?.managed == true { Button("Stop engine") { Task { await model.update(.stop) } }.menuHint("Stop the managed engine and cancel automatic resume. Saved history stays intact.") }
         Divider()
-        Button(model.process?.running == true ? "Quit app and leave engine running" : "Quit RewindRedo") { NSApp.terminate(nil) }
+        Button(model.process?.running == true ? "Quit app and leave engine running" : "Quit RewindRedo") { NSApp.terminate(nil) }.menuHint("Close the app. Use Stop engine first to end an active recording.")
     }
 }
 #endif

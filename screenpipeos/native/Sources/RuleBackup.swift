@@ -58,7 +58,7 @@ struct RuleBackupControls: View {
                         try RuleBackup(plan).data().write(to:url,options:.withoutOverwriting)
                         message = "Saved rules. Preserve this file privately."
                     } catch { message = error.localizedDescription }
-                }
+                }.quickHelp("Save a private rules file with app names and display IDs. Recordings, storage paths and login settings are excluded.")
                 Button("Preview saved rules…") {
                     let panel = NSOpenPanel()
                     panel.allowedContentTypes = [.json]
@@ -70,7 +70,7 @@ struct RuleBackupControls: View {
                         defer { try? file.close() }
                         candidate = try RuleBackup.restore(file.read(upToCount:65537) ?? Data())
                     } catch { message = error.localizedDescription }
-                }
+                }.quickHelp("Compare a saved rules file with your current settings. Audio is off in the proposed rules.")
             }
             Text("Backups include app names and display IDs. They exclude history, storage paths and login settings. Restoring turns audio off.").font(.caption)
             if let candidate {
@@ -83,8 +83,9 @@ struct RuleBackupControls: View {
                         plan = candidate
                         self.candidate = nil
                         message = "Review the other tabs, then Save settings or Cancel."
-                    }
+                    }.quickHelp("Replace the draft, including blocked apps. Check displays and hours before you save.")
                     Button("Discard preview") { self.candidate = nil }
+                        .quickHelp("Close the comparison and keep your current draft.")
                 }
             }
             if !message.isEmpty { Text(message).font(.caption) }

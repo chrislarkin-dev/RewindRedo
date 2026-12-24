@@ -725,3 +725,9 @@ Rebuilt the engine and native app. Signature continuity, strict bundle verificat
 The native timer passes its approval to the local controller, which removes the environment value before spawning workers and consumes the marker under the startup lock. Isolated tests passed for removal before lock acquisition, mismatched approvals, replay, lock contention and crash recovery. Native recording type-check passed. Full cross-process cancellation and live capture remain unverified.
 
 Three isolated runs per mode with 24 synthetic 1280×720 JPEG requests gave median peak RSS of 39.56 MiB unbounded and 19.09 MiB bounded. Median batch time increased from 31.51 to 267.52 ms. These are benchmark process measurements only.
+
+### Stay stopped during timed startup
+
+The native timer keeps Stay stopped available while the controller is busy. A cancellation disarms pending approvals and requests Stop after the startup call returns in case the approval was already consumed. The local recording configuration passed Swift type-checking.
+
+A disposable home and browse-only child controller with no engine executable rejected deleted and superseded approvals and preserved the newer marker. Lock contention, timeout, replay and crash recovery passed. The native post-approval branch still needs a delayed-response fixture. No live recording was exercised.

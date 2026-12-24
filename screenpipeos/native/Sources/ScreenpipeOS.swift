@@ -185,6 +185,8 @@ struct ScreenAccess {
     @Published var api: EngineAPI?
     @Published var process: ProcessStatus?
     @Published var busy = false
+    @Published private(set) var resuming = false
+    private var stopAfterResume = false
     @Published var actionError: String?
     @Published var kind = ""
     @Published var speakerID: Int?
@@ -294,6 +296,10 @@ struct ScreenAccess {
             #if LOCAL_RECORDING
             guard !Task.isCancelled, ticket.valid else { return }
             await self.update(.start, pauseToken: ticket.token)
+            if self.stopAfterResume {
+                self.stopAfterResume = false
+                await self.update(.stop)
+            }
             #else
             await self.update(.start)
             #endif
@@ -333,14 +339,28 @@ struct ScreenAccess {
         }
         #endif
         #if LOCAL_RECORDING && !GUEST_DEMO
-        if busy && action == .stop && !forPause { cancelTimer() }
+        if busy && action == .stop && !forPause {
+            cancelTimer()
+            if resuming {
+                stopAfterResume = true
+                do { try CommandControl.disarm() }
+                catch { actionError = error.localizedDescription }
+            }
+        }
         #endif
         if busy || (checking && action == .status) { return }
         controlGeneration += 1
         let current = controlGeneration
         checking = true
         if action != .status { busy = true; actionError = nil }
-        defer { if current == controlGeneration { checking = false; busy = false } }
+        resuming = pauseToken != nil
+        defer {
+            if current == controlGeneration {
+                checking = false
+                busy = false
+                resuming = false
+            }
+        }
         do {
             #if !GUEST_DEMO
             if action != .status { cancelTimer() }
@@ -379,6 +399,7 @@ struct ScreenAccess {
                 let result = try await engine.control(action, pauseToken: pauseToken)
                 guard current == controlGeneration else { return }
                 process = result
+                if stopAfterResume { return }
                 #if !GUEST_DEMO
                 if (result.running || result.safetyStop != nil) && resumeAt != nil { cancelTimer() }
                 #if LOCAL_RECORDING
@@ -778,7 +799,10 @@ struct HistoryWindow: View {
                     .fontWeight(.semibold)
                 Spacer()
                 #if !GUEST_DEMO
-                if model.resumeAt != nil {
+                if model.resuming {
+                    Button("Stay stopped") { Task { await model.update(.stop) } }
+                        .quickHelp("Cancel this restart. If recording has already begun, stop it as soon as startup finishes.")
+                } else if model.resumeAt != nil {
                     Button("Stay stopped"){model.cancelTimer()}.quickHelp("Cancel the timed restart and leave the engine off.")
                 } else if model.process?.mode == "record" {
                     Button("Emergency stop",role:.destructive) {
@@ -794,7 +818,7 @@ struct HistoryWindow: View {
                     }
                 }
                 #endif
-                if !model.engine.direct {
+                if !model.engine.direct && !model.resuming {
                     if model.process?.managed == true {
                         #if GUEST_DEMO
                         Button("Explore Apple.com") { exploring = true }.disabled(model.status == nil)
@@ -812,7 +836,7 @@ struct HistoryWindow: View {
                         #endif
                     }
                 }
-            }.disabled(model.busy).padding(12).background(.quaternary.opacity(0.45))
+            }.disabled(model.busy && !model.resuming).padding(12).background(.quaternary.opacity(0.45))
             if model.ask && !expanded {
                 HStack {
                     Image(systemName:"text.magnifyingglass")

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
-import {mkdtemp,open,readFile,rm,symlink,unlink,writeFile} from 'node:fs/promises';
+import {mkdir,mkdtemp,open,readFile,rm,symlink,unlink,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {acquireControl,consumePause} from '../engine-control.mjs';
@@ -24,6 +24,31 @@ try {
   } finally { await start(); }
   console.log('PASS stop before startup lock, replacement and replay refusal');
   const controller=new URL('../engine-control.mjs',import.meta.url);
+  // Exercise the actual CLI entry point in a child with a disposable home,
+  // a browse-only controller and no engine binary in the fixture repo.
+  const support=join(dir,'Library/Application Support/RewindRedo');
+  await mkdir(support,{recursive:true});
+  const script=new URL('../../scripts/control.mjs',import.meta.url);
+  const source=await readFile(script,'utf8');
+  const fixture=source.replace("from '../web/storage.mjs'", "from '"+new URL('../storage.mjs',import.meta.url).href+"'")
+    .replace("from '../web/engine-control.mjs'", "from '"+controller.href+"'")
+    .replace('createEngineControl({repo,','createEngineControl({capture:false,repo,');
+  const entry=join(dir,'scripts/control.mjs');
+  await mkdir(join(dir,'scripts'));
+  await writeFile(entry,fixture);
+  const attempt=()=>execFileSync(process.execPath,[entry,'start'],{
+    env:{HOME:dir,SCREENPIPEOS_DATA_DIR:join(dir,'history'),RR_PAUSE_TOKEN:token},
+    stdio:'pipe',timeout:5000
+  });
+  const approval=join(support,'pending-pause.id');
+  await writeFile(approval,token);
+  await unlink(approval);
+  const cancelled=e=>e.status===1 && e.stderr.toString().includes('Timed resume was cancelled');
+  assert.throws(attempt,cancelled);
+  await writeFile(approval,token.replace('1','2'));
+  assert.throws(attempt,cancelled);
+  assert.equal(await readFile(approval,'utf8'),token.replace('1','2'));
+  console.log('PASS child controller rejects revoked and superseded resume approvals');
   const abandon="const {acquireControl}=await import(process.argv[1]); await acquireControl(process.argv[2]); process.exit(0)";
   execFileSync(process.execPath,['--input-type=module','-e',abandon,controller.href,dir]);
   assert.equal((await readFile(marker)).length,0);

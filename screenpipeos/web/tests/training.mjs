@@ -11,8 +11,17 @@ try {
  const errors=[];
  page.on('pageerror',e=>errors.push(e.message));
  await page.goto(new URL('../../docs/Training.html',import.meta.url).href);
+ const ax=await page.context().newCDPSession(page);
+ const tree=async()=> (await ax.send('Accessibility.getFullAXTree')).nodes.filter(n=>!n.ignored);
+ const checkDescriptions=async()=>{
+   const buttons=(await tree()).filter(n=>n.role.value==='button');
+   const tips=await page.locator('button').evaluateAll(nodes=>nodes.map(n=>n.dataset.tip));
+   assert.equal(buttons.length,tips.length);
+   for(const tip of tips)assert(buttons.some(n=>n.description?.value.includes(tip)),tip);
+ };
  const choices=page.locator('.choices button');
  const snap=async name=>{if(dir)await page.screenshot({path:join(dir,name+'.png')})};
+ await checkDescriptions();
  await snap('practice');
  await choices.nth(1).hover();
  await page.waitForSelector('#hint',{timeout:1500});
@@ -22,14 +31,17 @@ try {
  await page.click('#help');
  await choices.first().hover();
  await page.waitForTimeout(200);
+ await checkDescriptions();
  assert(!await page.isVisible('#hint'));
  await page.click('#help');
  for(const [i,answer] of [1,2,0,1,2,1,1].entries()){
+    await checkDescriptions();
     assert.equal(await page.isVisible('#warning'),i===5);
     assert.equal(await page.locator('button:not([data-tip]),button[data-tip=""]').count(),0);
     assert.equal(await page.isVisible('#preview'),i===6);
     if(i===6){
-      await choices.nth(1).focus();
+      await page.keyboard.press('Tab');await page.keyboard.press('Tab');
+      assert(await choices.nth(1).evaluate(b=>b===document.activeElement));
       await page.waitForSelector('#hint',{timeout:1500});
       assert.match(await page.textContent('#hint'),/saved screenshot/);
       await snap('retry-help');
@@ -40,6 +52,14 @@ try {
     assert(await page.isVisible('.warn'));
     await choices.nth(answer).click();
     assert(await page.isVisible('.ok'));
+    const nodes=await tree();
+    assert.equal(nodes.filter(n=>n.role.value==='button' && n.name.value.includes(', correct.')).length,1);
+    const completed=i===6?'All 7 lessons complete':'Lesson complete · '+(i+1)+' of 7 done';
+    const forward=nodes.find(n=>n.role.value==='button' && /^(Continue|Review lessons)/.test(n.name.value));
+    assert(forward.description.value.includes(completed));
+    assert(forward.description.value.includes(await page.getAttribute('#next','data-tip')));
+    assert(nodes.some(n=>n.role.value==='status' && n.properties.some(p=>p.name==='live' && p.value.value==='polite')));
+    assert(nodes.some(n=>n.role.value==='button' && n.name.value.endsWith('lesson '+(i+1)+', completed')));
     if(i===2)await snap('storage');
     if(i<6)await page.click('#next');
  }

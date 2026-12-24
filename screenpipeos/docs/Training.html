@@ -27,15 +27,20 @@ header{flex-wrap:wrap}.tools{display:flex;gap:8px}
  .lesson-tools{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:6px}
  #position{display:block;color:#35645e;font-weight:600}
 }
+.choices button:disabled{opacity:1;background:#f6f8f8;color:#485f65}
+.choices button:disabled small{color:#50676e}
+.choices button.good:disabled{background:#e1f7ee;color:#005344;border:2px solid #007562}
+.choices button.good:disabled small{color:#165948}
+.choices button.good:before{content:"✓ Correct";font-size:.86em;margin-bottom:4px;color:#00624f}
 </style></head>
 <body><header><b><span>◀◀</span>RewindRedo</b><span class="small">PRACTICE STUDIO</span><div class="tools"><button id="size" aria-pressed="false" data-tip="Enlarge lesson text, choices and Help for this practice session.">Larger text</button><button id="help" aria-pressed="true" data-tip="Hover or focus any control to see a quick explanation. Press Escape to dismiss it.">?　Help on</button></div></header>
 <main><aside><div class="line"><h2>Walkthroughs</h2><small id="score"></small></div><progress aria-label="Completed lessons" max="7" value="0"></progress><nav aria-label="Lessons"></nav>
 <p>Practice with fictional examples. Nothing here records, accesses your history or changes your settings.</p>
 <div class="lesson-tools"><small id="position"></small><button id="reset" data-tip="Clear lesson progress in this open practice session.">Start over</button></div><p class="version">v3.4.2 · Build 9BB39E88.045</p></aside>
 <section><div class="tag" id="tag"></div><h1 tabindex="-1" aria-describedby="prompt"></h1><p id="prompt"></p>
-<div class="stage"><div class="line bar"><b id="context"></b><span>Simulation</span></div><div id="warning" hidden style="background:#fff4df;color:#654015;padding:14px 20px;font-size:14px"><b>⚠　Recording stopped for safety</b><div style="margin-top:5px">Sustained memory pressure. Recording stopped. Audio cleanup failed. Some audio may be missing. An audio write was still active. Review Health before a manual restart.</div></div><div id="preview" hidden><small>PROJECT GLACIER　·　10:24 AM</small><b></b></div><div class="choices"></div><div id="result" class="feedback" role="status" aria-live="polite"></div></div>
-<footer><button id="back" data-tip="Revisit the preceding exercise. Completed lessons keep their checkmarks.">← Back</button><button aria-describedby="result" id="next" data-tip="Complete the current task to continue.">Continue →</button></footer>
-</section></main><div id="hint" role="tooltip"></div>
+<div class="stage"><div class="line bar"><b id="context"></b><span>Simulation</span></div><div id="warning" hidden style="background:#fff4df;color:#654015;padding:14px 20px;font-size:14px"><b>⚠　Recording stopped for safety</b><div style="margin-top:5px">Sustained memory pressure. Recording stopped. Audio cleanup failed. Some audio may be missing. An audio write was still active. Review Health before a manual restart.</div></div><div id="preview" hidden><small>PROJECT GLACIER　·　10:24 AM</small><b></b></div><div class="choices"></div><div id="result" class="feedback" role="status" aria-live="polite" aria-atomic="true"></div></div>
+<footer><button id="back" data-tip="Revisit the preceding exercise. Completed lessons keep their checkmarks.">← Back</button><button aria-describedby="result next-tip" id="next" data-tip="Complete the current task to continue.">Continue →</button><span hidden id="next-tip"></span></footer>
+</section></main><div id="hint" aria-hidden="true"></div>
 <script>
 const lessons=[
 ['Display scope','Choose the display with the Dock','Select only the center display. Look for the small row of icons at its bottom edge.','Displays & apps',1,'A selected display includes every visible window on it. The saved selection stays with that display if you move the Dock.',[
@@ -56,7 +61,7 @@ const lessons=[
 const $=s=>document.querySelector(s),done=new Set();let i=0,on=true,timer;
 const art=k=>'<svg viewBox="0 0 80 54" aria-hidden="true"><rect x="3" y="2" width="74" height="44" rx="5" fill="#193c48"/><rect x="7" y="6" width="66" height="36" rx="2" fill="'+['#87aea9','#57c4b1','#afb8d9'][k]+'"/><path d="M7 34L29 17L47 30L57 21L73 35V42H7Z" fill="#ffffff55"/><path d="M40 46V51M28 52H52" stroke="#193c48" stroke-width="4"/>'+(k===1?'<rect x="19" y="33" width="42" height="8" rx="3" fill="#193c48"/>'+Array.from({length:7},(_,j)=>'<circle cx="'+(25+j*5)+'" cy="37" r="1.8" fill="#fff"/>').join(''):'')+'</svg>';
 let target;
-function hide(){clearTimeout(timer);if(target){if(target.getAttribute('aria-describedby')==='hint')target.removeAttribute('aria-describedby');target=null}const h=$('#hint');h.style.display='none';h.style.width='';if(h.parentNode!==document.body)document.body.append(h)}
+function hide(){clearTimeout(timer);target=null;const h=$('#hint');h.style.display='none';h.style.width='';if(h.parentNode!==document.body)document.body.append(h)}
 function revealLesson(button=$('nav [aria-current=true]')){
  const nav=$('nav');
  if(!button||nav.scrollWidth<=nav.clientWidth)return;
@@ -78,6 +83,13 @@ function visit(index){
   heading.focus({preventScroll:true});
   if(heading.getBoundingClientRect().top<0 || innerWidth<=670)heading.scrollIntoView({block:'start'});
 }
+// Keep descriptions available before focus and after visual hints close.
+function describeControls(){
+ document.querySelectorAll('button[data-tip]').forEach(b=>{
+   if(b.id==='next')$('#next-tip').textContent=b.dataset.tip;
+   else b.setAttribute('aria-description',b.dataset.tip);
+ });
+}
 function draw(){
 hide();$('#warning').hidden=i!==5;let [title,heading,prompt,context,answer,why,choices]=lessons[i];
 const preview=$('#preview');preview.hidden=title!=='Preview recovery';preview.classList.toggle('loaded',done.has(i));
@@ -92,10 +104,15 @@ $('#tag').textContent='Lesson 0'+(i+1)+'　/　'+title;$('h1').textContent=headi
 $('.choices').innerHTML='';let fb=$('.feedback');fb.className='feedback';fb.textContent='Choose an option. Hover or use Tab for a hint.';
 choices.forEach(([name,sub,tip],k)=>{let b=document.createElement('button');b.dataset.tip=tip;b.innerHTML=(i===0?art(k):'')+name+'<small>'+sub+'</small>';$('.choices').append(b);
 b.onclick=()=>{hide();if(k===answer){done.add(i);draw();$("#next").focus();return}b.className='bad';fb.className='feedback warn';fb.textContent=tip+' Try again.'}});
-if(done.has(i)){document.querySelectorAll('.choices button').forEach((b,k)=>{b.disabled=true;if(k===answer)b.className='good'});fb.className='feedback ok';fb.textContent='✓ '+why}
+if(done.has(i)){document.querySelectorAll('.choices button').forEach((b,k)=>{b.disabled=true;if(k===answer){b.className='good';b.setAttribute('aria-label',choices[k][0]+', correct. '+choices[k][1])}});fb.className='feedback ok';const summary=document.createElement('strong');
+summary.style.display='block';
+summary.textContent=done.size===lessons.length?'All '+lessons.length+' lessons complete':'Lesson complete · '+done.size+' of '+lessons.length+' done';
+fb.replaceChildren(summary,why)}
 $('#next').dataset.tip=done.size===lessons.length&&i===lessons.length-1?'Return to the first walkthrough.':done.has(i)?'Move to the next walkthrough.':'Complete the current task to continue.';
 $('#back').disabled=i===0;$('#next').disabled=!done.has(i);$('#next').textContent=done.size===lessons.length&&i===lessons.length-1?'Review lessons ↺':'Continue →';
-if(done.size===lessons.length)$('#tag').textContent='All '+lessons.length+' lessons complete';
+$('progress').setAttribute('aria-valuetext',done.size+' of '+lessons.length+' lessons completed');
+document.querySelectorAll('nav button').forEach((b,k)=>b.setAttribute('aria-label',lessons[k][0]+', lesson '+(k+1)+(done.has(k)?', completed':'')));
+describeControls();
 }
 $('#next').onclick=()=>visit(i<lessons.length-1?i+1:Math.max(0,lessons.findIndex((_,k)=>!done.has(k))));
 $('#back').onclick=()=>visit(i-1);$('#reset').onclick=()=>{done.clear();visit(0)};
@@ -104,6 +121,7 @@ $('#size').onclick=()=>{
  revealLesson();
  $('#size').setAttribute('aria-pressed',String(large));
  $('#size').dataset.tip=large?'Return to the standard practice text size.':'Enlarge lesson text, choices and Help for this practice session.';
+ describeControls();
 };
 $('#help').onclick=()=>{hide();on=!on;$('#help').setAttribute('aria-pressed',String(on));$('#help').textContent='?　Help '+(on?'on':'off')};
 function hint(e){
@@ -112,7 +130,7 @@ function hint(e){
    if(!b.isConnected||b.disabled)return;
    const h=$('#hint'),r=b.getBoundingClientRect();
    if(r.bottom<=0||r.top>=innerHeight)return;
-   target=b;if(!b.hasAttribute('aria-describedby'))b.setAttribute('aria-describedby','hint');
+   target=b;
    h.innerHTML='<b>Quick help</b>';h.append(b.dataset.tip);h.style.display='block';
    if(b.closest('.choices')){
      const group=b.parentElement,area=group.getBoundingClientRect();

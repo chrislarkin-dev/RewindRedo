@@ -839,3 +839,9 @@ Standalone headless checks verified larger Help text on all seven lessons, point
 The lesson strip reveals the active walkthrough on selection, resize and text size changes. Left and Right arrows move keyboard focus, Home and End jump to the ends and Enter opens the focused lesson. The compact view distinguishes lesson position from completed count.
 
 Standalone headless checks verified that resizing text preserved incorrect-answer feedback, completion and Continue availability. Two completed lessons remained marked while jumping to the seventh lesson and shrinking the viewport to 320 CSS pixels. Reset returned to zero. The seven-lesson suite passed.
+
+### Practice accessibility and completion feedback
+
+Help descriptions are available independently of hover and stay accessible when visual hints are off. Completed choices retain contrast and the correct answer has a visible and accessible label. The result region includes the completed count and the next control references both feedback and navigation guidance.
+
+Standalone headless accessibility tree checks verified button descriptions, polite status semantics, named completed lessons, one correct answer and forward-button feedback across seven lessons. Keyboard, pointer, sizing and reset tests passed. Actual VoiceOver speech was not tested.

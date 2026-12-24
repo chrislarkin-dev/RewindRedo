@@ -121,7 +121,10 @@ final class EngineAPI: @unchecked Sendable {
         try await responseBytes(path, query: query).0
     }
     func responseBytes(_ path: String, query: [URLQueryItem]) async throws -> (Data, HTTPURLResponse) {
-        let (data, response) = try await session.data(for: request(path, query: query))
+        let req = try request(path, query: query)
+        let (data, response) = try await (path.hasPrefix("/frames/")
+            ? FrameTransfer.fetch(req, session: session)
+            : session.data(for: req))
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
             let code = (response as? HTTPURLResponse)?.statusCode ?? 0
             if code==400 && query.contains(where:{$0.name=="ask"}) {

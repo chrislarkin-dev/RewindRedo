@@ -9,6 +9,21 @@ import CoreText
 import ImageIO
 import UniformTypeIdentifiers
 
+private final class FrameFixture: URLProtocol, @unchecked Sendable {
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func stopLoading() {}
+    override func startLoading() {
+        let url = request.url!
+        let length = url.path == "/large" ? FrameTransfer.limit + 1 : 3
+        let response = HTTPURLResponse(url:url, statusCode:200, httpVersion:nil,
+            headerFields:["Content-Length":String(length),"x-rewind-snapshot-id":"77"])!
+        client?.urlProtocol(self, didReceive:response, cacheStoragePolicy:.notAllowed)
+        client?.urlProtocol(self, didLoad:Data([1,2,3]))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+}
+
 @main struct VerifySnapshotOCR {
     typealias Buffer = ManualSnapshot.PixelBuffer
     static let sizes = [14, 18, 24, 32]
@@ -385,6 +400,21 @@ import UniformTypeIdentifiers
     }
 
     static func verifySelectedFrame() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [FrameFixture.self]
+        let session = URLSession(configuration:config)
+        defer { session.invalidateAndCancel() }
+        let req = URLRequest(url:URL(string:"https://fixture.invalid/frame")!)
+        let (body, reply) = try await FrameTransfer.fetch(req, session:session)
+        precondition(body == Data([1,2,3]) && (reply as? HTTPURLResponse)?.value(forHTTPHeaderField:"x-rewind-snapshot-id") == "77")
+        do {
+            _ = try await FrameTransfer.fetch(URLRequest(url:URL(string:"https://fixture.invalid/large")!), session:session)
+            preconditionFailure()
+        } catch URLError.dataLengthExceedsMaximum {}
+        print("PASS frame response identity and oversized declared length")
+        precondition(FrameTransfer.fits(FrameTransfer.limit - 1, adding: 1))
+        precondition(!FrameTransfer.fits(FrameTransfer.limit, adding: 1))
+        precondition(!FrameTransfer.fits(1, adding: Int.max))
         precondition(SelectedFramePreview.limit(width: Int.max, height: 3) == nil)
         precondition(SelectedFramePreview.limit(width: 12000, height: 12000) == nil)
         precondition(SelectedFramePreview.limit(width: 3000, height: 3000) == 2449)
@@ -392,10 +422,12 @@ import UniformTypeIdentifiers
         let corrupt = try await decoder.decode(Data())
         precondition(corrupt == nil)
         let jpeg = NSMutableData()
+        let crop = fixture(ink: 0, paper: 1)
         let baseline = autoreleasepool {
             let context = bitmap(4096, 1024)
             context.setFillColor(CGColor(gray: 1, alpha: 1))
             context.fill(CGRect(x: 0, y: 0, width: 4096, height: 1024))
+            context.draw(crop, in: CGRect(x: 2048, y: 192, width: 960, height: 320))
             let out = CGImageDestinationCreateWithData(jpeg, UTType.jpeg.identifier as CFString, 1, nil)!
             CGImageDestinationAddImage(out, context.makeImage()!, nil)
             precondition(CGImageDestinationFinalize(out))
@@ -403,6 +435,17 @@ import UniformTypeIdentifiers
         }
         let preview = try await decoder.decode(jpeg as Data)!
         precondition(preview.width == 3072 && preview.height == 768)
+        let boxes = try SearchHighlights(["Glacier"]).boxes(in: preview)
+        let original = try SearchHighlights(["Glacier"]).boxes(in: crop)
+        let transform = CGAffineTransform(a:960.0/4096, b:0, c:0, d:320.0/1024, tx:0.5, ty:0.5)
+        let saved = try payload(77, original.map { $0.applying(transform) })
+        let merged = SnapshotWords.supplement(boxes, data:saved, id:77, terms:["Glacier"])
+        let centers = sizes.indices.map { markerCenter($0).applying(transform) }
+        func hits(_ rects: [CGRect]) -> Int {
+            centers.filter { point in rects.contains { $0.contains(point) } }.count
+        }
+        print("Reduced frame centers detected", hits(boxes), "with snapshot positions", hits(merged))
+        guard hits(merged) == centers.count else { throw CocoaError(.fileReadCorruptFile) }
         print("PASS selected frame source bitmap bytes", baseline, "preview bytes", preview.bytesPerRow * preview.height)
     }
 

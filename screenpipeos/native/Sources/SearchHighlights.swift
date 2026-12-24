@@ -82,6 +82,65 @@ actor TimelineThumbnails {
     }
 }
 
+// Each frame task has its own delegate. URLSession delivers its callbacks
+// serially. Enforce the limit on actual chunks even without Content-Length.
+final class FrameTransfer: NSObject, URLSessionDataDelegate, @unchecked Sendable {
+    static let limit = 32 * 1024 * 1024
+    private var buffer = Data()
+    private var exceeded = false
+    private var started = false
+    private var completion: CheckedContinuation<(Data, URLResponse), Error>?
+
+    static func fits(_ count: Int, adding: Int) -> Bool {
+        count >= 0 && count <= limit && adding >= 0 && adding <= limit - count
+    }
+
+    static func fetch(_ request: URLRequest, session: URLSession) async throws -> (Data, URLResponse) {
+        let task = session.dataTask(with: request)
+        let receiver = FrameTransfer()
+        task.delegate = receiver
+        let gate = NSLock()
+
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                gate.withLock {
+                    receiver.completion = continuation
+                    receiver.started = true
+                    task.resume()
+                    if Task.isCancelled { task.cancel() }
+                }
+            }
+        } onCancel: { gate.withLock { if receiver.started { task.cancel() } } }
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask,
+                    willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
+                    completionHandler: @escaping (URLRequest?) -> Void) { completionHandler(nil) }
+
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask,
+                    didReceive response: URLResponse, completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
+        exceeded = response.expectedContentLength > Int64(Self.limit)
+        completionHandler(exceeded ? .cancel : .allow)
+    }
+
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+        guard !exceeded, Self.fits(buffer.count, adding:data.count) else {
+            exceeded = true
+            dataTask.cancel()
+            return
+        }
+        buffer.append(data)
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        defer { completion = nil }
+        if exceeded { completion?.resume(throwing: URLError(.dataLengthExceedsMaximum)) }
+        else if let error { completion?.resume(throwing: error) }
+        else if let response = task.response { completion?.resume(returning: (buffer, response)) }
+        else { completion?.resume(throwing: URLError(.badServerResponse)) }
+    }
+}
+
 // Serialize selected-frame decodes off the main actor. Only retain the
 // orientation-corrected preview, never the original compressed image.
 actor SelectedFramePreview {
@@ -97,7 +156,7 @@ actor SelectedFramePreview {
     func decode(_ data: Data) throws -> CGImage? {
         try Task.checkCancellation()
         return autoreleasepool { () -> CGImage? in
-            guard data.count <= 32 * 1024 * 1024,
+            guard data.count <= FrameTransfer.limit,
                   let source = CGImageSourceCreateWithData(data as CFData,
                       [kCGImageSourceShouldCache:false] as CFDictionary),
                   let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString:Any],

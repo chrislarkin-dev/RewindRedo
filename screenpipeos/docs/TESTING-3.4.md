@@ -773,3 +773,9 @@ Simulated registration failure left no new approval. Simulated unregister failur
 The native viewer serializes ImageIO decoding off the main actor. It limits previews to a 3072-pixel edge and targets six megapixels. It rejects decoded bitmaps above 24 MiB and compressed responses above 32 MiB after download. The stored file stays unchanged. High zoom can show less detail.
 
 A synthetic 4096 × 1024 source bitmap used 16 MiB. Its 3072 × 768 preview used 9 MiB. These measurements exclude network buffers, decoder scratch space and other process memory. Invalid dimensions and corrupt data checks passed. Existing OCR checks passed 144 targets and 18 negative crops. Downsampled small-text accuracy still needs separate testing. The recording configuration passed type-checking.
+
+### Frame transfer limits and reduced text
+
+The native frame loader rejects declared sizes over 32 MiB and checks each delivered chunk before appending. This limits accumulated body length per request. It does not cap URLSession internal allocations or combined process memory. An in-memory protocol verified response identity and oversized declared length rejection. Arithmetic checks covered the exact boundary and overflow.
+
+On one synthetic JPEG reduced from 4096 × 1024 to 3072 × 768, Vision aligned three of four text centers. Supplementing with normalized positions from the original synthetic crop aligned all four. Frames without saved positions can still miss small text. The previous 144 targets and 18 negative crops passed, along with the recording configuration type-check.
